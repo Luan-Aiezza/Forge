@@ -1,0 +1,7 @@
+.DS_Store
+.build/
+.swiftpm/
+*.xcodeproj
+DerivedData/
+# Fixtures da Apple (templates do Xcode): uso local, não redistribuir.
+Fixtures/sks/apple/

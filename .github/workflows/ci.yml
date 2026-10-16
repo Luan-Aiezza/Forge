@@ -1,0 +1,23 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  build-test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swiftlint lint --strict
+      - run: swift build
+      - run: swift test
+  thread-sanitizer:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --sanitize=thread
+  platforms:
+    runs-on: macos-15
+    strategy:
+      matrix:
+        destination: ['generic/platform=iOS', 'generic/platform=tvOS', 'generic/platform=visionOS']
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -scheme Forge -destination '${{ matrix.destination }}' build

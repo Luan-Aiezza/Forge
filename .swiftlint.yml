@@ -1,0 +1,6 @@
+excluded: [.build, Fixtures, Sources/SKSProbe, Sources/MetalSpike, Sources/ECSSpike]  # spikes descartáveis
+disabled_rules: [trailing_whitespace, trailing_comma]
+line_length: 140
+identifier_name:
+  min_length: 1      # i, j, e, x, y são idiomáticos em matemática/ECS
+  excluded: [dt]
