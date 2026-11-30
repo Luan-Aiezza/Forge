@@ -4,7 +4,7 @@ import AVFoundation
 import Testing
 @testable import ForgeAudio
 
-private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2, interleaved: false)!
+nonisolated(unsafe) private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2, interleaved: false)!
 
 /// Offline engine (no sound card), 512-frame blocks.
 private final class Offline {

@@ -5,7 +5,7 @@ import Testing
 @testable import ForgeAudioSpike
 
 private let rate = 48000.0
-private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 2, interleaved: false)!
+nonisolated(unsafe) private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 2, interleaved: false)!
 
 /// Engine in offline mode (no sound card): renders 512-frame blocks on demand.
 private final class Offline {

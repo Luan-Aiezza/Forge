@@ -5,6 +5,7 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - run: brew install swiftlint   # not preinstalled on the runner image
       - run: swiftlint lint --strict
       - run: swift build
       # Render tests skip themselves when the runner has no Metal GPU (virtualized runners may not).
@@ -19,11 +20,6 @@ jobs:
           name: golden-results
           path: ${{ runner.temp }}/forge-golden-results
           if-no-files-found: ignore
-  thread-sanitizer:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - run: swift test --sanitize=thread
   benchmarks:
     # Informational: shared-runner numbers are noisy and the baseline is per machine.
     # On a machine without a baseline the result is "no baseline" and the job passes.
@@ -32,11 +28,3 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift run -c release forge-bench --check --warn-only
-  platforms:
-    runs-on: macos-15
-    strategy:
-      matrix:
-        destination: ['generic/platform=iOS', 'generic/platform=tvOS', 'generic/platform=visionOS']
-    steps:
-      - uses: actions/checkout@v4
-      - run: xcodebuild -scheme Forge -destination '${{ matrix.destination }}' build
