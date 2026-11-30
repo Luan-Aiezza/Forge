@@ -45,3 +45,14 @@ Sem fixtures para: **`SKTileMapNode`**, **`SKCameraNode`**, `SKAudioNode`, `SKLi
 3. Ignorar estado de runtime (`_isRunning`, `_beginTime`, `_pausedTime`, `_finished`, `_orderAdded`, `_lastRatio`).
 4. Arredondar floats para `Float` e normalizar nomes (`_xScale/_yScale` → `scale: [x, y]`).
 5. Testes de ida e volta usam fixtures próprias geradas por código (redistribuíveis), não os templates da Apple.
+
+## Implementado (2026-11-28)
+
+- **Arquivo:** `BinaryPlist` + `KeyedArchive` (Swift puro). A raiz está em `root` **ou** `scene` (templates antigos da biblioteca de mídia); o tamanho da cena em `Scene_bounds` (`_bounds` nos antigos); `NSValue` guarda o texto atrás de um UID (`NS.pointval`, `NS.rectval`…).
+- **Nó comum:** `_name`, `_position`, `_xScale/_yScale`, `_zRotation`, `_zPosition`, `_opacity`, `_children`, `_blendMode`, `_colorMix` + `_baseColorR/G/B/A`, `_anchorPoint`, `_originalClass` (classe personalizada do Xcode), `_PKPhysicsBody`, `_actions`, `_hidden`. Estado de runtime ignorado.
+- **Sprite:** tamanho em `_bounds` (a origem é a posição calculada, não serve); textura em `_texture` (`_imgName`, atlas em `_originalAtlasName` + `_subTextureName`; `_isPath` + caminho absoluto = textura do sistema, sem imagem).
+- **Label:** `_text`, `_fontName`, `_fontSize`, `_fontColorR/G/B/A`, `_horizontalAlignmentMode` (0 centro, 1 esquerda, 2 direita), `_verticalAlignmentMode`. Os **filhos de um label são sprites de glifos gerados** em execução: descartados.
+- **Câmera:** `SKScene._camera` aponta para o `SKCameraNode`; escala 2 afasta, então `zoom = 1 / escala`.
+- **Eixos:** `y' = -y`, `rotação' = -rotação`; a origem do mundo Forge é a origem da cena SpriteKit; sem câmera no arquivo, `scene_camera` enquadra a cena.
+- **Fixtures próprias:** `Fixtures/sks/own` (gerador `sks-fixture-gen`). Os templates da Apple seguem fora do git.
+- **Documentos que ainda não convertem:** tile sets, ações soltas (`Actions.sks`): erro claro (`SKSImportError.unsupportedDocument`).

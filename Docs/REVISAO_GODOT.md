@@ -42,7 +42,7 @@ Todas mudam o formato de arquivo ou a API pública. Corrigi-las depois exige mig
 | **Herança de cena (F5.14)** | Onda 5 | **1.5** (mesmo mecanismo dos overrides) |
 | **Instanciar prefab em runtime e `clone`** compartilham a mesma máquina | 1.5 e F5.05 separados | Uma só implementação em 1.5/1.8 |
 | **Hooks de ciclo de vida, prioridade, recursos de mundo** (F1.03, F1.05, F1.06) eram pré-requisito de 3.1, 1.5 e 3.3 | Onda 1 | **3.1/3.3** |
-| **Driver de simulação determinístico** (`World.step`, relógio injetável) era necessário para todos os testes | F5.15 (Onda 5) | **3.3** (a CLI `forge run --headless` fica em F5.15) |
+| **Driver de simulação determinístico** (`Simulation.step`, relógio injetável) era necessário para todos os testes | F5.15 (Onda 5) | **0B.4** (a CLI `forge run --headless` fica em F5.19) |
 | **SceneManager mínimo** (o jogo de demonstração troca de tela) | Onda 5 | **3.7** |
 | **Núcleo de janela/escala Retina/resize/ciclo de vida** eram "Onda 7" | F7.08 | **3.3** (o Godot os acopla à view; é a fonte dos primeiros bugs) |
 | **Material e chave de pipeline** estavam depois do batch e do tilemap | 3.10 | **3.5** (parte base) |

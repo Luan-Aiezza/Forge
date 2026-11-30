@@ -1,3 +1,5 @@
+// Copyright © 2026 Luan Aiezza.
+
 import Testing
 @testable import ForgeCore
 
@@ -166,12 +168,14 @@ struct Health: Component, Equatable { var hp: Int }
 
     @Test func scheduleRunsSystemsInOrder() {
         struct Gravity: System {
-            mutating func update(_ world: inout World, dt: Double) {
+            mutating func update(_ world: inout World, _ context: inout SystemContext) {
+                let dt = context.dt
                 world.update(Velocity.self) { _, v in v.dy -= Float(10 * dt) }
             }
         }
         struct Integrate: System {
-            mutating func update(_ world: inout World, dt: Double) {
+            mutating func update(_ world: inout World, _ context: inout SystemContext) {
+                let dt = context.dt
                 world.update(Position.self, Velocity.self) { _, p, v in p.y += v.dy * Float(dt) }
             }
         }
@@ -179,7 +183,8 @@ struct Health: Component, Equatable { var hp: Int }
         let e = w.spawn(Position(x: 0, y: 0), Velocity(dx: 0, dy: 0))
         var s = Schedule()
         s.add(Gravity()); s.add(Integrate())
-        s.run(&w, dt: 1)
+        var ctx = SystemContext(dt: 1, unscaledDt: 1, phase: .update)
+        s.run(stage: .main, &w, &ctx)
         #expect(w[e, Position.self]?.y == -10)
     }
 }

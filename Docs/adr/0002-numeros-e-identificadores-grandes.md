@@ -14,6 +14,7 @@ JSON não distingue inteiro de ponto flutuante e a maioria dos leitores (JavaScr
 - Números comuns seguem a ADR 0009 (menor representação exata).
 - `NaN`, `+Inf` e `-Inf` **não são permitidos** em arquivos; o escritor falha e o leitor rejeita com erro de caminho.
 - Inteiros pequenos (contagens, índices) continuam números JSON.
+- **O leitor rejeita literal inteiro acima de ±2⁵³** com erro de caminho ("grave identificadores grandes como string"); literais com `.` ou expoente são `double` e não sofrem a regra (S4, 2026-10-22). O leitor guarda o texto do número e o interpreta como `Int64`, `Double` ou `Float` conforme o campo.
 
 ## Alternativas consideradas
 
@@ -30,4 +31,4 @@ O leitor de JSON do Godot lê todo número como `double` (`core/io/json.cpp:393`
 
 ## Como validar
 
-Teste de ida e volta com inteiros > 2⁵³ e rejeição de `NaN`/`Inf` (spike S4).
+Spike S4 (concluído): `9007199254740992` é aceito e `9007199254740993` rejeitado; string de 63 bits faz ida e volta; `NaN`, `Infinity`, `1e999` são rejeitados.

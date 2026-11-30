@@ -1,3 +1,5 @@
+// Copyright © 2026 Luan Aiezza.
+
 /// Armazenamento type-erased de um tipo de componente (conjunto esparso).
 class StorageBase {
     func clone() -> StorageBase { fatalError("abstract") }

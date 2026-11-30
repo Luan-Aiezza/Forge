@@ -34,3 +34,8 @@ O Godot 2D usa pixels, Y para baixo, radianos, gravidade 980 px/s² (`servers/ph
 ## Como validar
 
 Testes de transformação com valores de referência (etapa 3.0); o importador `.sks` inverte Y e o ângulo.
+
+
+## Validação (spike S1, 2026-10-20)
+
+Confirmada por testes de GPU (`Tests/ForgeRenderSpikeTests`): origem no canto superior esquerdo com Y para baixo, rotação de +90° leva +X para +Y e uma câmera 2×2 move e amplia como esperado. A conversão para o NDC do Metal (Y para cima) fica interna ao vertex shader.

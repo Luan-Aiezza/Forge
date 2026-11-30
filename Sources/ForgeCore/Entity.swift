@@ -1,3 +1,5 @@
+// Copyright © 2026 Luan Aiezza.
+
 /// Handle de entidade: índice + geração. Reusar o índice de uma entidade destruída incrementa a geração,
 /// então handles antigos deixam de ser válidos em vez de apontar para a entidade nova.
 ///

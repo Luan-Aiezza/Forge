@@ -56,7 +56,7 @@ A do `PLANO.md`, mais: spec preenchida e conferida contra o Godot; componente no
 | F5.08 Protocolo de importadores, RES-05 | 3.4b | necessário ao Aseprite, `forge atlas`, áudio |
 | RES-04 UID de assets | Fase 1 (ADR + 1.3b) | mudar depois exige migrar todas as cenas |
 | F5.14 Herança de cena, F5.05 clone (máquina de instanciar) | 1.5, 1.8 | mesmo mecanismo dos overrides |
-| F5.15 (driver determinístico) | 3.3 (`World.step`); CLI em F5.19 | todos os testes precisam |
+| F5.15 (driver determinístico) | 0B.4 (`Simulation.step`); CLI em F5.19 | todos os testes precisam |
 | SceneManager mínimo | 3.7 | a demo troca de tela |
 | F7.08 núcleo (escala Retina, resize, safe area, orientação) | 3.3 | o Godot acopla isso à view |
 | Material e chave de pipeline | 3.5 | a chave do batch depende do material |
@@ -182,7 +182,7 @@ Cenas, assets, save, tilemap completo e importadores. O tilemap é um núcleo ac
 | F5.16 | Tiles como cenas (TIL-02) | M–L | F5.08, 1.5 | id da cena = alternativo; ciclo de vida por célula suja |
 | F5.17 | Proxies de tile (TIL-25) | S–M | F5.08 | redirecionar ids antigos ao reorganizar atlas |
 | F5.18 | `AStar` e `AStarGrid` (NAV-01) | M | 3.0 | 4 heurísticas, 4 modos de diagonal, formas de célula, pesos, regiões; **independe de tilemap** |
-| F5.19 | CLI `forge run --headless` e captura de tela (CORE-16, DBG-08) | S–M | 3.3 | usa o `World.step` da 3.3; PNG do quadro N |
+| F5.19 | CLI `forge run --headless` e captura de tela (CORE-16, DBG-08) | S–M | 3.3 | usa o `Simulation.step` (0B.4); PNG do quadro N |
 
 ### Onda 6 — Áudio completo (≈ 12–21 semanas, 12 features)
 

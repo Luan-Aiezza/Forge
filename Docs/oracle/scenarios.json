@@ -1,0 +1,759 @@
+{
+  "version": 1,
+  "physics_ticks_per_second": 60,
+  "gravity": 980,
+  "comment": "Mesmos cenários para o Godot (godot_oracle.gd) e para o Forge (PhysicsSpike --scenarios). Posições em pixels, Y para baixo. 'inputs': vx persiste depois de definido; 'jump' define velocity.y no quadro. Corpos 'moving' andam velocity*dt DEPOIS do personagem em cada quadro.",
+  "scenarios": [
+    {
+      "name": "fall_onto_flat_floor",
+      "frames": 240,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          0
+        ]
+      },
+      "bodies": [
+        {
+          "name": "floor",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              2000,
+              20
+            ]
+          },
+          "position": [
+            0,
+            100
+          ]
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "name": "walk_on_flat_floor",
+      "frames": 120,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          59.95
+        ]
+      },
+      "bodies": [
+        {
+          "name": "floor",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              2000,
+              20
+            ]
+          },
+          "position": [
+            0,
+            100
+          ]
+        }
+      ],
+      "inputs": [
+        {
+          "frame": 10,
+          "vx": 200
+        }
+      ]
+    },
+    {
+      "name": "walk_into_wall",
+      "frames": 180,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          59.95
+        ]
+      },
+      "bodies": [
+        {
+          "name": "floor",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              2000,
+              20
+            ]
+          },
+          "position": [
+            0,
+            100
+          ]
+        },
+        {
+          "name": "wall",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              10,
+              60
+            ]
+          },
+          "position": [
+            100,
+            20
+          ]
+        }
+      ],
+      "inputs": [
+        {
+          "frame": 5,
+          "vx": 200
+        }
+      ]
+    },
+    {
+      "name": "jump_into_ceiling",
+      "frames": 90,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          59.95
+        ]
+      },
+      "bodies": [
+        {
+          "name": "floor",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              2000,
+              20
+            ]
+          },
+          "position": [
+            0,
+            100
+          ]
+        },
+        {
+          "name": "ceiling",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              200,
+              10
+            ]
+          },
+          "position": [
+            0,
+            -80
+          ]
+        }
+      ],
+      "inputs": [
+        {
+          "frame": 3,
+          "jump": -700
+        }
+      ]
+    },
+    {
+      "name": "stand_on_30deg_slope",
+      "frames": 300,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          60
+        ]
+      },
+      "bodies": [
+        {
+          "name": "slope",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              1000,
+              20
+            ]
+          },
+          "position": [
+            0,
+            140
+          ],
+          "rotation_degrees": -30
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "name": "walk_up_30deg_slope",
+      "frames": 150,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          -100,
+          100
+        ]
+      },
+      "bodies": [
+        {
+          "name": "slope",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              3000,
+              20
+            ]
+          },
+          "position": [
+            0,
+            140
+          ],
+          "rotation_degrees": -30
+        }
+      ],
+      "inputs": [
+        {
+          "frame": 90,
+          "vx": 200
+        }
+      ]
+    },
+    {
+      "name": "walk_up_30deg_slope_constant_speed",
+      "frames": 150,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          -100,
+          100
+        ],
+        "params": {
+          "floor_constant_speed": true
+        }
+      },
+      "bodies": [
+        {
+          "name": "slope",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              3000,
+              20
+            ]
+          },
+          "position": [
+            0,
+            140
+          ],
+          "rotation_degrees": -30
+        }
+      ],
+      "inputs": [
+        {
+          "frame": 90,
+          "vx": 200
+        }
+      ]
+    },
+    {
+      "name": "slide_down_without_stop_on_slope",
+      "frames": 180,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          60
+        ],
+        "params": {
+          "floor_stop_on_slope": false
+        }
+      },
+      "bodies": [
+        {
+          "name": "slope",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              1000,
+              20
+            ]
+          },
+          "position": [
+            0,
+            140
+          ],
+          "rotation_degrees": -30
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "name": "walk_into_60deg_slope",
+      "frames": 120,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          59.95
+        ]
+      },
+      "bodies": [
+        {
+          "name": "floor",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              2000,
+              20
+            ]
+          },
+          "position": [
+            0,
+            100
+          ]
+        },
+        {
+          "name": "slope",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              150,
+              10
+            ]
+          },
+          "position": [
+            200,
+            20
+          ],
+          "rotation_degrees": -60
+        }
+      ],
+      "inputs": [
+        {
+          "frame": 5,
+          "vx": 150
+        }
+      ]
+    },
+    {
+      "name": "step_down_0_9px_with_snap",
+      "frames": 70,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          59.95
+        ]
+      },
+      "bodies": [
+        {
+          "name": "floor_a",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              2000,
+              20
+            ]
+          },
+          "position": [
+            -1900,
+            100
+          ]
+        },
+        {
+          "name": "floor_b",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              1000,
+              20
+            ]
+          },
+          "position": [
+            1100,
+            100.9
+          ]
+        }
+      ],
+      "inputs": [
+        {
+          "frame": 5,
+          "vx": 200
+        }
+      ]
+    },
+    {
+      "name": "walk_off_ledge",
+      "frames": 70,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          59.95
+        ]
+      },
+      "bodies": [
+        {
+          "name": "floor",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              2000,
+              20
+            ]
+          },
+          "position": [
+            -1980,
+            100
+          ]
+        }
+      ],
+      "inputs": [
+        {
+          "frame": 5,
+          "vx": 200
+        }
+      ]
+    },
+    {
+      "name": "capsule_walks_up_30deg_slope",
+      "frames": 150,
+      "character": {
+        "shape": {
+          "type": "capsule",
+          "radius": 10,
+          "height": 40
+        },
+        "position": [
+          -100,
+          100
+        ]
+      },
+      "bodies": [
+        {
+          "name": "slope",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              3000,
+              20
+            ]
+          },
+          "position": [
+            0,
+            140
+          ],
+          "rotation_degrees": -30
+        }
+      ],
+      "inputs": [
+        {
+          "frame": 90,
+          "vx": 200
+        }
+      ]
+    },
+    {
+      "name": "land_on_one_way_from_above",
+      "frames": 120,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          -100
+        ]
+      },
+      "bodies": [
+        {
+          "name": "platform",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              100,
+              5
+            ]
+          },
+          "position": [
+            0,
+            20
+          ],
+          "one_way": true,
+          "one_way_margin": 1
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "name": "jump_through_one_way_from_below",
+      "frames": 180,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          59.95
+        ]
+      },
+      "bodies": [
+        {
+          "name": "floor",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              2000,
+              20
+            ]
+          },
+          "position": [
+            0,
+            100
+          ]
+        },
+        {
+          "name": "platform",
+          "kind": "static",
+          "shape": {
+            "type": "rect",
+            "half": [
+              100,
+              5
+            ]
+          },
+          "position": [
+            0,
+            20
+          ],
+          "one_way": true,
+          "one_way_margin": 1
+        }
+      ],
+      "inputs": [
+        {
+          "frame": 3,
+          "jump": -700
+        }
+      ]
+    },
+    {
+      "name": "ride_horizontal_platform",
+      "frames": 150,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          69.9
+        ]
+      },
+      "bodies": [
+        {
+          "name": "platform",
+          "kind": "moving",
+          "shape": {
+            "type": "rect",
+            "half": [
+              100,
+              10
+            ]
+          },
+          "position": [
+            0,
+            100
+          ],
+          "velocity": [
+            100,
+            0
+          ]
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "name": "ride_vertical_platform_up",
+      "frames": 150,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          69.9
+        ]
+      },
+      "bodies": [
+        {
+          "name": "platform",
+          "kind": "moving",
+          "shape": {
+            "type": "rect",
+            "half": [
+              100,
+              10
+            ]
+          },
+          "position": [
+            0,
+            100
+          ],
+          "velocity": [
+            0,
+            -60
+          ]
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "name": "leave_horizontal_platform_by_jumping",
+      "frames": 90,
+      "character": {
+        "shape": {
+          "type": "rect",
+          "half": [
+            10,
+            20
+          ]
+        },
+        "position": [
+          0,
+          69.9
+        ]
+      },
+      "bodies": [
+        {
+          "name": "platform",
+          "kind": "moving",
+          "shape": {
+            "type": "rect",
+            "half": [
+              100,
+              10
+            ]
+          },
+          "position": [
+            0,
+            100
+          ],
+          "velocity": [
+            100,
+            0
+          ]
+        }
+      ],
+      "inputs": [
+        {
+          "frame": 30,
+          "jump": -300
+        }
+      ]
+    }
+  ]
+}

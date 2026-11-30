@@ -1,3 +1,5 @@
+// Copyright © 2026 Luan Aiezza.
+
 import Foundation
 
 // Spike da Fase 0: lê um .sks (NSKeyedArchiver em plist binário) SEM linkar SpriteKit/AppKit,

@@ -7,12 +7,31 @@ jobs:
       - uses: actions/checkout@v4
       - run: swiftlint lint --strict
       - run: swift build
+      # Os testes de render ignoram a si mesmos se o runner não tiver GPU Metal
+      # (runners virtualizados podem não ter). As imagens de referência ficam em Tests/*/Goldens.
       - run: swift test
+        env:
+          FORGE_GOLDEN_RESULTS: ${{ runner.temp }}/forge-golden-results
+      - name: Guardar imagens que diferiram da referência
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-results
+          path: ${{ runner.temp }}/forge-golden-results
+          if-no-files-found: ignore
   thread-sanitizer:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - run: swift test --sanitize=thread
+  benchmarks:
+    # Informativo: números de runner compartilhado são ruidosos e a linha de base é por máquina.
+    # Em máquina sem linha de base o resultado é "sem base" e o job passa.
+    runs-on: macos-15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift run -c release forge-bench --check --warn-only
   platforms:
     runs-on: macos-15
     strategy:

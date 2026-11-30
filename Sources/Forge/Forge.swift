@@ -1,3 +1,5 @@
+// Copyright © 2026 Luan Aiezza.
+
 @_exported import ForgeCore
 @_exported import ForgeScene
 @_exported import ForgeSKS

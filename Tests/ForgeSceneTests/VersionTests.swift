@@ -1,3 +1,5 @@
+// Copyright © 2026 Luan Aiezza.
+
 import Testing
 @testable import ForgeScene
 

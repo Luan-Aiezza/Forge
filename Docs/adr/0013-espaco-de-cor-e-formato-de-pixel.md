@@ -30,3 +30,8 @@ Aparência idêntica à do Godot por padrão. O caminho linear e HDR fica aberto
 ## Como validar
 
 S1 e as golden images comparam um fade conhecido com a saída do Godot.
+
+
+## Validação (spike S1, 2026-10-20)
+
+Confirmada por medição (`Docs/SPIKES.md`, S1). Disco vermelho sobre transparente com RGB preto, ampliado 3,7× com filtro linear sobre branco: R mínimo **191** sem correção (a conta analítica dá 191), **255** com `fixAlphaBorder` e **255** com alfa pré-multiplicado. Entre tiles de um atlas, sem gutter o filtro linear vaza 33% do tile vizinho (85/255) e com 1 pixel de gutter replicado não vaza (0): atlas e tilemaps passam a ter **gutter de 1 pixel por padrão**.

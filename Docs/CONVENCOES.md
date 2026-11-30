@@ -84,8 +84,9 @@ Ver [ADR 0014](adr/0014-unidades-e-sistema-de-coordenadas.md) e [ADR 0013](adr/0
 ## 11. Testes
 
 - Swift Testing. Todo comportamento tem teste de borda, não só de caminho feliz.
-- Testes de simulação usam `World.step(frames:)` com **relógio injetado**; nunca display link, nunca tempo real.
-- Comportamento sutil (física, terrenos, animação, ordem de desenho) tem **valores de referência do Godot** (etapa 0B.8) ou golden images (0B.5).
+- Testes de simulação usam `Simulation.step(frames:)` com **relógio injetado**; nunca display link, nunca tempo real.
+- Comportamento sutil (física, terrenos, animação, ordem de desenho) tem **valores de referência do Godot** (etapa 0B.8), um **oráculo analítico** (`QuadReference`) ou imagens de referência (`GoldenStore`). Guia em `TESTES_DE_RENDER.md`. Imagens de referência só se atualizam de propósito (`FORGE_UPDATE_GOLDEN=1`) e a imagem é conferida a olho antes do commit.
+- Benchmarks: `forge-bench` em release; a linha de base é por máquina e só se regrava depois de uma mudança de desempenho **intencional**.
 - `swift test --sanitize=thread` passa em qualquer código com estado compartilhado.
 
 ## 12. Documentação e specs
