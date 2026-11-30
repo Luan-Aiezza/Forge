@@ -38,7 +38,10 @@ struct EditorApp: App {
         let url = CommandLine.arguments.dropFirst().first.map { URL(fileURLWithPath: $0) }
         do {
             let doc = try url.map { try EditorDocument.open($0) } ?? EditorDocument()
-            return try EditorModel(document: doc)
+            let model = try EditorModel(document: doc)
+            if let id = ProcessInfo.processInfo.environment["FORGE_EDITOR_SELECT"] { doc.select([id]) }   // for snapshots
+            if ProcessInfo.processInfo.environment["FORGE_EDITOR_ADD_NODE"] != nil { model.showAddNode = true }
+            return model
         } catch {
             FileHandle.standardError.write(Data("ForgeEditor: \(error)\n".utf8))
             return nil
@@ -52,5 +55,23 @@ struct EditorApp: App {
     }
 }
 
+/// With `FORGE_EDITOR_SNAPSHOT=out.png`, the window content is written to a PNG a moment after launch and the app exits. It captures the
+/// window's own views (no screen-recording permission needed), so the layout can be checked without a display capture.
+@MainActor func scheduleSnapshot(to path: String) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+        // every window with content (the main one, then sheets such as "Add Node") -> `out.png`, `out-1.png`, ...
+        let windows = NSApp.windows.filter { $0.contentView != nil && $0.isVisible }
+        guard !windows.isEmpty else { exit(2) }
+        for (i, window) in windows.enumerated() {
+            let file = i == 0 ? path : path.replacingOccurrences(of: ".png", with: "-\(i).png")
+            if let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.boundsIgnoreFraming]), cg.width > 1 {
+                try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file))
+            }
+        }
+        exit(0)
+    }
+}
+
+if let path = ProcessInfo.processInfo.environment["FORGE_EDITOR_SNAPSHOT"] { DispatchQueue.main.async { MainActor.assumeIsolated { scheduleSnapshot(to: path) } } }
 NSApplication.shared.setActivationPolicy(.regular)
 EditorApp.main()

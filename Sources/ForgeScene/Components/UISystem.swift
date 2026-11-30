@@ -80,6 +80,14 @@ public enum UISystem { // swiftlint:disable:this type_body_length
                     x += s.x + sep; rowH = max(rowH, s.y); maxX = max(maxX, x - sep)
                 }
                 total = SIMD2(maxX, y + rowH)
+            case .flowVertical:   // `VFlowContainer`: columns that break at `wrapWidth` (used as the height limit)
+                var x: Float = 0, y: Float = 0, colW: Float = 0, maxY: Float = 0
+                for (k, s) in kids {
+                    if y > 0, y + s.y > box.wrapWidth { y = 0; x += colW + sep; colW = 0 }
+                    placed.append((k, SIMD2(pad + x + s.x / 2, pad + y + s.y / 2), s))
+                    y += s.y + sep; colW = max(colW, s.x); maxY = max(maxY, y - sep)
+                }
+                total = SIMD2(x + colW, maxY)
             case .grid:
                 let cols = max(box.columns, 1)
                 let rows = (kids.count + cols - 1) / cols

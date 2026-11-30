@@ -19,6 +19,8 @@ public final class GameRuntime {
     public private(set) var input = InputState()
     /// Code-driven `Tween`: `runtime.tweens.start(entity, path: "transform.position", to: .vec2(...), duration: 0.5)`.
     public let tweens = TweenSystem()
+    /// Performs `httpRequest` components.
+    public let http = HTTPRequestSystem()
     /// Pixels per window point (updated by `ForgeView`): the pointer arrives in points, the screen is in pixels.
     public var pointScale: Float = 1
     private var wasBackspace = false, wasEnter = false, wasMouseDown = false, wasTab = false, wasActivate = false
@@ -47,6 +49,7 @@ public final class GameRuntime {
         simulation.updateSchedule.add(ClosureSystem { [unowned self] world, dt in
             animationPlayers.update(&world, dt: dt, registry: scenes.registry, entityByID: scenes.loaded.entityByID)
         }, priority: -90)
+        simulation.updateSchedule.add(ClosureSystem { [unowned self] world, _ in http.update(&world) }, priority: -96)
         simulation.updateSchedule.add(ClosureSystem { [unowned self] world, dt in tweens.update(&world, dt: dt, registry: scenes.registry) }, priority: -95)
         simulation.physicsStep = { [unowned self, unowned renderer] world, dt in
             elapsed += dt
@@ -66,6 +69,7 @@ public final class GameRuntime {
             UISystem.updateRanges(&world, pointer: pointer)
             UISystem.updateSplits(&world, pointer: pointer)
             UISystem.updateAspectAndFoldables(&world, pointer: pointer)
+            UISystem.updateExtras(&world, pointer: pointer)
             GraphSystem.update(&world, pointer: pointer)
             UISystem.updateTabsAndColors(&world, pointer: pointer)
             UISystem.layout(&world)

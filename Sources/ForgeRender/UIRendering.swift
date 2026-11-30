@@ -14,8 +14,10 @@ extension SceneRenderer {
         let tabs = world.get(TabContainer.self, for: e), picker = world.get(ColorPicker.self, for: e)
         let slider = world.get(Slider.self, for: e), spin = world.get(SpinBox.self, for: e), patch = world.get(NinePatch.self, for: e)
         let widgets = button != nil || bar != nil || field != nil || list != nil || slider != nil || spin != nil || patch != nil
+        let bar2 = world.get(ScrollBar.self, for: e), refRect = world.get(ReferenceRect.self, for: e), joystick = world.get(VirtualJoystick.self, for: e)
         let fold = world.get(Foldable.self, for: e), graph = world.get(GraphEdit.self, for: e), graphNode = world.get(GraphNode.self, for: e)
         let containers = tabs != nil || picker != nil || rich != nil || (box?.background.w ?? 0) > 0 || split != nil || fold != nil || graph != nil || graphNode != nil
+            || bar2 != nil || refRect != nil || joystick != nil
         guard widgets || containers else { return nil }
         if white == nil { white = sprites.makeTexture(width: 1, height: 1, rgba: [255, 255, 255, 255]) }
         let tex = white!
@@ -47,6 +49,11 @@ extension SceneRenderer {
                 let tint: SIMD4<Float> = b.disabled ? b.disabledColor : (b.down ? SIMD4(0.7, 0.7, 0.7, 1) : (b.hover ? SIMD4(1.15, 1.15, 1.15, 1) : .one))
                 out.append(quad(SIMD4(-half.x, -half.y, b.size.x, b.size.y), b.texture.isNone ? color : tint, layer: b.layer, z: b.z, texture: id))
                 if !b.text.isEmpty { label(b.text, font: b.font, size: b.fontSize, color: b.textColor, align: .center, at: SIMD2(0, -b.fontSize / 2), layer: b.layer, z: b.z + 1) }
+            case .colorButton:   // box with a color swatch on the left and the caption after it
+                out.append(quad(SIMD4(-half.x, -half.y, b.size.x, b.size.y), color, layer: b.layer, z: b.z))
+                let sw = b.size.y - 8
+                out.append(quad(SIMD4(-half.x + 4, -sw / 2, sw, sw), b.swatch, layer: b.layer, z: b.z + 1))
+                label(b.text, font: b.font, size: b.fontSize, color: b.textColor, align: .left, at: SIMD2(-half.x + sw + 12, -b.fontSize / 2), layer: b.layer, z: b.z + 1)
             case .link:   // text only, underlined; lighter on hover, darker when pressed
                 let tint: SIMD4<Float> = b.disabled ? b.disabledColor : (b.down ? b.textColor * SIMD4(0.7, 0.7, 0.7, 1) : (b.hover ? SIMD4(1, 1, 1, 1) : b.textColor * SIMD4(0.85, 0.85, 1, 1)))
                 label(b.text, font: b.font, size: b.fontSize, color: tint, align: .center, at: SIMD2(0, -b.fontSize / 2), layer: b.layer, z: b.z + 1)
@@ -97,6 +104,31 @@ extension SceneRenderer {
         }
         if let c = box, c.background.w > 0 {   // PanelContainer background (its origin is the top-left corner)
             out.append(quad(SIMD4(0, 0, c.size.x, c.size.y), c.background, layer: 0, z: -1))
+        }
+        if let s = bar2 {
+            let h = s.size / 2, thumb = s.thumb()
+            out.append(quad(SIMD4(-h.x, -h.y, s.size.x, s.size.y), s.trackColor, layer: s.layer, z: s.z))
+            out.append(quad(s.vertical ? SIMD4(-h.x, -h.y + thumb.offset, s.size.x, thumb.length) : SIMD4(-h.x + thumb.offset, -h.y, thumb.length, s.size.y),
+                            s.thumbColor, layer: s.layer, z: s.z + 1))
+        }
+        if let r = refRect {
+            let h = r.size / 2, w = r.width
+            for rect in [SIMD4(-h.x, -h.y, r.size.x, w), SIMD4(-h.x, h.y - w, r.size.x, w), SIMD4(-h.x, -h.y, w, r.size.y), SIMD4(h.x - w, -h.y, w, r.size.y)] {
+                out.append(quad(rect, r.color, layer: r.layer, z: r.z))
+            }
+        }
+        if let j = joystick {   // round shapes are approximated by squares rotated 45 degrees plus the axis-aligned one (an octagon)
+            func disc(_ radius: Float, _ color: SIMD4<Float>, _ z: Int, _ center: SIMD2<Float>) {
+                for angle in [Float(0), .pi / 4] {
+                    var item = quad(SIMD4(-radius * 0.9239, -radius * 0.9239, radius * 1.8478, radius * 1.8478), color, layer: j.layer, z: z)
+                    let r = Transform2D(rotation: angle, scale: .one, skew: 0, position: center)
+                    let g = m * r
+                    item.0.worldX = g.x; item.0.worldY = g.y; item.0.worldOrigin = g.origin
+                    out.append(item)
+                }
+            }
+            disc(j.radius, j.baseColor, j.z, .zero)
+            disc(j.radius * 0.4, j.stickColor, j.z + 1, j.value * (j.radius * 0.6))
         }
         if let g = graph {
             let h = g.size / 2

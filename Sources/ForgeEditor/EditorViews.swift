@@ -144,6 +144,7 @@ struct ViewportView: View {
     var body: some View {
         GeometryReader { geo in
             ForgeView(runtime: model.runtime)
+                .frame(width: geo.size.width, height: geo.size.height)   // a representable otherwise keeps its own small ideal size
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { g in
                         if dragStart.isEmpty {
@@ -154,6 +155,7 @@ struct ViewportView: View {
                     }
                     .onEnded { _ in dragStart = [:] })
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -182,8 +184,9 @@ struct AddNodeView: View {
                         ForEach(catalog.search(query)) { row($0) }
                     }
                 }
-                .frame(minWidth: 240)
-                detail.frame(minWidth: 220).padding()
+                .listStyle(.inset)
+                .frame(minWidth: 240, maxHeight: .infinity)
+                detail.frame(minWidth: 220, maxHeight: .infinity).padding()
             }
             HStack {
                 Spacer()
@@ -192,14 +195,14 @@ struct AddNodeView: View {
             }
         }
         .padding()
-        .frame(width: 560, height: 420)
+        .frame(width: 720, height: 560)
         .onChange(of: query) { _, _ in selected = catalog.search(query).first?.id }
     }
 
     private var chosen: NodeTemplate? { selected.flatMap { catalog.template(id: $0) } }
 
     private func row(_ t: NodeTemplate) -> some View {
-        Label { Text(t.name); if let g = t.godotName { Text(g).foregroundStyle(.secondary).font(.caption) } } icon: { Image(systemName: t.icon) }
+        Label { Text(t.name).lineLimit(1); if let g = t.godotName { Text(g).foregroundStyle(.secondary).font(.caption).lineLimit(1) } } icon: { Image(systemName: t.icon) }
             .tag(t.id)
             .onTapGesture(count: 2) { model.addNode(t) }
     }

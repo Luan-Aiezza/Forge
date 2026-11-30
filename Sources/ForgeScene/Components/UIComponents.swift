@@ -6,9 +6,9 @@ import ForgeMath
 /// Look/behavior of `button`: plain button, `CheckBox` (toggles by itself), `TextureButton` (draws `texture` instead of the box),
 /// `OptionButton` (each click advances `selected` through the lines of `options`) and `MenuButton` (opens a list of `options` below; choosing
 /// a line sets `selected` and raises `pressed` for one step).
-public enum ButtonStyle: String, FieldEnum { case button, checkBox, textureButton, optionButton, menuButton, link }
+public enum ButtonStyle: String, FieldEnum { case button, checkBox, textureButton, optionButton, menuButton, link, colorButton }
 
-public enum ContainerLayout: String, FieldEnum { case vertical, horizontal, grid, center, flow }
+public enum ContainerLayout: String, FieldEnum { case vertical, horizontal, grid, center, flow, flowVertical }
 
 /// Button (`Button`): box of `size` pixels **centered** on the entity with `text`. `hover`/`down` are outputs; `pressed` is `true`
 /// for one step when released over the button (read the component). With `toggle`, `isOn` flips on each click.
@@ -40,6 +40,11 @@ public struct UIButton: Equatable {
     /// `menuButton`: the list is open.
     @Prop(usage: .readOnly) public var isOpen = false
     public var isOn = false
+    /// `ButtonGroup`: toggle buttons that share a non-empty `group` behave like radio buttons (turning one on turns the others off).
+    public var group: String = ""
+    /// `colorButton` (`ColorPickerButton`): the swatch color; if the button has a `colorPicker` child, it is shown while `isOpen` and its
+    /// color is mirrored here.
+    public var swatch: SIMD4<Float> = SIMD4(1, 1, 1, 1)
     public init() {}
 }
 
@@ -78,7 +83,7 @@ public struct UIContainer: Equatable {
     @Prop(min: 0) public var padding: Float = 0
     /// `PanelContainer`: background color behind the children (alpha 0 = no background).
     public var background: SIMD4<Float> = .zero
-    /// `flow` (`HFlowContainer`): width at which the row wraps.
+    /// `flow` (`HFlowContainer`): width at which the row wraps; `flowVertical` (`VFlowContainer`): height at which the column wraps.
     @Prop(min: 1) public var wrapWidth: Float = 300
     /// Resulting size (output).
     @Prop(usage: .readOnly) public var size: SIMD2<Float> = .zero
@@ -335,6 +340,8 @@ public struct AspectContainer: Equatable {
 public struct Foldable: Equatable {
     public var title: String = "Section"
     public var folded = false
+    /// `FoldableGroup`: unfolding a container turns the others with the same non-empty `group` folded.
+    public var group: String = ""
     @Prop(min: 1) public var size: SIMD2<Float> = SIMD2(260, 160)
     @Prop(min: 8) public var headerHeight: Float = 28
     @Prop(min: 1, step: 1) public var fontSize: Float = 16

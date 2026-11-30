@@ -28,6 +28,7 @@ final class EditorModel {
         guard let device = MTLCreateSystemDefaultDevice() else { throw CocoaError(.featureUnsupported) }
         runtime = try GameRuntime(device: device, assetsRoot: document.fileURL?.deletingLastPathComponent())
         document.onCommand = { [weak self] _ in MainActor.assumeIsolated { self?.changed() } }
+        runtime.simulation.isPaused = true   // editing does not simulate: physics and timers run only under Play
         reloadRuntime()
     }
 
@@ -84,5 +85,6 @@ final class EditorModel {
     func togglePlay() {
         playing.toggle()
         reloadRuntime()
+        runtime.simulation.isPaused = !playing
     }
 }

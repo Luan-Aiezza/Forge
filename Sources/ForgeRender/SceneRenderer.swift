@@ -396,6 +396,10 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
             let box = m.xform(Rect2(position: -vn.rect / 2, size: vn.rect))
             let on = box.intersects(visible, includeBorders: true)
             if on != vn.onScreen { var updated = vn; updated.onScreen = on; world.insert(updated, to: e) }
+            if let target = vn.enableTarget, world.isAlive(target) {   // `VisibleOnScreenEnabler2D`: the target is shown only while this box is on screen
+                var item = world.get(CanvasItem.self, for: target) ?? CanvasItem()
+                if item.visible != on { item.visible = on; world.insert(item, to: target) }
+            }
         }
         // debug: on top of everything (max layer and z); in screen space it ignores the camera
         if !debug.items.isEmpty, white == nil { white = sprites.makeTexture(width: 1, height: 1, rgba: [255, 255, 255, 255]) }

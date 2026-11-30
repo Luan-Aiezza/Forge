@@ -1,6 +1,7 @@
 // Copyright © 2026 Luan Aiezza.
 // swiftlint:disable file_length
 
+import Foundation
 import Testing
 import ForgeCore
 import ForgeMath
@@ -602,3 +603,117 @@ import ForgeMath
         #expect(g.wires.count == 2 && g.wires[1].from == 1)
     }
 }
+
+@Suite struct ExtraControlsTests {
+    private func at(_ x: Float, _ y: Float, down: Bool = true, pressed: Bool = false) -> UIPointer { UIPointer(canvas: .zero, world: SIMD2(x, y), down: down, justPressed: pressed) }
+
+    @Test func scrollBarThumbSizeAndDragging() throws {
+        var w = World()
+        var s = ScrollBar(); s.size = SIMD2(16, 200); s.minValue = 0; s.maxValue = 80; s.page = 20   // thumb = 20/100 of the track = 40 px
+        let e = w.spawn(Transform(), s)
+        TransformSystem.propagate(&w)
+        #expect(s.thumb().length == 40 && s.thumb().offset == 0)
+        s.value = 60; #expect(s.thumb().offset == 160, "the maximum value (maxValue - page) puts the thumb at the end")
+        UISystem.updateExtras(&w, pointer: at(0, -100 + 20, pressed: true))   // grab the middle of the thumb
+        #expect(w.get(ScrollBar.self, for: e)?.dragging == true)
+        UISystem.updateExtras(&w, pointer: at(0, -100 + 100))   // thumb center at 100 px of 200: halfway
+        #expect(abs((w.get(ScrollBar.self, for: e)?.value ?? 0) - 30) < 0.5 && w.get(ScrollBar.self, for: e)?.changed == true)
+        UISystem.updateExtras(&w, pointer: at(0, 900))   // dragging past the end clamps
+        #expect(w.get(ScrollBar.self, for: e)?.value == 60)
+        UISystem.updateExtras(&w, pointer: at(0, 0, down: false))
+        #expect(w.get(ScrollBar.self, for: e)?.dragging == false)
+    }
+
+    @Test func virtualJoystickValueDeadzoneAndRelease() throws {
+        var w = World()
+        var j = VirtualJoystick(); j.radius = 50; j.deadzone = 0.2
+        let e = w.spawn(Transform(position: SIMD2(100, 100)), j)
+        TransformSystem.propagate(&w)
+        UISystem.updateExtras(&w, pointer: at(300, 300, pressed: true))   // outside the base: nothing
+        #expect(w.get(VirtualJoystick.self, for: e)?.active == false)
+        UISystem.updateExtras(&w, pointer: at(105, 100, pressed: true))   // inside the deadzone
+        #expect(w.get(VirtualJoystick.self, for: e)?.active == true && w.get(VirtualJoystick.self, for: e)?.value == .zero)
+        UISystem.updateExtras(&w, pointer: at(125, 100))
+        #expect(w.get(VirtualJoystick.self, for: e)?.value == SIMD2<Float>(0.5, 0))
+        UISystem.updateExtras(&w, pointer: at(400, 100))   // far away: clamped to the unit circle
+        #expect(w.get(VirtualJoystick.self, for: e)?.value == SIMD2<Float>(1, 0))
+        UISystem.updateExtras(&w, pointer: at(400, 100, down: false))
+        #expect(w.get(VirtualJoystick.self, for: e)?.value == .zero && w.get(VirtualJoystick.self, for: e)?.active == false)
+    }
+
+    @Test func buttonGroupsActAsRadioButtonsAndFoldableGroupsAsAccordions() throws {
+        var w = World()
+        func radio(_ on: Bool) -> UIButton { var b = UIButton(); b.toggle = true; b.group = "g"; b.isOn = on; return b }
+        let a = w.spawn(Transform(), radio(true)), b = w.spawn(Transform(), radio(false)), c = w.spawn(Transform(), radio(true))
+        UISystem.updateExtras(&w, pointer: nil)
+        #expect(w.get(UIButton.self, for: a)?.isOn == true && w.get(UIButton.self, for: c)?.isOn == false, "loaded with two on: the first stays")
+        var pressed = try #require(w.get(UIButton.self, for: b)); pressed.isOn = true; pressed.pressed = true; w.insert(pressed, to: b)
+        UISystem.updateExtras(&w, pointer: nil)
+        #expect(w.get(UIButton.self, for: b)?.isOn == true && w.get(UIButton.self, for: a)?.isOn == false, "the clicked one wins")
+        var f1 = Foldable(); f1.group = "acc"; f1.folded = false
+        var f2 = Foldable(); f2.group = "acc"; f2.folded = true
+        let e1 = w.spawn(Transform(), f1), e2 = w.spawn(Transform(), f2)
+        f2.folded = false; f2.changed = true; w.insert(f2, to: e2)
+        UISystem.updateExtras(&w, pointer: nil)
+        #expect(w.get(Foldable.self, for: e1)?.folded == true && w.get(Foldable.self, for: e2)?.folded == false)
+    }
+
+    @Test func colorButtonOpensItsPickerAndMirrorsTheColor() throws {
+        var w = World()
+        var b = UIButton(); b.style = .colorButton; b.size = SIMD2(100, 30)
+        let e = w.spawn(Transform(), b)
+        var cp = ColorPicker(); cp.color = SIMD4(0.2, 0.4, 0.6, 1); cp.size = SIMD2(100, 80)
+        let picker = w.spawn(Transform(), cp); w.setParent(picker, to: e)
+        UISystem.updateExtras(&w, pointer: nil)
+        #expect(w.get(UIButton.self, for: e)?.swatch == SIMD4<Float>(0.2, 0.4, 0.6, 1) && UISystem.isHidden(picker, w), "closed: the picker is hidden")
+        var pressed = try #require(w.get(UIButton.self, for: e)); pressed.pressed = true; w.insert(pressed, to: e)
+        UISystem.updateExtras(&w, pointer: nil)
+        #expect(w.get(UIButton.self, for: e)?.isOpen == true && !UISystem.isHidden(picker, w))
+        #expect(w.get(Transform.self, for: picker)?.position == SIMD2<Float>(0, 15 + 40 + 4), "the picker opens below the button")
+    }
+
+    @Test func httpRequestRejectsBadURLsAndAppliesResults() async throws {
+        var w = World()
+        var n = HTTPRequestNode(); n.url = "file:///etc/passwd"; n.request = true
+        let e = w.spawn(Transform(), n)
+        let system = HTTPRequestSystem()
+        system.update(&w)
+        let bad = try #require(w.get(HTTPRequestNode.self, for: e))
+        #expect(bad.done && bad.error == "invalid URL" && !bad.request && !bad.busy, "only http and https are allowed")
+        // a real request against a local server is not possible in the sandbox: use a URLProtocol stub
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let stubbed = HTTPRequestSystem(session: URLSession(configuration: config))
+        var ok = bad; ok.url = "https://example.test/hello"; ok.request = true; ok.method = "POST"; ok.body = "ping"
+        w.insert(ok, to: e)
+        stubbed.update(&w)
+        #expect(w.get(HTTPRequestNode.self, for: e)?.busy == true && stubbed.activeCount == 1)
+        for _ in 0..<100 where w.get(HTTPRequestNode.self, for: e)?.done != true {
+            try await Task.sleep(nanoseconds: 20_000_000)
+            stubbed.update(&w)
+        }
+        let done = try #require(w.get(HTTPRequestNode.self, for: e))
+        #expect(done.done && done.status == 200 && done.response == "POST ping" && done.error.isEmpty && stubbed.activeCount == 0)
+    }
+}
+
+// swiftlint:disable static_over_final_class
+final class StubProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        var body = Data()
+        if let stream = request.httpBodyStream {
+            stream.open(); defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 256)
+            while stream.hasBytesAvailable { let n = stream.read(&buffer, maxLength: buffer.count); if n <= 0 { break }; body.append(buffer, count: n) }
+        } else { body = request.httpBody ?? Data() }
+        let text = "\(request.httpMethod ?? "") \(String(decoding: body, as: UTF8.self))"
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(text.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+// swiftlint:enable static_over_final_class

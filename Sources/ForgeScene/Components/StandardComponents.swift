@@ -299,6 +299,8 @@ public struct CanvasLayer: Equatable {
 /// Reports whether an area is on screen (`VisibleOnScreenNotifier2D`): `rect` (width, height) centered on the entity.
 @Component("visibilityNotifier")
 public struct VisibilityNotifier: Equatable {
+    /// `VisibleOnScreenEnabler2D`: if set, this entity's `canvasItem.visible` follows `onScreen` (it is hidden while off screen).
+    public var enableTarget: Entity?
     @Prop(min: 0) public var rect: SIMD2<Float> = SIMD2(32, 32)
     @Prop(usage: .readOnly) public var onScreen = false
     public init() {}
@@ -485,6 +487,10 @@ extension ComponentRegistry {
             try r.register(PinJointComponent.self)
             try r.register(SpringJointComponent.self)
             try r.register(GrooveJointComponent.self)
+            try r.register(ScrollBar.self)
+            try r.register(ReferenceRect.self)
+            try r.register(VirtualJoystick.self)
+            try r.register(HTTPRequestNode.self)
             try r.register(VideoPlayer.self)
             try r.register(GraphEdit.self)
             try r.register(GraphNode.self)
