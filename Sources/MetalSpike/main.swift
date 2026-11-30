@@ -4,8 +4,8 @@ import Foundation
 import Metal
 import simd
 
-// Spike da Fase 0: N sprites com 1 draw call (instancing), render offscreen, tempo medido pela GPU.
-// Uso: MetalSpike [quantidade=10000] [quadros=300]
+// N sprites in 1 draw call (instancing), offscreen render, time measured by the GPU.
+// Usage: MetalSpike [count=10000] [frames=300]
 
 let count = CommandLine.arguments.count > 1 ? Int(CommandLine.arguments[1]) ?? 10_000 : 10_000
 let frames = CommandLine.arguments.count > 2 ? Int(CommandLine.arguments[2]) ?? 300 : 300
@@ -32,7 +32,7 @@ fragment float4 fs(VOut in [[stage_in]]) { return in.color; }
 struct Sprite { var position: SIMD2<Float>; var size: SIMD2<Float>; var color: SIMD4<Float> }
 
 guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
-    print("sem dispositivo Metal"); exit(1)
+    print("no Metal device"); exit(1)
 }
 let library = try device.makeLibrary(source: source, options: nil)
 let desc = MTLRenderPipelineDescriptor()
@@ -60,7 +60,7 @@ let target = device.makeTexture(descriptor: td)!
 var gpuTimes: [Double] = [], cpuTimes: [Double] = []
 for _ in 0..<frames {
     let t0 = DispatchTime.now().uptimeNanoseconds
-    // Atualiza posições a cada quadro (simula o jogo mexendo nos sprites).
+    // Updates positions every frame (simulates the game moving sprites).
     sprites.withUnsafeMutableBufferPointer { p in
         for i in 0..<p.count { p[i].position.x += 0.5; if p[i].position.x > 1900 { p[i].position.x = 0 } }
         memcpy(buffer.contents(), p.baseAddress!, MemoryLayout<Sprite>.stride * count)
@@ -84,10 +84,10 @@ for _ in 0..<frames {
 }
 
 func stats(_ a: [Double]) -> String {
-    let s = a.dropFirst(10).sorted()  // descarta aquecimento
-    return String(format: "média %.3f ms | p50 %.3f | p99 %.3f | máx %.3f",
+    let s = a.dropFirst(10).sorted()  // discards warm-up
+    return String(format: "mean %.3f ms | p50 %.3f | p99 %.3f | max %.3f",
                   s.reduce(0, +) / Double(s.count), s[s.count / 2], s[Int(Double(s.count) * 0.99)], s.last!)
 }
-print("GPU: \(device.name) | \(count) sprites, 1 draw call, \(width)x\(height), \(frames) quadros")
-print("tempo de GPU  \(stats(gpuTimes))")
-print("quadro total  \(stats(cpuTimes))  (CPU: atualiza + codifica + espera a GPU)")
+print("GPU: \(device.name) | \(count) sprites, 1 draw call, \(width)x\(height), \(frames) frames")
+print("GPU time      \(stats(gpuTimes))")
+print("total frame   \(stats(cpuTimes))  (CPU: update + encode + wait for the GPU)")

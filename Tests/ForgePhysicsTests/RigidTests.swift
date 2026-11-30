@@ -19,24 +19,24 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
 @Suite struct RigidStackTests {
     @Test func aSingleBoxLandsRestsAndFallsAsleep() {
         let space = Space()
-        _ = makeFloor(space)                                  // topo em y = 80
+        _ = makeFloor(space)                                  // top at y = 80
         let b = box(space, x: 0, y: 0)
         var asleepAt: Int?
         for frame in 0..<600 {
             space.step(dt)
             if asleepAt == nil, !b.active { asleepAt = frame }
         }
-        // Repouso: a base afunda até `contact_max_allowed_penetration` (0,3) no chão, então o centro fica entre 60 e 60,3.
+        // Rest: the base sinks up to `contact_max_allowed_penetration` (0.3) into the floor, so the center stays between 60 and 60.3.
         #expect(b.transform.origin.y >= 59.99 && b.transform.origin.y <= 60.31, "y = \(b.transform.origin.y)")
         #expect(abs(b.transform.origin.x) < 0.01 && abs(b.rotation) < 0.001)
-        #expect(asleepAt != nil && asleepAt! < 300, "dormiu no quadro \(String(describing: asleepAt))")
+        #expect(asleepAt != nil && asleepAt! < 300, "fell asleep at frame \(String(describing: asleepAt))")
     }
 
     @Test(arguments: [3, 5, 8])
     func aStackOfBoxesStaysStandingAndAsleep(count: Int) {
         let space = Space()
         _ = makeFloor(space)
-        let boxes = (0..<count).map { box(space, x: 0, y: 60 - Float($0) * 40) }       // já encostadas
+        let boxes = (0..<count).map { box(space, x: 0, y: 60 - Float($0) * 40) }       // already touching
         var maxDrift: Float = 0, maxTilt: Float = 0
         for _ in 0..<900 {
             space.step(dt)
@@ -45,36 +45,36 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
                 maxTilt = max(maxTilt, abs(b.rotation))
             }
         }
-        // Altura total: cada contato pode penetrar até contact_max_allowed_penetration (0,3).
+        // Total height: each contact may penetrate up to contact_max_allowed_penetration (0.3).
         let top = boxes.last!.transform.origin.y
         let expectedTop = 60 - Float(count - 1) * 40
-        #expect(top >= expectedTop - 0.01 && top <= expectedTop + 0.35 * Float(count), "topo em \(top), esperado ≈ \(expectedTop)")
-        #expect(maxDrift < 2, "deriva horizontal de \(maxDrift) px")
-        #expect(maxTilt < 0.02, "inclinou \(maxTilt) rad")
-        #expect(boxes.allSatisfy { !$0.active }, "toda a pilha deveria dormir depois de 15 s")
+        #expect(top >= expectedTop - 0.01 && top <= expectedTop + 0.35 * Float(count), "top at \(top), expected ≈ \(expectedTop)")
+        #expect(maxDrift < 2, "horizontal drift of \(maxDrift) px")
+        #expect(maxTilt < 0.02, "tilted \(maxTilt) rad")
+        #expect(boxes.allSatisfy { !$0.active }, "the whole stack should be asleep after 15 s")
         #expect(boxes.allSatisfy { $0.linearVelocity.length < 2 })
     }
 
     @Test func aStackDroppedFromAFewPixelsSettlesWithoutExploding() {
         let space = Space()
         _ = makeFloor(space)
-        let boxes = (0..<5).map { box(space, x: 0, y: 55 - Float($0) * 48) }        // 8 px de vão entre cada
+        let boxes = (0..<5).map { box(space, x: 0, y: 55 - Float($0) * 48) }        // 8 px gap between each
         var maxSpeed: Float = 0
         for _ in 0..<900 {
             space.step(dt)
             for b in boxes { maxSpeed = max(maxSpeed, b.linearVelocity.length) }
         }
-        #expect(boxes.allSatisfy { abs($0.transform.origin.x) < 1 }, "caiu de lado")
-        #expect(maxSpeed < 600, "velocidade máxima \(maxSpeed)")
+        #expect(boxes.allSatisfy { abs($0.transform.origin.x) < 1 }, "fell sideways")
+        #expect(maxSpeed < 600, "max speed \(maxSpeed)")
         let gaps = zip(boxes, boxes.dropFirst()).map { $1.transform.origin.y - $0.transform.origin.y }
-        #expect(gaps.allSatisfy { $0 < -39.5 && $0 > -40.4 }.self || gaps.allSatisfy { abs(abs($0) - 40) < 0.5 }, "vãos \(gaps)")
+        #expect(gaps.allSatisfy { $0 < -39.5 && $0 > -40.4 }.self || gaps.allSatisfy { abs(abs($0) - 40) < 0.5 }, "gaps \(gaps)")
         #expect(boxes.allSatisfy { !$0.active })
     }
 
     @Test func aBoxOnASlopeWithFrictionStaysAndWithoutFrictionSlides() {
         for (friction, shouldSlide) in [(Float(1), false), (Float(0), true)] {
             let space = Space()
-            let slope = makeFloor(space, y: 140, rotation: -20 * .pi / 180)           // 20°: tan = 0,36
+            let slope = makeFloor(space, y: 140, rotation: -20 * .pi / 180)           // 20°: tan = 0.36
             slope.friction = friction
             let b = box(space, x: 0, y: 0)
             b.friction = friction
@@ -82,18 +82,18 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
             let rest = b.transform.origin
             for _ in 0..<120 { space.step(dt) }
             let moved = (b.transform.origin - rest).length
-            #expect((moved > 20) == shouldSlide, "atrito \(friction): moveu \(moved) px em 2 s")
+            #expect((moved > 20) == shouldSlide, "friction \(friction): moved \(moved) px in 2 s")
         }
     }
 
     @Test func aBouncyBallReboundsWithTheRestitutionRatio() {
         let space = Space()
         let ground = makeFloor(space)
-        ground.bounce = 0            // o Godot SOMA as restituições dos dois corpos (limitada a 1): 0,5 + 0,5 seria 1
+        ground.bounce = 0            // Godot ADDS the two bodies' restitutions (capped at 1): 0.5 + 0.5 would be 1
         let ball = space.addBody(.rigid, at: Vec2(0, -300), shapes: [ShapeInstance(CircleShape(radius: 10))])
         ball.bounce = 0.5
         ball.friction = 0
-        // Altura de queda 370 px até o chão (topo 80 − raio 10 = 70): v = √(2·g·h).
+        // Drop height 370 px to the floor (top 80 − radius 10 = 70): v = √(2·g·h).
         var minVy: Float = 0, apexAfterBounce: Float = 1e9, bounced = false
         var lastVy: Float = 0
         for _ in 0..<400 {
@@ -104,10 +104,10 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
             lastVy = ball.linearVelocity.y
         }
         #expect(bounced)
-        // Com restituição 0,5 a velocidade de saída é metade da de chegada, logo a altura do pulo é 1/4 da queda.
+        // With restitution 0.5 the exit speed is half the arrival speed, so the rebound height is 1/4 of the drop.
         let drop: Float = 70 - (-300)
         let reboundHeight = 70 - apexAfterBounce
-        #expect(abs(reboundHeight - drop * 0.25) < drop * 0.08, "queda \(drop), pulo \(reboundHeight), esperado ≈ \(drop * 0.25)")
+        #expect(abs(reboundHeight - drop * 0.25) < drop * 0.08, "drop \(drop), rebound \(reboundHeight), expected ≈ \(drop * 0.25)")
     }
 
     @Test func aMovedKinematicPlatformCarriesARigidBoxWithFriction() {
@@ -123,7 +123,7 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
             platform.kinematicTarget = target
             space.step(dt)
         }
-        #expect(abs((b.transform.origin.x - x0) - 200) < 15, "a plataforma andou 200 px; a caixa acompanhou \(b.transform.origin.x - x0)")
+        #expect(abs((b.transform.origin.x - x0) - 200) < 15, "the platform moved 200 px; the box followed \(b.transform.origin.x - x0)")
     }
 }
 
@@ -144,7 +144,7 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
 
     @Test func aHeadOnElasticCollisionOfEqualMassesExchangesTheVelocities() {
         let space = world()
-        let a = ball(space, x: 0, vx: 200, bounce: 0.5), b = ball(space, x: 100, vx: 0, bounce: 0.5)    // 0,5 + 0,5 = 1
+        let a = ball(space, x: 0, vx: 200, bounce: 0.5), b = ball(space, x: 100, vx: 0, bounce: 0.5)    // 0.5 + 0.5 = 1
         for _ in 0..<60 { space.step(dt) }
         #expect(abs(a.linearVelocity.x) < 5 && abs(b.linearVelocity.x - 200) < 5, "A \(a.linearVelocity.x), B \(b.linearVelocity.x)")
     }
@@ -163,7 +163,7 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
             let before = a.mass * a.linearVelocity.x + b.mass * b.linearVelocity.x
             for _ in 0..<60 { space.step(dt) }
             let after = a.mass * a.linearVelocity.x + b.mass * b.linearVelocity.x
-            #expect(abs(after - before) < 0.02 * abs(before), "bounce \(bounce): quantidade de movimento \(before) → \(after)")
+            #expect(abs(after - before) < 0.02 * abs(before), "bounce \(bounce): momentum \(before) → \(after)")
         }
     }
 
@@ -176,7 +176,7 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
     }
 
     @Test func fasterFramesStillConvergeToTheSameRestingHeight() {
-        // O repouso não deve depender da taxa de física: 60 Hz × 120 Hz.
+        // Rest must not depend on the physics rate: 60 Hz vs 120 Hz.
         var rests: [Float] = []
         let steps: [Float] = [1.0 / 60, 1.0 / 120]
         for step in steps {
@@ -186,6 +186,6 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
             for _ in 0..<Int(5 / step) { space.step(step) }
             rests.append(b.transform.origin.y)
         }
-        #expect(abs(rests[0] - rests[1]) < 0.35, "repouso a 60 Hz = \(rests[0]), a 120 Hz = \(rests[1])")
+        #expect(abs(rests[0] - rests[1]) < 0.35, "rest at 60 Hz = \(rests[0]), at 120 Hz = \(rests[1])")
     }
 }

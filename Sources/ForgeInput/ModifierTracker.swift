@@ -1,11 +1,11 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Deriva pressionar/soltar de cada modificador a partir de `flagsChanged`. O AppKit só avisa "os modificadores
-/// mudaram" com o `keyCode` da tecla e a máscara resultante: não diz se foi pressão ou soltura (o Godot decide
-/// pela presença do bit, `godot_content_view.mm:732-790`). Os bits dependentes de dispositivo distinguem esquerda
-/// e direita quando as duas estão apertadas.
+/// Derives press/release of each modifier from `flagsChanged`. AppKit only says "the modifiers changed"
+/// with the key's `keyCode` and the resulting mask: it does not say whether it was a press or a release (Godot decides
+/// by the presence of the bit, `godot_content_view.mm:732-790`). The device-dependent bits distinguish left
+/// and right when both are held.
 public struct ModifierTracker: Sendable {
-    /// Máscaras `NX_DEVICE*KEYMASK` (IOKit/hidsystem/IOLLEvent.h): separam lado esquerdo e direito.
+    /// `NX_DEVICE*KEYMASK` masks (IOKit/hidsystem/IOLLEvent.h): separate left and right sides.
     public enum Device {
         public static let leftControl: UInt = 0x0000_0001, leftShift: UInt = 0x0000_0002, rightShift: UInt = 0x0000_0004
         public static let leftCommand: UInt = 0x0000_0008, rightCommand: UInt = 0x0000_0010
@@ -23,14 +23,14 @@ public struct ModifierTracker: Sendable {
     public private(set) var down: Set<UInt16> = []
     public init() {}
 
-    /// Devolve `(tecla, pressionada)` ou `nil` para teclas que não são modificadores (Caps Lock e fn incluídos:
-    /// têm semântica de alternância e `flagsChanged` não informa o estado físico).
+    /// Returns `(key, pressed)` or `nil` for keys that are not modifiers (Caps Lock and fn included:
+    /// they have toggle semantics and `flagsChanged` does not report the physical state).
     public mutating func flagsChanged(keyCode: UInt16, modifierFlags: UInt) -> (key: PhysicalKey, pressed: Bool)? {
         guard let device = Self.deviceBit[keyCode], let generic = Self.genericBit[keyCode],
               let hid = MacKeyMap.physicalKey(forKeyCode: keyCode) else { return nil }
-        // Os 16 bits baixos são os dependentes de dispositivo: quando o sistema os preenche, o bit da própria tecla
-        // diz se ela está apertada (esquerda e direita separadas). Sem eles (eventos sintéticos, alguns teclados
-        // remotos) só resta o bit genérico, que fica ligado enquanto QUALQUER das duas estiver apertada.
+        // The low 16 bits are the device-dependent ones: when the system fills them in, the key's own bit
+        // says whether it is down (left and right separate). Without them (synthetic events, some remote
+        // keyboards) only the generic bit is left, which stays on while EITHER of the two is down.
         let hasDeviceBits = modifierFlags & 0xFFFF != 0
         let pressed = hasDeviceBits ? modifierFlags & device != 0 : modifierFlags & generic != 0
         if pressed { down.insert(keyCode) } else { down.remove(keyCode) }

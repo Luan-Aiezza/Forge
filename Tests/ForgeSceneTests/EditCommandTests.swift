@@ -21,7 +21,7 @@ private func rec(_ id: String, parent: String? = nil, comps: [(String, JSONValue
 }
 
 @Suite struct EditCommandTests {
-    /// Toda operação, aplicada e depois desfeita pelo inverso, devolve a cena original.
+    /// Every operation, applied and then undone through its inverse, restores the original scene.
     @Test func everyOperationHasAnExactInverse() throws {
         let original = try base()
         let ops: [EditCommand] = [
@@ -42,15 +42,15 @@ private func rec(_ id: String, parent: String? = nil, comps: [(String, JSONValue
             .reparent(entity: "d", parent: "a", after: nil),
             .reparent(entity: "b", parent: nil, after: "root"),
             .rename(entity: "b", to: "bee"),
-            .setHeader({ var h = SceneHeader(original); h.name = "Outro"; h.uid = "uid://abcdefghij"; return h }()),
+            .setHeader({ var h = SceneHeader(original); h.name = "Other"; h.uid = "uid://abcdefghij"; return h }()),
             .batch([.destroy(entity: "c"), .spawn(rec("z"), index: nil), .rename(entity: "a", to: "aa")]),
         ]
         for op in ops {
             var s = original
             let inv = try op.apply(to: &s)
-            #expect(s != original, "\(op) não mudou nada")
+            #expect(s != original, "\(op) changed nothing")
             try inv.apply(to: &s)
-            #expect(s == original, "inverso de \(op) não restaurou")
+            #expect(s == original, "inverse of \(op) did not restore")
         }
     }
 
@@ -59,7 +59,7 @@ private func rec(_ id: String, parent: String? = nil, comps: [(String, JSONValue
         let before = s
         let inv = try EditCommand.destroy(entity: "root").apply(to: &s)
         #expect(s.entities.map(\.id) == ["d"])
-        guard case .restore(let recs, let at) = inv else { Issue.record("inverso esperado: restore"); return }
+        guard case .restore(let recs, let at) = inv else { Issue.record("expected inverse: restore"); return }
         #expect(recs.map(\.id) == ["root", "a", "b", "c"] && at == 0)
         try inv.apply(to: &s)
         #expect(s == before)
@@ -79,7 +79,7 @@ private func rec(_ id: String, parent: String? = nil, comps: [(String, JSONValue
         #expect(throws: (any Error).self) {
             try EditCommand.batch([.destroy(entity: "c"), .rename(entity: "a", to: "aa"), .destroy(entity: "nope")]).apply(to: &s)
         }
-        #expect(s == before, "batch é tudo ou nada")
+        #expect(s == before, "batch is all or nothing")
     }
 
     @Test func renameRewritesEntityRefsInComponents() throws {
@@ -121,9 +121,9 @@ private func rec(_ id: String, parent: String? = nil, comps: [(String, JSONValue
         func move(_ x: Int, at t: Double) throws {
             try h.perform(.setField(entity: "root", component: "transform", field: "position", value: .array([.int(Int64(x)), .int(0)])), on: &s, now: t)
         }
-        for i in 0..<50 { try move(i, at: Double(i) * 0.01) }       // um arraste de 0,5 s: um passo
+        for i in 0..<50 { try move(i, at: Double(i) * 0.01) }       // a 0.5 s drag: one step
         #expect(h.undoStack.count == 1)
-        try move(99, at: 5)                                          // depois da janela: passo novo
+        try move(99, at: 5)                                          // after the window: a new step
         try h.perform(.destroy(entity: "d"), on: &s, now: 6)
         #expect(h.undoStack.count == 3)
         let final = s
@@ -134,11 +134,11 @@ private func rec(_ id: String, parent: String? = nil, comps: [(String, JSONValue
         try h.undo(on: &s); try h.undo(on: &s); try h.undo(on: &s)
         #expect(s == original && !h.canUndo)
         try h.perform(.destroy(entity: "d"), on: &s, now: 7)
-        #expect(!h.canRedo, "uma edição nova limpa o refazer")
+        #expect(!h.canRedo, "a new edit clears redo")
     }
 }
 
-/// Edições aleatórias: o `diff` entre a cena inicial e a final, aplicado à inicial, dá a final; desfazer tudo volta.
+/// Random edits: the `diff` between the initial and final scenes, applied to the initial one, yields the final one; undoing everything goes back.
 @Suite struct DiffFuzzTests {
     struct RNG { var s: UInt64; mutating func next(_ n: Int) -> Int { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return Int(s % UInt64(n)) } }
 
@@ -183,22 +183,22 @@ private func rec(_ id: String, parent: String? = nil, comps: [(String, JSONValue
                     checked += 1
                     var t = b
                     if (try? inv.apply(to: &t)) == nil || t != snapshot {
-                        Issue.record("seed \(seed): o inverso de \(c) não restaura a cena")
+                        Issue.record("seed \(seed): the inverse of \(c) does not restore the scene")
                     }
                 }
             }
             let cmds = SceneFile.diff(from: a, to: b)
             var replay = a
             for c in cmds { try c.apply(to: &replay) }
-            #expect(replay == b, "seed \(seed): diff não reproduz")
-            // idempotência e cena igual não gera comandos
+            #expect(replay == b, "seed \(seed): diff does not reproduce")
+            // An identical scene produces no commands
             #expect(SceneFile.diff(from: b, to: b).isEmpty)
-            // desfazer tudo volta ao início
+            // Undoing everything returns to the start
             var back = b
             while history.canUndo { try history.undo(on: &back) }
-            #expect(back == a, "seed \(seed): undo não voltou")
+            #expect(back == a, "seed \(seed): undo did not return to the start")
         }
-        print("diff fuzz: \(checked) edições válidas em 150 sementes")
+        print("diff fuzz: \(checked) valid edits over 150 seeds")
         #expect(checked > 500)
     }
 }

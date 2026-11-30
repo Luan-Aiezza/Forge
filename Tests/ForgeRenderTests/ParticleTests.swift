@@ -21,7 +21,7 @@ import ForgeTesting
     @Test func spawnsAtTheBirthRateAndExpiresByLifetime() {
         let (ps, e, _) = run(emitter { $0.birthRate = 60; $0.lifetime = 0.5 }, seconds: 2)
         let n = ps.count(for: e)
-        #expect((29...31).contains(n), "60/s com vida de 0,5 s ≈ 30 vivas (veio \(n))")
+        #expect((29...31).contains(n), "60/s with a 0.5 s lifetime = about 30 alive (got \(n))")
     }
 
     @Test func maxParticlesStopsEmission() {
@@ -34,12 +34,12 @@ import ForgeTesting
         let e = w.spawn(Transform(position: SIMD2(100, 50)), emitter { $0.birthRate = 60; $0.maxParticles = 1; $0.speed = 60; $0.angle = 0; $0.acceleration = SIMD2(0, 120); $0.lifetime = 5 })
         let ps = ParticleSystem()
         TransformSystem.propagate(&w)
-        for _ in 0..<61 { ps.update(&w, dt: 1.0 / 60) }   // nasce no 1º passo e vive ≈ 1 s
+        for _ in 0..<61 { ps.update(&w, dt: 1.0 / 60) }   // born on the 1st step and lives about 1 s
         let inst = ps.instances(for: e, emitter: ParticleEmitter(), textureSize: nil)
         #expect(inst.count == 1)
         let p = inst[0].worldOrigin
-        #expect(p.x > 150 && p.x < 165, "60 px/s para a direita: x ≈ 160 (\(p.x))")
-        #expect(p.y > 105 && p.y < 115, "aceleração de 120 px/s² para baixo: y ≈ 50 + 60 (\(p.y))")
+        #expect(p.x > 150 && p.x < 165, "60 px/s to the right: x ~ 160 (\(p.x))")
+        #expect(p.y > 105 && p.y < 115, "acceleration of 120 px/s^2 downward: y ~ 50 + 60 (\(p.y))")
     }
 
     @Test func isDeterministicAndRemovesStateOfDestroyedEmitters() {
@@ -60,7 +60,7 @@ import ForgeTesting
     }
 }
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct ParticleRenderTests {
     @Test func particlesAreDrawnThroughTheSpritePath() throws {
         let ctx = try #require(OffscreenContext())
@@ -69,7 +69,7 @@ struct ParticleRenderTests {
         _ = rt.simulation.world.spawn(Transform(position: SIMD2(16, 16)), e)
         rt.step(frames: 30)
         let img = try ctx.render(width: 32, height: 32) { rt.encode(viewport: (32, 32), into: $0) }.image!
-        #expect(img[16, 16] == .init(r: 0, g: 255, b: 0), "partículas paradas na origem (quadrado de 8 px)")
+        #expect(img[16, 16] == .init(r: 0, g: 255, b: 0), "particles at rest at the origin (8 px square)")
         #expect(img[2, 2] == .init(r: 0, g: 0, b: 0))
     }
 }

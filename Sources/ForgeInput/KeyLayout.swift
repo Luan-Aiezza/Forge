@@ -4,12 +4,12 @@
 import Carbon.HIToolbox
 import Foundation
 
-/// Consulta de layouts de teclado do sistema (TIS/UCKeyTranslate). Serve para traduzir uma tecla **física** na
-/// letra que ela produz num layout (`key_label` do Godot) sem trocar o layout do usuário.
+/// System keyboard layout queries (TIS/UCKeyTranslate). Used to translate a **physical** key into the
+/// letter it produces in a layout (Godot's `key_label`) without changing the user's layout.
 public enum KeyLayout {
-    /// O HIToolbox (TIS) **aborta o processo** se duas threads o inicializam ao mesmo tempo (`InitTSMFirstEventTime` →
-    /// `islGetInputSourceListWithAdditions`, achado quando dois testes paralelos o chamaram). Toda chamada TIS passa
-    /// por este lock; o produto deve consultar os layouts uma vez, na main, e guardar o resultado.
+    /// HIToolbox (TIS) **aborts the process** if two threads initialize it at the same time (`InitTSMFirstEventTime` ->
+    /// `islGetInputSourceListWithAdditions`, found when two parallel tests called it). Every TIS call goes through
+    /// this lock; the product should query layouts once, on main, and keep the result.
     private static let tisLock = NSLock()
 
     public struct Source {
@@ -18,7 +18,7 @@ public enum KeyLayout {
         fileprivate let layoutData: Data
     }
 
-    /// Layouts instalados (não só os habilitados), com dados de teclas Unicode.
+    /// Installed layouts (not just enabled ones), with Unicode key data.
     public static func installed() -> [Source] {
         tisLock.lock()
         defer { tisLock.unlock() }
@@ -35,7 +35,7 @@ public enum KeyLayout {
         }
     }
 
-    /// ID do layout de teclado atual (o que o `NSTextInputContext` usa para interpretar as teclas).
+    /// ID of the current keyboard layout (what `NSTextInputContext` uses to interpret keys).
     public static func currentID() -> String? {
         tisLock.lock()
         defer { tisLock.unlock() }
@@ -44,7 +44,7 @@ public enum KeyLayout {
         return Unmanaged<CFString>.fromOpaque(ptr).takeUnretainedValue() as String
     }
 
-    /// Teclas (kVK) que iniciam uma composição por tecla morta (acento) neste layout, sem modificadores.
+    /// Keys (kVK) that start a dead-key (accent) composition in this layout, without modifiers.
     public static func deadKeys(in source: Source) -> [UInt16] {
         (0..<128).compactMap { code -> UInt16? in
             var dead: UInt32 = 0
@@ -59,8 +59,8 @@ public enum KeyLayout {
         }
     }
 
-    /// Texto que `keyCode` (kVK) produz com os modificadores do Carbon (`shiftKey >> 8` etc.); `nil` se for tecla morta
-    /// ou não imprimível.
+    /// Text that `keyCode` (kVK) produces with the Carbon modifiers (`shiftKey >> 8` etc.); `nil` for a dead key
+    /// or non-printable.
     public static func character(keyCode: UInt16, in source: Source, carbonModifiers: UInt32 = 0) -> String? {
         var dead: UInt32 = 0
         var length = 0

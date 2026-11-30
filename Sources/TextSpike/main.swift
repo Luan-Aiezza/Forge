@@ -5,7 +5,7 @@ import CoreText
 import Foundation
 import ForgeTextSpike
 
-// S3: atlas de glifos com Core Text. Uso: TextSpike [a|b|c|d|e|f ...] (sem argumento roda tudo)
+// Glyph atlas with Core Text. Usage: TextSpike [a|b|c|d|e|f ...] (no argument runs everything)
 
 let selected = Set(CommandLine.arguments.dropFirst())
 func wants(_ name: String) -> Bool { selected.isEmpty || selected.contains(name) }
@@ -21,35 +21,35 @@ func glyphs(_ scalars: [UInt32], font: CTFont) -> [CGGlyph] {
     }
 }
 
-// MARK: A — custo e memória do atlas
+// MARK: A - atlas cost and memory
 
 func experimentA() {
-    print("\n== A. Custo e memória do atlas ==")
+    print("\n== A. Atlas cost and memory ==")
     let ascii = Array(0x20...0x7E as ClosedRange<UInt32>)
-    print("ASCII (95 glifos), Helvetica, uma página de 512²:")
+    print("ASCII (95 glyphs), Helvetica, one 512² page:")
     for size in [12.0, 16, 24, 32, 48, 64] {
         let atlas = GlyphAtlas(pageSize: 512)
         let font = AtlasFont(name: "Helvetica", pixelSize: size)
         let t = now()
         for g in glyphs(ascii, font: font.font) { _ = atlas.entry(for: font, glyph: g) }
         let dt = now() - t
-        print(String(format: "  %3.0f px: %3d glifos, %d páginas, %@ (uso %.0f%%), %.1f µs/glifo",
+        print(String(format: "  %3.0f px: %3d glyphs, %d pages, %@ (usage %.0f%%), %.1f µs/glyph",
                      size, atlas.stats.glyphs, atlas.stats.pages, mb(atlas.stats.bytes), atlas.stats.utilization * 100,
                      dt / 95 * 1e6))
     }
 
-    print("Zoom da câmera: o mesmo texto ASCII em 16 px × escala (um conjunto de glifos por escala):")
+    print("Camera zoom: the same ASCII text at 16 px × scale (one glyph set per scale):")
     let zoomAtlas = GlyphAtlas(pageSize: 512)
     var zoomFonts: [AtlasFont] = []
     for scale in [0.5, 1, 1.5, 2, 3, 4] {
         let font = AtlasFont(name: "Helvetica", pixelSize: 16 * scale)
         zoomFonts.append(font)
         for g in glyphs(ascii, font: font.font) { _ = zoomAtlas.entry(for: font, glyph: g) }
-        print(String(format: "  até escala %.1f: %4d glifos, %d páginas, %@", scale, zoomAtlas.stats.glyphs,
+        print(String(format: "  up to scale %.1f: %4d glyphs, %d pages, %@", scale, zoomAtlas.stats.glyphs,
                      zoomAtlas.stats.pages, mb(zoomAtlas.stats.bytes)))
     }
 
-    print("CJK: 3.000 ideogramas (U+4E00…) em 32 px, PingFang SC, por tamanho de página:")
+    print("CJK: 3,000 ideographs (U+4E00…) at 32 px, PingFang SC, by page size:")
     let cjkFont = AtlasFont(name: "PingFang SC", pixelSize: 32)
     let cjk = glyphs(Array(0x4E00..<(0x4E00 + 3000)), font: cjkFont.font)
     for page in [256, 512, 1024, 2048] {
@@ -58,29 +58,29 @@ func experimentA() {
         var failed = 0
         for g in cjk where atlas.entry(for: cjkFont, glyph: g) == nil { failed += 1 }
         let dt = now() - t
-        print(String(format: "  página %4d²: %4d glifos, %3d páginas, %@ (uso %.0f%%), %.1f µs/glifo, falhas %d",
+        print(String(format: "  page %4d²: %4d glyphs, %3d pages, %@ (usage %.0f%%), %.1f µs/glyph, failures %d",
                      page, atlas.stats.glyphs, atlas.stats.pages, mb(atlas.stats.bytes), atlas.stats.utilization * 100,
                      dt / Double(cjk.count) * 1e6, failed))
     }
 
-    print("Emoji (U+1F300…1F64F, Apple Color Emoji, RGBA pré-multiplicado):")
+    print("Emoji (U+1F300…1F64F, Apple Color Emoji, premultiplied RGBA):")
     for size in [32.0, 64] {
         let font = AtlasFont(name: "Apple Color Emoji", pixelSize: size)
         let list = glyphs(Array(0x1F300...0x1F64F), font: font.font)
         let atlas = GlyphAtlas(pageSize: 1024)
         let t = now()
         for g in list { _ = atlas.entry(for: font, glyph: g) }
-        print(String(format: "  %3.0f px: %3d emoji, %d páginas, %@ (uso %.0f%%), %.1f µs/glifo",
+        print(String(format: "  %3.0f px: %3d emoji, %d pages, %@ (usage %.0f%%), %.1f µs/glyph",
                      size, atlas.stats.glyphs, atlas.stats.pages, mb(atlas.stats.bytes), atlas.stats.utilization * 100,
                      (now() - t) / Double(max(1, list.count)) * 1e6))
     }
 
-    print("Subpixel (16 px, ASCII): número de variantes por glifo:")
+    print("Subpixel (16 px, ASCII): number of variants per glyph:")
     for bins in [1, 2, 4, 8] {
         let atlas = GlyphAtlas(pageSize: 512)
         let font = AtlasFont(name: "Helvetica", pixelSize: 16)
         for g in glyphs(ascii, font: font.font) { for b in 0..<bins { _ = atlas.entry(for: font, glyph: g, subpixel: b, bins: bins) } }
-        print(String(format: "  %d variantes: %4d glifos, %d páginas, %@", bins, atlas.stats.glyphs, atlas.stats.pages,
+        print(String(format: "  %d variants: %4d glyphs, %d pages, %@", bins, atlas.stats.glyphs, atlas.stats.pages,
                      mb(atlas.stats.bytes)))
     }
 
@@ -92,10 +92,10 @@ func experimentA() {
     let t = now()
     var sink = 0
     for i in 0..<n { sink &+= atlas.entry(for: font, glyph: list[i % list.count])?.x ?? 0 }
-    print(String(format: "Consulta com acerto de cache (chave com String): %.0f ns/glifo (sink %d)", (now() - t) / Double(n) * 1e9, sink))
+    print(String(format: "Lookup with cache hit (String key): %.0f ns/glyph (sink %d)", (now() - t) / Double(n) * 1e9, sink))
 }
 
-// MARK: B — zoom: bitmap reamostrado × SDF × rasterização direta
+// MARK: B - zoom: resampled bitmap vs SDF vs direct rasterization
 
 struct ErrorStats { var mae = 0.0; var edge = 0.0 }
 
@@ -110,13 +110,13 @@ func compare(_ candidate: [Double], oracle: GlyphBitmap) -> ErrorStats {
 }
 
 func experimentB() {
-    print("\n== B. Zoom: erro (0–255) contra a rasterização direta no tamanho final ==")
-    print("Base 32 px. 'bitmap' = bilinear a partir do bitmap de 32 px; 'sdf48'/'sdf96' = campo de distância gerado de 48/96 px (spread 6/10).")
-    print("erro = média por pixel do quadro do glifo (MAE) | média só nos pixels de borda")
+    print("\n== B. Zoom: error (0–255) against direct rasterization at the final size ==")
+    print("Base 32 px. 'bitmap' = bilinear from the 32 px bitmap; 'sdf48'/'sdf96' = distance field generated from 48/96 px (spread 6/10).")
+    print("error = per-pixel mean over the glyph frame (MAE) | mean over edge pixels only")
     let chars: [UInt32] = [0x61, 0x67, 0x57, 0x40, 0x65, 0x38]   // a g W @ e 8
     let base = CTFontCreateWithName("Helvetica" as CFString, 32, nil)
     let sdfSources: [(name: String, size: Double, spread: Int)] = [("sdf48", 48, 6), ("sdf96", 96, 10)]
-    print("escala  |  bitmap            |  sdf48             |  sdf96")
+    print("scale  |  bitmap            |  sdf48             |  sdf96")
     for scale in [0.5, 0.75, 1.0, 1.25, 1.5, 2, 3, 4, 6] {
         let target = CTFontCreateWithName("Helvetica" as CFString, 32 * scale, nil)
         var bitmap = ErrorStats(), sdf = [ErrorStats](repeating: ErrorStats(), count: 2)
@@ -131,7 +131,7 @@ func experimentB() {
                 let f = CTFontCreateWithName("Helvetica" as CFString, source.size, nil)
                 let hi = GlyphRaster.rasterize(font: f, glyph: glyphs([scalar], font: f)[0], margin: source.spread)
                 let field = ScaledGlyph.signedDistanceField(from: hi, spread: Double(source.spread))
-                // O SDF vive no espaço do tamanho de origem; a escala relativa a ele é `32*scale/source.size`.
+                // The SDF lives in the source-size space; the scale relative to it is `32*scale/source.size`.
                 let s = ScaledGlyph.scaledSDF(field, spread: Double(source.spread), scale: 32 * scale / source.size, into: oracle)
                 let e = compare(s, oracle: oracle)
                 sdf[k].mae += e.mae / Double(chars.count); sdf[k].edge += e.edge / Double(chars.count)
@@ -140,10 +140,10 @@ func experimentB() {
         print(String(format: "%5.2fx   | %5.2f | %5.1f     | %5.2f | %5.1f     | %5.2f | %5.1f", scale, bitmap.mae, bitmap.edge,
                      sdf[0].mae, sdf[0].edge, sdf[1].mae, sdf[1].edge))
     }
-    print("(o SDF dá a mesma textura para todas as escalas: memória de 1 conjunto; o bitmap exige 1 conjunto por escala para ficar nítido)")
+    print("(the SDF gives the same texture for all scales: memory of 1 set; the bitmap needs 1 set per scale to stay sharp)")
 }
 
-// MARK: C — posição subpixel: variantes por glifo × fidelidade
+// MARK: C - subpixel position: variants per glyph vs fidelity
 
 func renderLineViaCoreText(_ text: String, font: CTFont, width: Int, height: Int, baseline: Double, x0: Double) -> [Double] {
     var pixels = [UInt8](repeating: 0, count: width * height)
@@ -189,7 +189,7 @@ func renderLineViaAtlas(_ text: String, font: AtlasFont, atlas: GlyphAtlas, bins
 }
 
 func experimentC() {
-    print("\n== C. Posição subpixel: composição via atlas × CTLineDraw (oráculo) ==")
+    print("\n== C. Subpixel position: atlas composition vs CTLineDraw (oracle) ==")
     let text = "The quick brown fox jumps over the lazy dog. AVATAR Wolf 0123456789"
     for size in [12.0, 16, 24] {
         let width = 900, height = 48
@@ -201,14 +201,14 @@ func experimentC() {
             let image = renderLineViaAtlas(text, font: font, atlas: atlas, bins: bins, width: width, height: height, baseline: 32, x0: 4.3)
             var total = 0.0, ink = 0
             for i in 0..<image.count { total += abs(image[i] - oracle[i]); if oracle[i] > 0.02 { ink += 1 } }
-            print(String(format: "   %d variantes: erro médio %.3f/255 no quadro, %.1f/255 por pixel com tinta, glifos no atlas %d",
+            print(String(format: "   %d variants: mean error %.3f/255 per frame, %.1f/255 per inked pixel, glyphs in atlas %d",
                          bins, total / Double(image.count) * 255, total / Double(max(1, ink)) * 255, atlas.stats.glyphs))
         }
     }
-    print("(o erro residual cai com mais variantes: é quantização da posição, não diferença de avanço/kerning)")
+    print("(the residual error drops with more variants: it is position quantization, not an advance/kerning difference)")
 }
 
-// MARK: D — determinismo
+// MARK: D - determinism
 
 func fnv1a(_ bytes: [UInt8], into hash: inout UInt64) {
     for b in bytes { hash = (hash ^ UInt64(b)) &* 0x100_0000_01b3 }
@@ -224,9 +224,9 @@ func glyphSetHash(fontName: String, size: Double) -> String {
 }
 
 func experimentD() {
-    print("\n== D. Determinismo dos bitmaps de glifo (para golden images) ==")
+    print("\n== D. Glyph bitmap determinism (for golden images) ==")
     let version = ProcessInfo.processInfo.operatingSystemVersionString
-    print("macOS \(version). Hash FNV-1a de ASCII × 3 subpixels:")
+    print("macOS \(version). FNV-1a hash of ASCII × 3 subpixels:")
     for (name, size) in [("Helvetica", 16.0), ("Helvetica", 48), ("Menlo-Regular", 16), ("Times New Roman", 24), ("system", 16)] {
         let a = glyphSetHash(fontName: name, size: size), b = glyphSetHash(fontName: name, size: size)
         var viaThreads = Set<String>()
@@ -236,47 +236,46 @@ func experimentD() {
             lock.lock(); viaThreads.insert(h); lock.unlock()
         }
         let real = name == "system" ? "system UI font" : CTFontCopyPostScriptName(CTFontCreateWithName(name as CFString, size, nil)) as String
-        print("  \(real.padding(toLength: 22, withPad: " ", startingAt: 0)) \(String(format: "%4.0f", size)) px  \(a)  repetível: \(a == b)  8 threads iguais: \(viaThreads == [a])")
+        print("  \(real.padding(toLength: 22, withPad: " ", startingAt: 0)) \(String(format: "%4.0f", size)) px  \(a)  repeatable: \(a == b)  8 threads equal: \(viaThreads == [a])")
     }
-    print("(`.SFNS-Regular` não é acessível por nome (cai em Times); a fonte do sistema deve vir de `CTFontCreateUIFontForLanguage` e muda entre versões do macOS: golden images devem usar fonte empacotada com o teste)")
+    print("(`.SFNS-Regular` is not reachable by name (falls back to Times); the system font must come from `CTFontCreateUIFontForLanguage` and changes between macOS versions: golden images should use a font bundled with the test)")
 }
 
-// MARK: E — modelagem de texto
+// MARK: E - text shaping
 
 func experimentE() {
-    print("\n== E. Modelagem de texto (CTLine) ==")
+    print("\n== E. Text shaping (CTLine) ==")
     func describe(_ title: String, _ text: String, fontName: String, size: Double = 32) {
         let font = CTFontCreateWithName(fontName as CFString, size, nil)
         let line = TextShaper.shape(text, font: font)
         let fonts = Array(Set(line.glyphs.map { CTFontCopyPostScriptName($0.font) as String })).sorted()
-        print(String(format: "  %-26@ chars %2d  glifos %2d  largura %7.2f  fontes %@", title as NSString,
+        print(String(format: "  %-26@ chars %2d  glyphs %2d  width %7.2f  fonts %@", title as NSString,
                      text.utf16.count, line.glyphs.count, line.width, fonts.joined(separator: ",")))
     }
-    describe("latino", "Hello World", fontName: "Helvetica")
-    describe("kerning AV (com)", "AVAVAV", fontName: "Helvetica")
+    describe("latin", "Hello World", fontName: "Helvetica")
+    describe("kerning AV (default)", "AVAVAV", fontName: "Helvetica")
     let font = CTFontCreateWithName("Helvetica" as CFString, 32, nil)
-    print(String(format: "     sem kerning: %.2f  com: %.2f", TextShaper.shape("AVAVAV", font: font, kerning: false).width,
+    print(String(format: "     no kerning: %.2f  with: %.2f", TextShaper.shape("AVAVAV", font: font, kerning: false).width,
                  TextShaper.shape("AVAVAV", font: font, kerning: true).width))
     for name in ["Baskerville", "Zapfino", "Hoefler Text"] {
         let f = CTFontCreateWithName(name as CFString, 32, nil)
         let on = TextShaper.shape("office fi ffl", font: f, ligatures: true), off = TextShaper.shape("office fi ffl", font: f, ligatures: false)
-        print("  ligaduras \(name): glifos com \(on.glyphs.count) × sem \(off.glyphs.count)")
+        print("  ligatures \(name): glyphs with \(on.glyphs.count) × without \(off.glyphs.count)")
     }
-    describe("árabe (RTL)", "مرحبا بالعالم", fontName: "Helvetica", size: 28)
-    describe("hebraico (RTL)", "שלום עולם", fontName: "Helvetica", size: 28)
-    describe("japonês (fallback)", "こんにちは世界", fontName: "Helvetica")
-    describe("hindi (conjuntos)", "नमस्ते दुनिया", fontName: "Helvetica")
-    describe("tailandês", "สวัสดีชาวโล��", fontName: "Helvetica")
-    describe("emoji + ZWJ família", "👨‍👩‍👧‍👦", fontName: "Helvetica")
-    describe("emoji bandeira", "🇧🇷", fontName: "Helvetica")
-    describe("e + acento combinante", "e\u{0301}a\u{0308}", fontName: "Helvetica")
+    describe("Arabic (RTL)", "مرحبا بالعالم", fontName: "Helvetica", size: 28)
+    describe("Hebrew (RTL)", "שלום עולם", fontName: "Helvetica", size: 28)
+    describe("Japanese (fallback)", "こんにちは世界", fontName: "Helvetica")
+    describe("Hindi (conjuncts)", "नमस्ते दुनिया", fontName: "Helvetica")
+    describe("Thai", "สวัสดีชาวโล��", fontName: "Helvetica")
+    describe("emoji + ZWJ family", "👨‍👩‍👧‍👦", fontName: "Helvetica")
+    describe("flag emoji", "🇧🇷", fontName: "Helvetica")
+    describe("e + combining accent", "e\u{0301}a\u{0308}", fontName: "Helvetica")
     let rtl = TextShaper.shape("abc مرحبا def", font: CTFontCreateWithName("Helvetica" as CFString, 24, nil))
-    print("  bidi 'abc مرحبا def': stringIndex por glifo = \(rtl.glyphs.map(\.stringIndex))")
+    print("  bidi 'abc مرحبا def': stringIndex per glyph = \(rtl.glyphs.map(\.stringIndex))")
     let zwj = TextShaper.shape("👨‍👩‍👧‍👦", font: font)
-    print("  ZWJ: 11 unidades UTF-16 → \(zwj.glyphs.count) glifo(s), stringIndex \(zwj.glyphs.map(\.stringIndex))")
+    print("  ZWJ: 11 UTF-16 units → \(zwj.glyphs.count) glyph(s), stringIndex \(zwj.glyphs.map(\.stringIndex))")
 }
 
-// MARK: F — presente no GPU não faz parte deste spike (ver SPIKES.md)
 
 if wants("a") { experimentA() }
 if wants("b") { experimentB() }

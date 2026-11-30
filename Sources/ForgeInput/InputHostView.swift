@@ -4,9 +4,9 @@
 import AppKit
 import SwiftUI
 
-/// `NSApplication` com o contorno do bug do AppKit em que **`keyUp` com Command apertado não chega à janela**
-/// (`platform/macos/godot_application.mm:162-169`, de cocoadev "GameKeyboardHandlingAlmost"). O Godot reenvia o evento
-/// para `keyWindow`; aqui se prefere `event.window` porque `keyWindow` é `nil` quando o app não está ativo.
+/// `NSApplication` working around the AppKit bug where **`keyUp` with Command held never reaches the window**
+/// (`platform/macos/godot_application.mm:162-169`, from cocoadev "GameKeyboardHandlingAlmost"). Godot resends the event
+/// to `keyWindow`; here `event.window` is preferred because `keyWindow` is `nil` when the app is inactive.
 public final class SpikeApplication: NSApplication {
     public nonisolated(unsafe) static var commandKeyUpWorkaround = true
 
@@ -19,14 +19,14 @@ public final class SpikeApplication: NSApplication {
     }
 }
 
-/// View que captura teclado, ponteiro, rolagem e texto (IME) e os converte em `InputEvent`s para a `InputBuffer`.
-/// Teclado segue o modelo do Godot (`godot_content_view.mm`): tecla física separada do texto; eco não muda estado;
-/// modificadores derivados de `flagsChanged`; perda de foco solta tudo; durante composição de IME a tecla não vai ao jogo.
+/// View that captures keyboard, pointer, scroll and text (IME) and converts them into `InputEvent`s for the `InputBuffer`.
+/// Keyboard follows Godot's model (`godot_content_view.mm`): physical key separate from text; echo does not change state;
+/// modifiers derived from `flagsChanged`; focus loss releases everything; during IME composition the key does not reach the game.
 @MainActor
 public final class InputHostView: NSView, @preconcurrency NSTextInputClient {
     public let buffer: InputBuffer
     public var textInputActive = false
-    /// Registro bruto do que o AppKit entregou (para os testes e o relatório).
+    /// Raw log of what AppKit delivered (for tests and reporting).
     public private(set) var received: [String] = []
     public private(set) var performKeyEquivalentCalls = 0
 
@@ -40,10 +40,10 @@ public final class InputHostView: NSView, @preconcurrency NSTextInputClient {
         super.init(frame: frame)
     }
 
-    public required init?(coder: NSCoder) { fatalError("sem storyboard") }
+    public required init?(coder: NSCoder) { fatalError("no storyboard") }
 
     public override var acceptsFirstResponder: Bool { true }
-    /// O primeiro clique que ativa a janela também chega ao jogo (senão o jogador clica duas vezes).
+    /// The click that activates the window also reaches the game (otherwise the player has to click twice).
     public override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     public override func becomeFirstResponder() -> Bool { true }
 
@@ -76,12 +76,12 @@ public final class InputHostView: NSView, @preconcurrency NSTextInputClient {
         buffer.push(.focus(false))
     }
 
-    // MARK: teclado
+    // MARK: keyboard
 
     public override func performKeyEquivalent(with event: NSEvent) -> Bool {
         performKeyEquivalentCalls += 1
         received.append("performKeyEquivalent(\(event.keyCode))")
-        return false          // deixa o menu do app agir (Cmd+Q, Cmd+H…); o que ninguém tratar vira keyDown
+        return false          // let the app menu act (Cmd+Q, Cmd+H, ...); whatever nobody handles becomes keyDown
     }
 
     private func modifierSet(_ flags: NSEvent.ModifierFlags) -> KeyModifiers {
@@ -98,7 +98,7 @@ public final class InputHostView: NSView, @preconcurrency NSTextInputClient {
         received.append("keyDown(\(event.keyCode))")
         guard let key = MacKeyMap.physicalKey(forKeyCode: event.keyCode) else { return }
         if textInputActive, marked != nil {
-            // Composição em andamento: a tecla pertence ao IME, não ao jogo; o keyUp correspondente também é descartado.
+            // Composition in progress: the key belongs to the IME, not the game; the matching keyUp is dropped too.
             imeSuppressNextKeyUp = true
             interpretKeyEvents([event])
             return
@@ -120,9 +120,9 @@ public final class InputHostView: NSView, @preconcurrency NSTextInputClient {
         buffer.push(.key(physical: change.key, pressed: change.pressed, echo: false, modifiers: modifierSet(event.modifierFlags)))
     }
 
-    // MARK: ponteiro
+    // MARK: pointer
 
-    /// Posição em pontos, origem no canto superior esquerdo, Y para baixo (ADR 0014).
+    /// Position in points, origin at the top-left corner, Y down.
     public func canvasPosition(of event: NSEvent) -> (x: Double, y: Double) {
         let p = convert(event.locationInWindow, from: nil)
         return (Double(p.x), Double(bounds.height - p.y))
@@ -191,7 +191,7 @@ public final class InputHostView: NSView, @preconcurrency NSTextInputClient {
     public func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? { nil }
     public func characterIndex(for point: NSPoint) -> Int { 0 }
 
-    /// Onde a janela de candidatos do IME aparece: o jogo informa a posição do campo de texto; aqui, o centro da view.
+    /// Where the IME candidate window appears: the game reports the text field position; here, the view center.
     public func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
         guard let window else { return .zero }
         let local = NSRect(x: bounds.midX, y: bounds.midY, width: 1, height: 20)
@@ -203,7 +203,7 @@ public final class InputHostView: NSView, @preconcurrency NSTextInputClient {
     }
 }
 
-/// Hospeda a view dentro do SwiftUI (`NSViewRepresentable`), como fará o `ForgeView`.
+/// Hosts the view inside SwiftUI (`NSViewRepresentable`), as `ForgeView` will.
 public struct InputSurface: NSViewRepresentable {
     let host: InputHostView
     public init(host: InputHostView) { self.host = host }

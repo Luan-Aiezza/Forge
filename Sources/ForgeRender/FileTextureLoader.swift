@@ -5,8 +5,8 @@ import Foundation
 import ForgeScene
 import ImageIO
 
-/// Carrega PNG/JPEG de uma raiz de projeto (`res://` do Forge). Devolve alfa **reto** (ADR 0013).
-/// Caminhos fora da raiz (`..`, absolutos) são recusados; imagens grandes demais também.
+/// Loads PNG/JPEG from a project root (Forge's `res://`). Returns straight alpha.
+/// Paths outside the root (`..`, absolute) are rejected, as are oversized images.
 public struct FileTextureLoader: Sendable {
     public static let maxDimension = 16384
     public var root: URL
@@ -23,7 +23,7 @@ public struct FileTextureLoader: Sendable {
         guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
-        for i in stride(from: 0, to: px.count, by: 4) {   // pré-multiplicado → reto
+        for i in stride(from: 0, to: px.count, by: 4) {   // premultiplied to straight
             let a = Int(px[i + 3])
             if a > 0 && a < 255 { for c in 0..<3 { px[i + c] = UInt8(min(255, (Int(px[i + c]) * 255 + a / 2) / a)) } }
         }

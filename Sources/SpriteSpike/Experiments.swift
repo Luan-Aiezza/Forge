@@ -5,9 +5,9 @@ import Metal
 import ForgeRenderSpike
 import ForgeTesting
 
-/// Experimento isolado: instância compacta (48 bytes: origem, tamanho, UV, cor; sem matriz), com
-/// textura `nearest`. Serve para separar o custo do **tamanho da instância** e das transformações
-/// do custo da amostragem de textura.
+/// Isolated experiment: compact instance (48 bytes: origin, size, UV, color; no matrix) with
+/// `nearest` texture. Separates the cost of the **instance size** and of the transforms
+/// from the cost of texture sampling.
 enum CompactExperiment {
     private struct Instance48 {
         var origin: SIMD2<Float>

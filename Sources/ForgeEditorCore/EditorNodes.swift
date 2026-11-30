@@ -4,9 +4,9 @@ import Foundation
 import ForgeJSON
 import ForgeScene
 
-/// "Adicionar nó" e "mudar tipo" (a experiência de nós do Godot sobre entidades e componentes).
+/// "Add node" and "change type": Godot's node workflow on top of entities and components.
 extension EditorDocument {
-    /// Cria a entidade (e os filhos do modelo) como **um** passo de desfazer, seleciona a raiz e devolve o id.
+    /// Creates the entity (and the template's children) as **one** undo step, selects the root and returns its id.
     @discardableResult
     public func addNode(_ template: NodeTemplate, parent: String? = nil, name: String? = nil) throws -> String {
         guard parent == nil || scene.contains(parent!) else { throw SceneFile.EditError.unknownParent(parent ?? "") }
@@ -27,11 +27,11 @@ extension EditorDocument {
         return rootID
     }
 
-    /// Tipo reconhecido da entidade (ícone e rótulo da árvore).
+    /// The recognized type of the entity (tree icon and label).
     public func nodeKind(of id: String) -> NodeTemplate? { scene.entity(id).map { catalog.kind(of: $0, registry: registry) } }
 
-    /// "Mudar tipo": acrescenta os componentes do modelo que a entidade ainda não tem (nunca remove nem altera os que existem).
-    /// Devolve os nomes dos componentes acrescentados.
+    /// "Change type": adds the template's components the entity lacks (never removes or alters existing ones).
+    /// Returns the names of the added components.
     @discardableResult
     public func applyTemplate(_ template: NodeTemplate, to id: String) throws -> [String] {
         guard let e = scene.entity(id) else { throw EditorError.unknownEntity(id) }

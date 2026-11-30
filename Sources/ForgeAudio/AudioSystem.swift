@@ -4,7 +4,7 @@ import AVFoundation
 import ForgeCore
 import ForgeScene
 
-/// Decodifica um arquivo de áudio para mono, `Float`, na taxa do mixer (mistura os canais e reamostra).
+/// Decodes an audio file to mono `Float` at the mixer's sample rate (downmixes channels and resamples).
 public enum SoundLoader {
     public static let maxSeconds = 600.0
 
@@ -12,7 +12,7 @@ public enum SoundLoader {
         guard let file = try? AVAudioFile(forReading: url), file.length > 0,
               Double(file.length) / file.processingFormat.sampleRate <= maxSeconds,
               let chunk = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 8192) else { return nil }
-        // `read(into:)` de uma vez só pode devolver menos quadros que `length` (visto com WAV recém-gravado): lê em pedaços
+        // A single `read(into:)` can return fewer frames than `length` (seen with freshly written WAVs), so read in chunks.
         let channels = Int(file.processingFormat.channelCount)
         var mono: [Float] = []
         mono.reserveCapacity(Int(file.length))
@@ -30,7 +30,7 @@ public enum SoundLoader {
         guard n > 0 else { return nil }
         let sourceRate = file.processingFormat.sampleRate
         guard sourceRate != sampleRate else { return Sound(samples: mono, sampleRate: sampleRate) }
-        // reamostragem linear: tamanho exato e determinística (suficiente para efeitos; música deve vir na taxa do mixer)
+        // Linear resampling: exact output length and deterministic (good enough for effects; music should already be at the mixer rate).
         let count = Int((Double(n) * sampleRate / sourceRate).rounded())
         var out = [Float](repeating: 0, count: count)
         let step = sourceRate / sampleRate
@@ -44,8 +44,8 @@ public enum SoundLoader {
     }
 }
 
-/// Liga o componente `AudioSource` ao mixer: `autoplay` toca uma vez quando a entidade aparece; `play(_:)` e
-/// `stop(_:)` controlam à mão. Os sons ficam em cache por caminho de asset.
+/// Connects the `AudioSource` component to the mixer: `autoplay` plays once when the entity appears;
+/// `play(_:)` and `stop(_:)` control it manually. Sounds are cached by asset path.
 public final class AudioSystem {
     public let mixer: ForgeMixer
     public var loader: (AssetRef) -> Sound?
@@ -68,7 +68,7 @@ public final class AudioSystem {
         return s
     }
 
-    /// Toca a fonte da entidade (respeitando `bus`, `volume`, `loop` e `maxPolyphony`). `false` se não há som.
+    /// Plays the entity's source (honoring `bus`, `volume`, `loop` and `maxPolyphony`). `false` if there is no sound.
     @discardableResult
     public func play(_ entity: Entity, in world: World) -> Bool {
         guard let src = world.get(AudioSource.self, for: entity), !src.stream.isNone, let s = sound(for: src.stream) else { return false }
@@ -84,7 +84,7 @@ public final class AudioSystem {
 
     public func stop(_ entity: Entity) { playing.removeValue(forKey: entity).map(mixer.stop) }
 
-    /// Ganho e pan de uma fonte espacial: queda quadrática até `maxDistance`; pan = deslocamento horizontal em relação à distância máxima.
+    /// Gain and pan of a spatial source: quadratic falloff up to `maxDistance`; pan = horizontal offset relative to the max distance.
     static func spatialGainPan(volume: Float, source: SIMD2<Float>, listener: SIMD2<Float>, maxDistance: Float) -> (gain: Float, pan: Float) {
         let d = source - listener
         let dist = (d.x * d.x + d.y * d.y).squareRoot()
@@ -105,14 +105,14 @@ public final class AudioSystem {
         return cam ?? .zero
     }
 
-    /// Chamar uma vez por quadro: toca o que tem `autoplay` e ainda não tocou; para o som de entidades destruídas.
+    /// Call once per frame: plays `autoplay` sources that have not played yet and stops sounds of destroyed entities.
     public func update(_ world: World) {
         world.forEach(AudioSource.self) { e, src in
             if src.autoplay, !autoplayed.contains(e) { autoplayed.insert(e); play(e, in: world) }
         }
         for e in Array(playing.keys) where !world.isAlive(e) { stop(e) }
         let listener = listenerPosition(world)
-        for (e, voice) in playing {   // fontes espaciais acompanham a posição da fonte e do ouvinte
+        for (e, voice) in playing {   // spatial sources follow the source and listener positions
             guard let src = world.get(AudioSource.self, for: e), src.spatial, let g = world.get(GlobalTransform.self, for: e) else { continue }
             let gp = Self.spatialGainPan(volume: src.volume, source: g.matrix.origin, listener: listener, maxDistance: src.maxDistance)
             mixer.setVoice(voice, gain: gp.gain, pan: gp.pan)

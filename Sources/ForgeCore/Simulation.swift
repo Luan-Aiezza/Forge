@@ -1,14 +1,14 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Executa o contrato do quadro (ADR 0015, `Docs/ECS.md`): relógio de passo fixo, fases, estágios,
-/// pausa, pontos de flush e o passo do servidor de física.
+/// Runs the frame contract: fixed-step clock, phases, stages, pause, flush points and the
+/// physics server step.
 ///
-/// Os testes usam `step(frames:)`, que **não depende de tempo real** nem de display link.
-/// Onde estamos no quadro (para carimbar eventos de entrada).
+/// Tests use `step(frames:)`, which does not depend on real time or a display link.
+/// Where we are in the frame (used to stamp input events).
 public enum FramePoint: Sendable, Equatable {
-    /// Início de um passo fixo, depois de `physicsFrames += 1`.
+    /// Start of a fixed step, after `physicsFrames += 1`.
     case beforeFixedStep(physicsFrame: UInt64, completedProcessFrames: UInt64)
-    /// Início do `update`, depois de `processFrames += 1` e de todos os passos fixos do quadro.
+    /// Start of `update`, after `processFrames += 1` and all of the frame's fixed steps.
     case beforeUpdate(completedPhysicsFrames: UInt64, processFrame: UInt64)
 }
 
@@ -18,35 +18,35 @@ public struct Simulation {
     public var updateSchedule = Schedule()
     public var clock: FixedStepClock
 
-    /// Multiplica o `dt` entregue aos sistemas. **Não** altera a taxa de passos fixos (como no Godot).
+    /// Multiplies the `dt` given to systems. Does **not** change the fixed step rate (as in Godot).
     public var timeScale: Double = 1
-    /// Pausa: sistemas `pausable` param e o servidor de física fica inativo para todos.
+    /// Pause: `pausable` systems stop and the physics server is inactive for everyone.
     public var isPaused = false
 
-    /// Início de cada passo fixo, antes dos sistemas: descarregar input, `prev := curr` dos
-    /// transforms movidos, entregar os contatos do passo anterior.
+    /// Start of each fixed step, before systems: flush input, `prev := curr` for moved
+    /// transforms, deliver the previous step's contacts.
     public var onFixedPrepare: ((inout World) -> Void)?
-    /// Pontos do quadro com os contadores **já atualizados** (o gancho não lê a `Simulation`, que está em uso exclusivo):
-    /// é onde a entrada é descarregada (ADR 0015, emenda do S5).
+    /// Frame points with counters **already updated** (the hook does not read the `Simulation`,
+    /// which is under exclusive access): this is where input is flushed.
     public var onFramePoint: ((FramePoint) -> Void)?
-    /// O passo do servidor de física. Roda **depois** do código do jogo e só quando não pausado.
+    /// The physics server step. Runs **after** game code and only when not paused.
     public var physicsStep: ((inout World, Double) -> Void)?
-    /// Troca de cena pendente: roda entre os sistemas `main` e `late` da fase `update`.
+    /// Pending scene change: runs between the `main` and `late` systems of the `update` phase.
     public var onSceneChange: ((inout World) -> Void)?
 
     public private(set) var physicsFrames: UInt64 = 0
     public private(set) var processFrames: UInt64 = 0
-    /// Fração do próximo passo fixo já decorrida, para o render interpolar.
+    /// Fraction of the next fixed step already elapsed, for render interpolation.
     public private(set) var interpolationFraction = 0.0
-    /// Delta sem desconto de descarte, o que o render recebe.
+    /// Delta without the discard adjustment, which is what rendering receives.
     public private(set) var renderStep = 0.0
 
     public init(clock: FixedStepClock = FixedStepClock()) {
         self.clock = clock
     }
 
-    /// Avança um quadro de render com o tempo real decorrido (display link). Devolve o que o
-    /// relógio decidiu.
+    /// Advances one render frame with the real elapsed time (display link). Returns what the
+    /// clock decided.
     @discardableResult
     public mutating func advance(realDelta: Double) -> FrameTime {
         let frame = clock.advance(realDelta: realDelta)
@@ -56,10 +56,10 @@ public struct Simulation {
         return frame
     }
 
-    /// Avança exatamente `frames` quadros, cada um com 1 passo fixo e 1 `update` de duração
-    /// `1 / physicsTicksPerSecond`. Determinístico: é o que os testes usam.
+    /// Advances exactly `frames` frames, each with 1 fixed step and 1 `update` lasting
+    /// `1 / physicsTicksPerSecond`. Deterministic: this is what tests use.
     public mutating func step(frames: Int) {
-        precondition(frames >= 0, "frames não pode ser negativo")
+        precondition(frames >= 0, "frames must not be negative")
         let dt = clock.physicsStep
         for _ in 0..<frames {
             run(physicsSteps: 1, processStep: dt)
@@ -68,7 +68,7 @@ public struct Simulation {
         }
     }
 
-    // MARK: - Quadro
+    // MARK: - Frame
 
     private mutating func run(physicsSteps: Int, processStep: Double) {
         let fixedDt = clock.physicsStep
@@ -94,7 +94,7 @@ public struct Simulation {
         context.commands.applyOperations(to: &world)
         context.commands.applyDestroys(to: &world)
 
-        // A física simula depois do código do jogo; pausar a desliga para todos.
+        // Physics simulates after game code; pausing turns it off for everyone.
         if !isPaused { physicsStep?(&world, dt * timeScale) }
     }
 

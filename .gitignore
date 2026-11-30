@@ -3,5 +3,5 @@
 .swiftpm/
 *.xcodeproj
 DerivedData/
-# Fixtures da Apple (templates do Xcode): uso local, não redistribuir.
+# Apple Xcode templates: local use only, not redistributable.
 Fixtures/sks/apple/

@@ -3,10 +3,10 @@
 import Foundation
 import ForgePhysics
 
-// S6: `PhysicsSpike scenarios <scenarios.json> <saida.json>` e `PhysicsSpike compare <godot.json> <forge.json>`.
+// Usage: `PhysicsSpike scenarios <scenarios.json> <output.json>` and `PhysicsSpike compare <godot.json> <forge.json>`.
 let args = CommandLine.arguments
 func read(_ path: String) -> Data {
-    guard let d = FileManager.default.contents(atPath: path) else { print("não encontrei \(path)"); exit(2) }
+    guard let d = FileManager.default.contents(atPath: path) else { print("could not find \(path)"); exit(2) }
     return d
 }
 
@@ -15,17 +15,17 @@ case "scenarios" where args.count >= 4:
     do {
         let results = try ScenarioRunner.run(root: try ScenarioRunner.load(read(args[2])))
         try ScenarioRunner.json(results).write(to: URL(fileURLWithPath: args[3]))
-        print("\(results.count) cenários gravados em \(args[3])")
-    } catch { print("erro: \(error)"); exit(1) }
+        print("\(results.count) scenarios written to \(args[3])")
+    } catch { print("error: \(error)"); exit(1) }
 case "compare" where args.count >= 4:
     do {
         let rows = try ScenarioRunner.compare(read(args[2]), read(args[3]))
-        print("cenário".padding(toLength: 44, withPad: " ", startingAt: 0) + "quadros  erro pos (px)  erro vel (px/s)  1º flag divergente")
+        print("scenario".padding(toLength: 44, withPad: " ", startingAt: 0) + "frames  pos error (px)  vel error (px/s)  1st diverging flag")
         for r in rows {
             print(r.scenario.padding(toLength: 44, withPad: " ", startingAt: 0)
                   + String(format: "%6d  %13.4f  %15.3f  %@", r.frames, r.maxPositionError, r.maxVelocityError, r.firstFlagMismatch.map(String.init) ?? "-"))
         }
-    } catch { print("erro: \(error)"); exit(1) }
+    } catch { print("error: \(error)"); exit(1) }
 case "bench":
     func time(_ block: () -> Void) -> Double {
         var best = Double.infinity
@@ -40,7 +40,7 @@ case "bench":
         let p = CharacterBody(space: space, at: Vec2(0, 59.95), shapes: [ShapeInstance(RectangleShape(halfExtents: Vec2(10, 20)))])
         let frames = 600
         let ms = time { for _ in 0..<frames { p.velocity.x = 200; p.velocity.y += 980 * dt; p.moveAndSlide(delta: dt); p.position.x = fmodf(p.position.x, 1000) } }
-        print(String(format: "move_and_slide com %5d corpos estáticos: %.1f µs por chamada", obstacles + 1, ms / Double(frames) * 1000))
+        print(String(format: "move_and_slide with %5d static bodies: %.1f µs per call", obstacles + 1, ms / Double(frames) * 1000))
     }
     for count in [20, 100, 300] {
         let space = Space()
@@ -53,8 +53,8 @@ case "bench":
         } }
         for _ in 0..<60 { space.step(dt) }
         let ms = time { for _ in 0..<60 { space.step(dt) } }
-        print(String(format: "pirâmide de %3d caixas: %.2f ms por passo (60 passos)", made, ms / 60))
+        print(String(format: "pyramid of %3d boxes: %.2f ms per step (60 steps)", made, ms / 60))
     }
 default:
-    print("uso: PhysicsSpike scenarios <scenarios.json> <saida.json> | PhysicsSpike compare <godot.json> <forge.json>")
+    print("usage: PhysicsSpike scenarios <scenarios.json> <output.json> | PhysicsSpike compare <godot.json> <forge.json>")
 }

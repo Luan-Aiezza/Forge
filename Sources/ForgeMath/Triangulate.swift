@@ -1,9 +1,9 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Triangulação de polígono simples por **ear clipping**, porta fiel de `core/math/triangulate.cpp`
-/// (incluindo o modo relaxado que aceita triângulos de área zero como último recurso).
+/// Simple-polygon triangulation by **ear clipping**, faithful port of `core/math/triangulate.cpp`
+/// (including the relaxed mode that accepts zero-area triangles as a last resort).
 public enum Triangulate {
-    /// Área com sinal (positiva = anti-horário com Y para cima).
+    /// Signed area (positive = counter-clockwise with Y up).
     public static func area(_ c: [Vector2]) -> Float {
         var a: Float = 0
         var p = c.count - 1
@@ -15,7 +15,7 @@ public enum Triangulate {
         let ax = c.x - b.x, ay = c.y - b.y, bx = a.x - c.x, by = a.y - c.y, cx = b.x - a.x, cy = b.y - a.y
         let apx = p.x - a.x, apy = p.y - a.y, bpx = p.x - b.x, bpy = p.y - b.y, cpx = p.x - c.x, cpy = p.y - c.y
         let aCrossBp = ax * bpy - ay * bpx, cCrossAp = cx * apy - cy * apx, bCrossCp = bx * cpy - by * cpx
-        // (o nome do parâmetro no Godot é invertido em relação ao comportamento: `true` exige > 0)
+        // (Godot's parameter name is inverted relative to its behavior: `true` requires > 0)
         return includeEdges ? (aCrossBp > 0 && bCrossCp > 0 && cCrossAp > 0) : (aCrossBp >= 0 && bCrossCp >= 0 && cCrossAp >= 0)
     }
 
@@ -30,8 +30,8 @@ public enum Triangulate {
         return true
     }
 
-    /// Índices dos triângulos (3 por triângulo), todos com a mesma orientação; `nil` se o polígono é inválido
-    /// (menos de 3 pontos ou não simples).
+    /// Triangle indices (3 per triangle), all with the same orientation; `nil` if the polygon is invalid
+    /// (fewer than 3 points or not simple).
     public static func triangulate(_ contour: [Vector2]) -> [Int]? {
         let n = contour.count
         guard n >= 3 else { return nil }

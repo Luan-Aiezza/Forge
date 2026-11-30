@@ -3,7 +3,7 @@
 import ForgeMath
 import ForgeScene
 
-/// Triângulos (convexos, no sentido horário da tela — o que o SAT espera) do polígono `points`, já com a escala. Vazio se o polígono é inválido.
+/// Convex triangles (screen-clockwise, as SAT expects) of the polygon `points`, already scaled. Empty if the polygon is invalid.
 func polygonTriangles(_ text: String, scale: SIMD2<Float>) -> [[Vec2]] {
     guard let list = PointList(text: text), list.points.count >= 3 else { return [] }
     let pts = list.points.map { $0 * SIMD2(abs(scale.x), abs(scale.y)) }

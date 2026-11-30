@@ -9,7 +9,7 @@ import ForgeTesting
 import ForgeMath
 @testable import ForgeRender
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct ShaderTests {
     typealias Pix = RGBAImage.Pixel
 
@@ -34,7 +34,7 @@ struct ShaderTests {
     @Test func userFragmentTransformsTheColor() throws {
         let invert = "float4 forge_fragment(float4 color, float2 uv, float2 pixel, float time) { return float4(1.0 - color.rgb, color.a); }"
         let (img, r) = try render(scene(shader: "invert.metal"), sources: ["invert.metal": invert])
-        #expect(img[16, 16] == Pix(r: 0, g: 255, b: 255), "vermelho invertido = ciano")
+        #expect(img[16, 16] == Pix(r: 0, g: 255, b: 255), "inverted red = cyan")
         #expect(r.shaderErrors.isEmpty)
     }
 
@@ -53,15 +53,15 @@ struct ShaderTests {
     }
 
     @Test func compileErrorMissingAndOversizedFallBackToTheDefaultShader() throws {
-        let broken = "float4 forge_fragment(float4 color, float2 uv, float2 pixel, float time) { return nao_existe; }"
+        let broken = "float4 forge_fragment(float4 color, float2 uv, float2 pixel, float time) { return does_not_exist; }"
         let (img, r) = try render(scene(shader: "broken.metal"), sources: ["broken.metal": broken])
-        #expect(img[16, 16] == Pix(r: 255, g: 0, b: 0), "o sprite continua visível, com o shader padrão")
-        #expect(r.shaderErrors["broken.metal"]?.contains("nao_existe") == true)
-        let (img2, r2) = try render(scene(shader: "falta.metal"), sources: [:])
-        #expect(img2[16, 16] == Pix(r: 255, g: 0, b: 0) && r2.shaderErrors["falta.metal"] == "shader não encontrado")
+        #expect(img[16, 16] == Pix(r: 255, g: 0, b: 0), "the sprite is still visible, with the default shader")
+        #expect(r.shaderErrors["broken.metal"]?.contains("does_not_exist") == true)
+        let (img2, r2) = try render(scene(shader: "missing.metal"), sources: [:])
+        #expect(img2[16, 16] == Pix(r: 255, g: 0, b: 0) && r2.shaderErrors["missing.metal"] == "shader not found")
         let big = String(repeating: "// x\n", count: SpriteRenderer.maxShaderSource)
         let (img3, r3) = try render(scene(shader: "big.metal"), sources: ["big.metal": big])
-        #expect(img3[16, 16] == Pix(r: 255, g: 0, b: 0) && r3.shaderErrors["big.metal"]?.contains("passa de") == true)
+        #expect(img3[16, 16] == Pix(r: 255, g: 0, b: 0) && r3.shaderErrors["big.metal"]?.contains("exceeds") == true)
     }
 
     @Test func materialsBreakBatchesAndArePerSprite() throws {
@@ -74,14 +74,14 @@ struct ShaderTests {
     }
 }
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct ShapedTilemapRenderTests {
     typealias Pix = RGBAImage.Pixel
 
     private func render(_ map: Tilemap, at p: SIMD2<Float>) throws -> RGBAImage {
         let ctx = try #require(OffscreenContext())
         let r = try SceneRenderer(device: ctx.device)
-        r.register("t.png", TextureData(width: 2, height: 1, rgba: [255, 0, 0, 255, 0, 255, 0, 255]))   // tile 0 vermelho, tile 1 verde
+        r.register("t.png", TextureData(width: 2, height: 1, rgba: [255, 0, 0, 255, 0, 255, 0, 255]))   // tile 0 red, tile 1 green
         var w = World()
         _ = w.spawn(Transform(position: p), map)
         return try ctx.render(width: 64, height: 64) { _ = r.encode(world: &w, viewport: (64, 64), into: $0) }.image!
@@ -90,18 +90,18 @@ struct ShapedTilemapRenderTests {
     @Test func isometricCellsLandWhereTheGeometryPutsThem() throws {
         var m = Tilemap(); m.tileset = AssetRef(path: "t.png"); m.shape = .isometric; m.tileSize = SIMD2(1, 1); m.columns = 2
         m.tileSize = SIMD2(1, 1)
-        // atlas 2×1 com tiles de 1 px é pequeno demais para ver: usa tiles 8×8 reescalando o atlas
+        // a 2x1 atlas with 1 px tiles is too small to see: use 8x8 tiles by rescaling the atlas
         m.tileSize = SIMD2(8, 8); m.columns = 2
         m.data = "0,1\n1,0"
         let img = try render(m, at: SIMD2(32, 8))
-        // célula (1,0): centro = (4, 8)+... com tileSize 8×8: ((1-0)*4, (1+0+1)*4) = (4, 8) → mundo (36, 16)
+        // cell (1,0): center = (4, 8)+... with tileSize 8x8: ((1-0)*4, (1+0+1)*4) = (4, 8) -> world (36, 16)
         let c = TilemapGeometry.center(x: 1, y: 0, shape: .isometric, tileSize: SIMD2(8, 8))
         #expect(c == SIMD2(4, 8))
-        #expect(img[Int(32 + c.x), Int(8 + c.y)] == Pix(r: 0, g: 255, b: 0) || img[Int(32 + c.x), Int(8 + c.y)] == Pix(r: 255, g: 0, b: 0), "há tile na posição da célula")
-        // célula (0,1): à esquerda do eixo
+        #expect(img[Int(32 + c.x), Int(8 + c.y)] == Pix(r: 0, g: 255, b: 0) || img[Int(32 + c.x), Int(8 + c.y)] == Pix(r: 255, g: 0, b: 0), "there is a tile at the cell position")
+        // cell (0,1): left of the axis
         let d = TilemapGeometry.center(x: 0, y: 1, shape: .isometric, tileSize: SIMD2(8, 8))
         #expect(d.x < 0 && img[Int(32 + d.x), Int(8 + d.y)] != Pix(r: 0, g: 0, b: 0))
-        // onde não há célula (acima do primeiro losango) continua vazio
+        // where there is no cell (above the first diamond) it stays empty
         #expect(img[32, 2] == Pix(r: 0, g: 0, b: 0))
     }
 
@@ -115,7 +115,7 @@ struct ShapedTilemapRenderTests {
     }
 }
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct VertexShaderTests {
     typealias Pix = RGBAImage.Pixel
 
@@ -133,13 +133,13 @@ struct VertexShaderTests {
     @Test func vertexHookMovesTheCornersWithoutAFragmentHook() throws {
         let (img, r) = try render("float2 forge_vertex(float2 v, float2 uv, float time) { return v + float2(12.0, 0.0); }")
         #expect(r.shaderErrors.isEmpty)
-        #expect(img[22, 10] == Pix(r: 255, g: 0, b: 0), "deslocado 12 px para a direita: o quadrado de 8 px, que ficava em 6…14, fica em 18…26")
+        #expect(img[22, 10] == Pix(r: 255, g: 0, b: 0), "shifted 12 px to the right: the 8 px square, which was at 6...14, is now at 18...26")
         #expect(img[10, 10] == Pix(r: 0, g: 0, b: 0))
     }
 
     @Test func vertexHookCanStretchTheSprite() throws {
         let (img, _) = try render("float2 forge_vertex(float2 v, float2 uv, float time) { return v * 2.0; }")
-        #expect(img[17, 10] == Pix(r: 255, g: 0, b: 0) && img[3, 10] == Pix(r: 255, g: 0, b: 0), "o dobro da largura em torno da origem do item")
+        #expect(img[17, 10] == Pix(r: 255, g: 0, b: 0) && img[3, 10] == Pix(r: 255, g: 0, b: 0), "twice the width around the item's origin")
     }
 
     @Test func bothHooksTogetherAndNeitherIsAnError() throws {
@@ -149,13 +149,13 @@ struct VertexShaderTests {
         """
         let (img, r0) = try render(both)
         #expect(r0.shaderErrors.isEmpty, "\(r0.shaderErrors)")
-        #expect(img[10, 20] == Pix(r: 0, g: 255, b: 0), "movido para baixo e com R/G trocados")
-        let (plain, r) = try render("// nada útil")
-        #expect(plain[10, 10] == Pix(r: 255, g: 0, b: 0) && r.shaderErrors["s.metal"]?.contains("precisa definir") == true)
+        #expect(img[10, 20] == Pix(r: 0, g: 255, b: 0), "moved down and with R/G swapped")
+        let (plain, r) = try render("// nothing useful")
+        #expect(plain[10, 10] == Pix(r: 255, g: 0, b: 0) && r.shaderErrors["s.metal"]?.contains("must define") == true)
     }
 }
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct ColorRectTests {
     @Test func builtinWhiteTintsIntoASolidRectangle() throws {
         let ctx = try #require(OffscreenContext())
@@ -168,12 +168,12 @@ struct ColorRectTests {
     }
 
     @Test func resolverTreatsBuiltinAsExisting() {
-        let resolver = AssetResolver(root: URL(fileURLWithPath: "/nada"), exists: { _ in false })
+        let resolver = AssetResolver(root: URL(fileURLWithPath: "/nowhere"), exists: { _ in false })
         #expect(resolver.resolve(AssetRef(path: "builtin:white")) == .byPath(path: "builtin:white", warning: nil))
     }
 }
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct ParallaxTests {
     typealias Pix = RGBAImage.Pixel
     private func render(cameraX: Float, factor: SIMD2<Float>) throws -> RGBAImage {
@@ -189,9 +189,9 @@ struct ParallaxTests {
     }
 
     @Test func factorControlsHowMuchTheLayerFollowsTheCamera() throws {
-        // sem câmera movendo: o sprite em (0,0) fica no centro (32, 16)
+        // without a moving camera: the sprite at (0,0) sits at the center (32, 16)
         #expect(try render(cameraX: 0, factor: SIMD2(0.5, 0.5))[32, 16] == Pix(r: 255, g: 0, b: 0))
-        // câmera em x = 20: fator 1 → o sprite sai 20 px para a esquerda do centro; fator 0 → fica fixo no centro; 0,5 → 10 px
+        // camera at x = 20: factor 1 -> the sprite moves 20 px left of center; factor 0 -> stays fixed at the center; 0.5 -> 10 px
         let normal = try render(cameraX: 20, factor: SIMD2(1, 1)), fixed = try render(cameraX: 20, factor: SIMD2(0, 0)), half = try render(cameraX: 20, factor: SIMD2(0.5, 0.5))
         #expect(normal[12, 16] == Pix(r: 255, g: 0, b: 0) && normal[32, 16] == Pix(r: 0, g: 0, b: 0))
         #expect(fixed[32, 16] == Pix(r: 255, g: 0, b: 0) && fixed[12, 16] == Pix(r: 0, g: 0, b: 0))

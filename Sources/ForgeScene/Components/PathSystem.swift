@@ -4,8 +4,8 @@ import ForgeCore
 import ForgeMath
 
 public enum PathSystem {
-    /// Move cada `pathFollow`: avança `progress` por `speed × dt`, amostra o `path` apontado (no espaço de mundo do caminho) e
-    /// posiciona a entidade; com `rotates`, gira para a direção do caminho. Chamar a cada passo fixo, depois de `TransformSystem.propagate`.
+    /// Moves each `pathFollow`: advances `progress` by `speed × dt`, samples the target `path` (in the path's world space) and
+    /// positions the entity; with `rotates`, turns to the path direction. Call every fixed step, after `TransformSystem.propagate`.
     public static func update(_ world: inout World, dt: Double) {
         var work: [(Entity, PathFollower)] = []
         world.forEach(PathFollower.self) { e, f in work.append((e, f)) }

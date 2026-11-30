@@ -2,11 +2,11 @@
 
 import Foundation
 
-/// Textura do brilho da `Light2D`: círculo branco com alfa em queda suave do centro até a borda.
+/// `Light2D` glow texture: white circle with alpha falling off smoothly from the center to the edge.
 enum LightShape {
     static let size = 64
 
-    /// RGBA8 (`size`²). Alfa = `(1 − d)²`, `d` = distância normalizada ao centro; 0 em `d ≥ 1`.
+    /// RGBA8 (`size`^2). Alpha = `(1 - d)^2`, `d` = distance normalized to the center; 0 at `d >= 1`.
     static func glowPixels() -> [UInt8] {
         var out = [UInt8](repeating: 255, count: size * size * 4)
         let c = Float(size - 1) / 2

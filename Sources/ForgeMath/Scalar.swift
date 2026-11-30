@@ -2,16 +2,16 @@
 
 import Foundation
 
-/// Funções escalares, portadas de `core/math/math_funcs.h` do Godot 4.8-dev (comportamento idêntico,
-/// inclusive as tolerâncias relativas de `is_equal_approx`).
+/// Scalar functions ported from Godot's `core/math/math_funcs.h` (identical behavior, including the
+/// relative tolerances of `is_equal_approx`).
 public enum FMath {
     public static let epsilon: Float = 0.00001      // CMP_EPSILON
     public static let pi = Float.pi
     public static let tau = Float.pi * 2
 
     public static func isEqualApprox(_ a: Float, _ b: Float) -> Bool {
-        if a == b { return true }                       // infinitos
-        let tolerance = max(epsilon * abs(a), epsilon)  // relativa, com piso
+        if a == b { return true }                       // infinities
+        let tolerance = max(epsilon * abs(a), epsilon)  // relative, with a floor
         return abs(a - b) < tolerance
     }
     public static func isEqualApprox(_ a: Float, _ b: Float, tolerance: Float) -> Bool { a == b || abs(a - b) < tolerance }
@@ -23,7 +23,7 @@ public enum FMath {
         lerp(oStart, oStop, inverseLerp(iStart, iStop, v))
     }
 
-    /// Diferença mais curta entre ângulos, em (-π, π].
+    /// Shortest difference between angles, in (-pi, pi].
     public static func angleDifference(_ from: Float, _ to: Float) -> Float {
         let d = fmodf(to - from, tau)
         return fmodf(2 * d, tau) - d
@@ -48,7 +48,7 @@ public enum FMath {
         return from + min(max(delta, a - pi), a) * (d >= 0 ? 1 : -1)
     }
 
-    /// `wrapf`: valor em [min, max).
+    /// Godot's `wrapf`: value in [min, max).
     public static func wrap(_ v: Float, _ lo: Float, _ hi: Float) -> Float {
         let range = hi - lo
         if isZeroApprox(range) { return lo }
@@ -77,6 +77,6 @@ public enum FMath {
 }
 
 extension Float {
-    /// Sinal como no Godot (`SIGN`): 0 → 0.
+    /// Sign as in Godot (`SIGN`): 0 -> 0.
     var signum: Float { self > 0 ? 1 : (self < 0 ? -1 : 0) }
 }

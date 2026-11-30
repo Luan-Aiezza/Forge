@@ -2,10 +2,10 @@
 
 import Foundation
 
-/// Parsers dos valores textuais do `NSKeyedArchiver` (2.2): `"{x, y}"`, `"{{x, y}, {w, h}}"`, cores em 4 floats.
+/// Parsers for `NSKeyedArchiver` textual values: `"{x, y}"`, `"{{x, y}, {w, h}}"`, colors as 4 floats.
 public enum SKSValue {
-    /// Extrai os números de um texto como `{{0, 0}, {1024, 768}}`. `nil` se houver algo além de números,
-    /// chaves, vírgulas e espaços, ou se algum número não for finito.
+    /// Extracts the numbers from text like `{{0, 0}, {1024, 768}}`. `nil` if anything other than numbers,
+    /// braces, commas and whitespace appears, or if a number is not finite.
     public static func numbers(_ text: String) -> [Double]? {
         var out: [Double] = []
         var cur = ""
@@ -38,7 +38,7 @@ public enum SKSValue {
         return (SIMD2(n[0], n[1]), SIMD2(n[2], n[3]))
     }
 
-    /// `Double` com ruído de precisão (`0.1000000014901161`) → `Float` exato (`0.1`).
+    /// `Double` with precision noise (`0.1000000014901161`) to the exact `Float` (`0.1`).
     public static func float(_ d: Double) -> Float { Float(d) }
 }
 
@@ -52,7 +52,7 @@ extension ArchiveObject {
         if case .value(_, let t)? = self[key] { return SKSValue.rect(t) }
         return nil
     }
-    /// Cor a partir de `<prefixo>R/G/B/A` (`_fontColorR`…). Faltando canal, `nil`.
+    /// Color from `<prefix>R/G/B/A` (`_fontColorR`...). `nil` if any channel is missing.
     func color(_ prefix: String) -> SIMD4<Float>? {
         guard let r = double(prefix + "R"), let g = double(prefix + "G"), let b = double(prefix + "B"), let a = double(prefix + "A") else { return nil }
         return SIMD4(Float(r), Float(g), Float(b), Float(a))

@@ -1,9 +1,9 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Tecla física identificada pelo **uso HID** (USB HID, página 0x07). É a mesma numeração de `UIKey.keyCode`
-/// (iOS), `GCKeyCode` (GameController) e dos scancodes do SDL, então vale nas três plataformas; só o NSEvent do
-/// macOS usa outra (`kVK_*`) e precisa da tabela `MacKeyMap`. Corresponde ao `physical_keycode` do Godot:
-/// a posição da tecla, que não muda com o layout (WASD continua WASD num teclado AZERTY ou Dvorak).
+/// Physical key identified by its **HID usage** (USB HID, page 0x07). It is the same numbering as `UIKey.keyCode`
+/// (iOS), `GCKeyCode` (GameController) and SDL scancodes, so it works on all three platforms; only macOS's NSEvent
+/// uses another (`kVK_*`) and needs the `MacKeyMap` table. Corresponds to Godot's `physical_keycode`:
+/// the key's position, which does not change with the layout (WASD stays WASD on an AZERTY or Dvorak keyboard).
 public struct PhysicalKey: Hashable, Sendable, RawRepresentable {
     public let rawValue: UInt16
     public init(rawValue: UInt16) { self.rawValue = rawValue }
@@ -29,7 +29,7 @@ public struct PhysicalKey: Hashable, Sendable, RawRepresentable {
     public var isModifier: Bool { (0xE0...0xE7).contains(rawValue) }
 }
 
-/// Tabela `kVK_*` (NSEvent.keyCode) → uso HID, a mesma do SDL (`SDL_cocoakeyboard.m`, `darwin_scancode_table`).
+/// `kVK_*` (NSEvent.keyCode) -> HID usage table, the same as SDL's (`SDL_cocoakeyboard.m`, `darwin_scancode_table`).
 public enum MacKeyMap {
     public static let table: [UInt16: UInt16] = [
         0: 0x04, 1: 0x16, 2: 0x07, 3: 0x09, 4: 0x0B, 5: 0x0A, 6: 0x1D, 7: 0x1B, 8: 0x06, 9: 0x19, 10: 0x64, 11: 0x05,
@@ -47,8 +47,8 @@ public enum MacKeyMap {
 
     public static func physicalKey(forKeyCode keyCode: UInt16) -> PhysicalKey? { table[keyCode].map { PhysicalKey($0) } }
 
-    /// Caractere que a tecla de **posição ANSI** produz no layout US sem modificadores; só para as teclas
-    /// imprimíveis. Serve de oráculo independente para validar a tabela acima contra o layout do sistema.
+    /// Character produced by the key at the **ANSI position** on the US layout without modifiers; only for
+    /// printable keys. Serves as an independent oracle to validate the table above against the system layout.
     public static let ansiCharacter: [UInt16: Character] = {
         var map: [UInt16: Character] = [:]
         for (i, ch) in "abcdefghijklmnopqrstuvwxyz".enumerated() { map[UInt16(0x04 + i)] = ch }

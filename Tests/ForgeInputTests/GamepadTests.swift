@@ -5,8 +5,8 @@ import GameController
 import Testing
 @testable import ForgeInput
 
-/// Usa controles de **software** (`GCController.withExtendedGamepad()`), que aceitam escrita nos elementos: é o
-/// único jeito de exercitar o caminho do GameController sem hardware nesta máquina.
+/// Uses **software** controllers (`GCController.withExtendedGamepad()`), which accept writes to their elements: the
+/// only way to exercise the GameController path without hardware on this machine.
 @Suite(.serialized) struct GamepadTests {
     private func wait(_ buffer: InputBuffer, count: Int, timeout: TimeInterval = 2) -> [InputEvent] {
         var out: [InputEvent] = []
@@ -21,7 +21,7 @@ import Testing
     @Test func softwareControllerHasAnExtendedGamepadAndDefaultsToTheMainQueue() throws {
         let controller = GCController.withExtendedGamepad()
         #expect(controller.extendedGamepad != nil)
-        #expect(controller.handlerQueue == DispatchQueue.main)         // padrão do framework: handlers na main
+        #expect(controller.handlerQueue == DispatchQueue.main)         // framework default: handlers on main
         #expect(!controller.isAttachedToDevice)
     }
 
@@ -34,12 +34,12 @@ import Testing
         let device = monitor.attach(controller)
         let pad = try #require(controller.extendedGamepad)
 
-        // o framework funde mudanças muito próximas (A↓ seguido de A↑ vira nada): dá tempo entre elas
+        // the framework coalesces very close changes (A down followed by A up becomes nothing): leave time between them
         pad.buttonA.setValue(1); Thread.sleep(forTimeInterval: 0.03)
         pad.leftThumbstick.setValueForXAxis(0.5, yAxis: 0.25); Thread.sleep(forTimeInterval: 0.03)
         pad.rightTrigger.setValue(0.75); Thread.sleep(forTimeInterval: 0.03)
         pad.buttonA.setValue(0)
-        // espera pelo último evento esperado (A↑), não por uma contagem: o framework pode emitir eventos a mais
+        // wait for the last expected event (A up), not for a count: the framework may emit extra events
         var events: [InputEvent] = []
         let end = Date().addingTimeInterval(2)
         let released = InputEvent.gamepadButton(device: device, button: .a, pressed: false, value: 0)
@@ -48,12 +48,12 @@ import Testing
         #expect(events.first == .gamepadConnection(device: device, name: "ExtendedGamepad", connected: true))
         #expect(events.contains(.gamepadButton(device: device, button: .a, pressed: true, value: 1)))
         #expect(events.contains(.gamepadAxis(device: device, axis: .leftX, value: 0.5)))
-        #expect(events.contains(.gamepadAxis(device: device, axis: .leftY, value: -0.25)))      // Y invertido (ADR 0014)
+        #expect(events.contains(.gamepadAxis(device: device, axis: .leftY, value: -0.25)))      // Y inverted
         #expect(events.contains(.gamepadAxis(device: device, axis: .rightTrigger, value: 0.75)))
         let pressIndex = events.firstIndex(of: .gamepadButton(device: device, button: .a, pressed: true, value: 1))
         let releaseIndex = events.firstIndex(of: .gamepadButton(device: device, button: .a, pressed: false, value: 0))
         #expect(pressIndex != nil && releaseIndex != nil && pressIndex! < releaseIndex!)
-        #expect(threads.count >= 4 && threads.mainCount == 0, "handlers deviam rodar fora da main: \(threads.count) chamadas, \(threads.mainCount) na main")
+        #expect(threads.count >= 4 && threads.mainCount == 0, "handlers should run off the main thread: \(threads.count) calls, \(threads.mainCount) on main")
     }
 
     @Test func dpadEmitsOnlyTheDirectionsThatChanged() throws {
@@ -65,7 +65,7 @@ import Testing
         _ = wait(buffer, count: 1)
         pad.dpad.setValueForXAxis(1, yAxis: 0)
         #expect(wait(buffer, count: 1) == [.gamepadButton(device: device, button: .dpadRight, pressed: true, value: 1)])
-        pad.dpad.setValueForXAxis(-1, yAxis: 0)             // direita solta e esquerda pressionada
+        pad.dpad.setValueForXAxis(-1, yAxis: 0)             // right released and left pressed
         let events = wait(buffer, count: 2)
         #expect(events.contains(.gamepadButton(device: device, button: .dpadRight, pressed: false, value: 0)))
         #expect(events.contains(.gamepadButton(device: device, button: .dpadLeft, pressed: true, value: 1)))
@@ -103,8 +103,8 @@ import Testing
     }
 
     @Test func realControllersAndBackgroundPolicy() {
-        // Informativo: sem hardware aqui. Registra a política de eventos em segundo plano.
-        print("controles reais: \(GCController.controllers().count); monitorar em segundo plano: \(GCController.shouldMonitorBackgroundEvents)")
+        // Informational: no hardware here. Records the background-events policy.
+        print("real controllers: \(GCController.controllers().count); monitor in background: \(GCController.shouldMonitorBackgroundEvents)")
         #expect(GCController.controllers().allSatisfy { $0.extendedGamepad != nil || $0.microGamepad != nil })
     }
 }

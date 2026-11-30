@@ -16,9 +16,9 @@ import UIKit
 public typealias PlatformView = UIView
 #endif
 
-/// Superfície de desenho do jogo (3.3): uma `CAMetalLayer` desenhada por uma **thread dedicada** com display
-/// link (decisão do S2: a main nunca roda o jogo; main travada não derruba quadros). A entrada chega por
-/// `GameRuntime.enqueue`. **Pendente de verificação interativa** (resize ao vivo, ProMotion, latência).
+/// Game drawing surface: a `CAMetalLayer` drawn by a dedicated thread with a display
+/// link (the main thread never runs the game; a stalled main thread does not drop frames). Input arrives through
+/// `GameRuntime.enqueue`.
 public final class ForgeMetalView: PlatformView {
     nonisolated(unsafe) public let runtime: GameRuntime
     nonisolated(unsafe) public var clearColor = MTLClearColor(red: 0.08, green: 0.08, blue: 0.1, alpha: 1)
@@ -41,7 +41,7 @@ public final class ForgeMetalView: PlatformView {
         metalLayer.framebufferOnly = true
     }
 
-    public required init?(coder: NSCoder) { fatalError("sem storyboard") }
+    public required init?(coder: NSCoder) { fatalError("no storyboard") }
 
     #if os(macOS)
     public override func makeBackingLayer() -> CALayer { CAMetalLayer() }
@@ -54,7 +54,7 @@ public final class ForgeMetalView: PlatformView {
     public override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { stop() } else { start() } }
     #endif
 
-    /// Subview transparente que recebe teclado, ponteiro e texto e os enfileira em `runtime.inputBuffer` (S5).
+    /// Transparent subview that receives keyboard, pointer and text and enqueues them in `runtime.inputBuffer`.
     private func installInputHost() {
         guard !subviews.contains(where: { $0 is InputHostView }) else { return }
         #if os(macOS)
@@ -75,7 +75,7 @@ public final class ForgeMetalView: PlatformView {
         #if os(macOS)
         let scale = window?.backingScaleFactor ?? 1
         #elseif os(visionOS)
-        let scale = max(traitCollection.displayScale, 1)   // visionOS não tem `UIScreen`
+        let scale = max(traitCollection.displayScale, 1)   // visionOS has no `UIScreen`
         #else
         let scale = window?.screen.scale ?? 1
         #endif
@@ -85,7 +85,7 @@ public final class ForgeMetalView: PlatformView {
         metalLayer.drawableSize = CGSize(width: w, height: h)
     }
 
-    // MARK: loop
+    // MARK: Loop
 
     private final class Target: NSObject, @unchecked Sendable {
         weak var view: ForgeMetalView?
@@ -93,7 +93,7 @@ public final class ForgeMetalView: PlatformView {
         @objc func fire(_ link: CADisplayLink) { let t = link.targetTimestamp; view?.frame(timestamp: t) }
     }
 
-    /// Chamado na main (o `displayLink` do `NSView` é da main); o link é agendado no run loop da thread de render.
+    /// Called on main (the `NSView`'s `displayLink` belongs to main); the link is scheduled on the render thread's run loop.
     private func start() {
         installInputHost()
         guard thread == nil else { return }
@@ -120,11 +120,12 @@ public final class ForgeMetalView: PlatformView {
 
     private func stop() { thread?.cancel(); thread = nil }
 
-    /// Roda na thread de render (nunca na main).
+    /// Runs on the render thread (never on main).
     nonisolated private func frame(timestamp: CFTimeInterval) {
-        let delta = lastTimestamp == 0 ? 1.0 / 60 : min(timestamp - lastTimestamp, 0.25)   // limita quadros muito longos
+        let delta = lastTimestamp == 0 ? 1.0 / 60 : min(timestamp - lastTimestamp, 0.25)   // caps very long frames
         lastTimestamp = timestamp
         runtime.tick(realDelta: delta)
+        if runtime.renderer.wantsBackBuffer, drawLayer?.framebufferOnly == true { drawLayer?.framebufferOnly = false }   // blit source for `backBufferCopy`
         guard let drawable = drawLayer?.nextDrawable(), let commands = queue.makeCommandBuffer() else { return }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = drawable.texture
@@ -134,6 +135,7 @@ public final class ForgeMetalView: PlatformView {
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
         runtime.encode(viewport: (drawable.texture.width, drawable.texture.height), into: encoder)
         encoder.endEncoding()
+        runtime.renderer.captureBackBuffer(from: drawable.texture, commandBuffer: commands)
         commands.present(drawable)
         commands.commit()
     }
@@ -142,7 +144,7 @@ public final class ForgeMetalView: PlatformView {
 }
 
 #if os(macOS)
-/// `ForgeView(runtime:)` em SwiftUI.
+/// `ForgeView(runtime:)` for SwiftUI.
 public struct ForgeView: NSViewRepresentable {
     public let runtime: GameRuntime
     public init(runtime: GameRuntime) { self.runtime = runtime }
@@ -160,9 +162,9 @@ public struct ForgeView: UIViewRepresentable {
 #endif
 
 #if canImport(SwiftUI)
-/// `ForgeView` com uma camada de SwiftUI por cima (3.13): HUD, menus. O SwiftUI trata o próprio hit-test (onde há um
-/// controle, o toque é dele; fora, vai para o jogo — o `mouse_filter` do Godot sem sistema `Control`), e o teclado
-/// só chega ao jogo enquanto nenhum campo de texto do SwiftUI tem o foco.
+/// `ForgeView` with a SwiftUI layer on top: HUD, menus. SwiftUI handles its own hit-testing (where there is a
+/// control, the touch is its; elsewhere it goes to the game, like Godot's `mouse_filter` without a `Control` system), and the keyboard
+/// only reaches the game while no SwiftUI text field has focus.
 public struct ForgeStage<Overlay: View>: View {
     public let runtime: GameRuntime
     private let overlay: Overlay

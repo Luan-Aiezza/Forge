@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// Estatísticas de um benchmark, em milissegundos.
+/// Benchmark statistics, in milliseconds.
 public struct BenchmarkStats: Codable, Equatable, Sendable {
     public var median: Double
     public var mean: Double
@@ -11,9 +11,9 @@ public struct BenchmarkStats: Codable, Equatable, Sendable {
     public var max: Double
     public var count: Int
 
-    /// `samples` não pode ser vazio. O percentil usa o método do posto mais próximo.
+    /// `samples` must not be empty. The percentile uses the nearest-rank method.
     public init(samples: [Double]) {
-        precondition(!samples.isEmpty, "BenchmarkStats: sem amostras")
+        precondition(!samples.isEmpty, "BenchmarkStats: no samples")
         let sorted = samples.sorted()
         let n = sorted.count
         count = n
@@ -31,7 +31,7 @@ public struct BenchmarkResult: Codable, Equatable, Sendable {
 }
 
 public enum Benchmark {
-    /// Mede o tempo de relógio de `body`. `setup` roda antes de cada iteração e **não** entra na medida.
+    /// Measures wall-clock time of `body`. `setup` runs before each iteration and is **not** timed.
     public static func measure<State>(
         _ name: String, warmup: Int = 3, iterations: Int = 20,
         setup: () -> State, run body: (inout State) -> Void
@@ -48,14 +48,13 @@ public enum Benchmark {
         return BenchmarkResult(name: name, stats: BenchmarkStats(samples: samples))
     }
 
-    /// Variante sem estado.
     public static func measure(
         _ name: String, warmup: Int = 3, iterations: Int = 20, _ body: () -> Void
     ) -> BenchmarkResult {
         measure(name, warmup: warmup, iterations: iterations, setup: { () }, run: { _ in body() })
     }
 
-    /// Para tempos que o próprio `body` mede (por exemplo, tempo de GPU): `body` devolve milissegundos.
+    /// For timings that `body` measures itself (e.g. GPU time): `body` returns milliseconds.
     public static func measureReported(
         _ name: String, warmup: Int = 3, iterations: Int = 20, _ body: () -> Double
     ) -> BenchmarkResult {
@@ -68,9 +67,9 @@ public enum Benchmark {
     }
 }
 
-// MARK: - Máquina
+// MARK: - Machine
 
-/// Identifica a máquina que gerou os números. Benchmarks só são comparáveis na mesma máquina.
+/// Identifies the machine that produced the numbers. Benchmarks are only comparable on the same machine.
 public struct MachineInfo: Codable, Equatable, Sendable {
     public var model: String
     public var chip: String
@@ -78,7 +77,7 @@ public struct MachineInfo: Codable, Equatable, Sendable {
     public var osVersion: String
     public var isDebugBuild: Bool
 
-    /// Chave estável da máquina na linha de base (não inclui a versão do sistema nem o tipo de build).
+    /// Stable baseline key for the machine (excludes OS version and build type).
     public var identifier: String { "\(model)|\(chip)|\(cores)c" }
 
     public static var current: MachineInfo {
@@ -89,8 +88,8 @@ public struct MachineInfo: Codable, Equatable, Sendable {
         #endif
         let os = ProcessInfo.processInfo.operatingSystemVersion
         return MachineInfo(
-            model: sysctlString("hw.model") ?? "desconhecido",
-            chip: sysctlString("machdep.cpu.brand_string") ?? "desconhecido",
+            model: sysctlString("hw.model") ?? "unknown",
+            chip: sysctlString("machdep.cpu.brand_string") ?? "unknown",
             cores: ProcessInfo.processInfo.activeProcessorCount,
             osVersion: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)",
             isDebugBuild: debug)
@@ -106,7 +105,7 @@ public struct MachineInfo: Codable, Equatable, Sendable {
     }
 }
 
-// MARK: - Linha de base
+// MARK: - Baseline
 
 public struct MachineBaseline: Codable, Equatable, Sendable {
     public var info: MachineInfo
@@ -114,7 +113,7 @@ public struct MachineBaseline: Codable, Equatable, Sendable {
     public var entries: [String: BenchmarkStats]
 }
 
-/// Arquivo JSON versionado com as linhas de base de cada máquina (`Benchmarks/baseline.json`).
+/// Versioned JSON file with each machine's baselines (`Benchmarks/baseline.json`).
 public struct BenchmarkBaseline: Codable, Equatable, Sendable {
     public var schema = 1
     public var machines: [String: MachineBaseline] = [:]
@@ -125,12 +124,12 @@ public struct BenchmarkBaseline: Codable, Equatable, Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else { return BenchmarkBaseline() }
         let baseline = try JSONDecoder().decode(BenchmarkBaseline.self, from: Data(contentsOf: url))
         guard baseline.schema == 1 else {
-            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "schema \(baseline.schema) não suportado"])
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "unsupported schema \(baseline.schema)"])
         }
         return baseline
     }
 
-    /// JSON determinístico (chaves ordenadas), para diff limpo no git.
+    /// Deterministic JSON (sorted keys) for clean diffs.
     public func save(to url: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -138,7 +137,7 @@ public struct BenchmarkBaseline: Codable, Equatable, Sendable {
         try (encoder.encode(self) + Data("\n".utf8)).write(to: url, options: .atomic)
     }
 
-    /// Grava (ou substitui) os resultados da máquina `machine`, mantendo as outras máquinas.
+    /// Records (or replaces) results for `machine`, keeping other machines.
     public mutating func record(_ results: [BenchmarkResult], machine: MachineInfo, date: Date = Date()) {
         var entries = machines[machine.identifier]?.entries ?? [:]
         for r in results { entries[r.name] = r.stats }
@@ -147,21 +146,20 @@ public struct BenchmarkBaseline: Codable, Equatable, Sendable {
     }
 }
 
-// MARK: - Comparação
+// MARK: - Comparison
 
 public enum BaselineVerdict: String, Equatable, Sendable {
     case ok
     case improved
     case regression
-    /// Sem linha de base para esta máquina ou este benchmark: não há o que comparar.
     case noBaseline
 }
 
-/// Quando uma diferença conta como regressão.
+/// When a difference counts as a regression.
 public struct RegressionPolicy: Equatable, Sendable {
-    /// Aumento relativo da mediana acima do qual há regressão (0,25 = +25%).
+    /// Relative median increase above which it is a regression (0.25 = +25%).
     public var tolerance: Double
-    /// Diferenças absolutas abaixo disto (ms) são ruído e nunca contam.
+    /// Absolute differences below this (ms) are noise and never count.
     public var absoluteFloorMs: Double
 
     public init(tolerance: Double = 0.25, absoluteFloorMs: Double = 0.02) {

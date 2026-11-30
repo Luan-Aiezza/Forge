@@ -3,15 +3,15 @@
 import ForgeCore
 import ForgeJSON
 
-/// Componente registrável: o macro `@Component` gera `componentName`, `fields` etc.
+/// A registrable component; the `@Component` macro generates `componentName`, `fields`, etc.
 public protocol RegisteredComponent: Component {
-    /// Todos os campos precisam ter valor padrão: `C()` é a fonte dos defaults.
+    /// Every field needs a default value: `C()` is the source of defaults.
     init()
     static var componentName: String { get }
     static var componentVersion: Int { get }
     static var componentAliases: [String] { get }
     static var fields: [Field<Self>] { get }
-    /// Chamado depois de cada `set` pelo registro (invalidar caches, etc.).
+    /// Called by the registry after each `set` (invalidate caches, etc.).
     mutating func didMutate(field: String)
 }
 
@@ -33,7 +33,7 @@ public enum RegistryError: Error, Equatable {
 
 public struct ComponentRegistry: Sendable {
     public private(set) var descriptors: [ComponentDescriptor] = []
-    private var byName: [String: Int] = [:]   // nomes e aliases
+    private var byName: [String: Int] = [:]   // names and aliases
 
     public init() {}
 
@@ -112,10 +112,10 @@ public struct ComponentRegistry: Sendable {
     }
 }
 
-// MARK: - `forge export-schema` (ADR 0011)
+// MARK: - `forge export-schema`
 
 extension ComponentRegistry {
-    /// Schema determinístico: componentes ordenados por nome; campos na ordem de declaração.
+    /// Deterministic schema: components sorted by name; fields in declaration order.
     public func exportSchema() -> JSONValue {
         func jsonValue(_ v: FieldValue) -> JSONValue { v.json }
         let comps = descriptors.sorted { $0.name < $1.name }.map { d -> JSONValue in

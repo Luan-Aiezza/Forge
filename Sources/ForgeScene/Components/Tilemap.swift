@@ -3,30 +3,30 @@
 import ForgeCore
 import ForgeMath
 
-/// Mapa de tiles (3.8, fatia mínima): grade quadrada sobre um atlas em grade. Os dados são texto CSV —
-/// uma linha de células por linha de texto — para o diff do git mostrar a célula que mudou.
-/// Célula: vazia ou `-1` = sem tile; senão o índice do tile no atlas (da esquerda para a direita, de cima para baixo),
-/// seguido de bandeiras opcionais `h` (espelha na horizontal), `v` (vertical), `t` (transpõe). Ex.: `3,,12h,7vt`.
-/// Forma da célula (`TileSet.tile_shape` do Godot). A imagem do tile já vem na forma (losango, hexágono) dentro do atlas.
+/// Cell shape (Godot's `TileSet.tile_shape`). The tile image already has the shape (diamond, hexagon) inside the atlas.
 public enum TileShape: String, FieldEnum {
-    /// Grade quadrada.
+    /// Square grid.
     case square
-    /// Losango (isométrico), células crescendo para a direita e para baixo na tela (`layout = diamond right`).
+    /// Diamond (isometric), cells growing right and down on screen (`layout = diamond right`).
     case isometric
-    /// Hexágono de ponta para cima; linhas ímpares deslocadas meia largura para a direita.
+    /// Pointy-top hexagon; odd rows shifted half a width to the right.
     case hexagonalPointy
-    /// Hexágono de lado para cima; colunas ímpares deslocadas meia altura para baixo.
+    /// Flat-top hexagon; odd columns shifted half a height down.
     case hexagonalFlat
 }
 
+/// Tile map: square grid over a grid atlas. The data is CSV text —
+/// one row of cells per line of text — so git diffs show the changed cell.
+/// Cell: empty or `-1` = no tile; otherwise the tile index in the atlas (left to right, top to bottom),
+/// followed by optional flags `h` (flip horizontally), `v` (vertically), `t` (transpose). E.g. `3,,12h,7vt`.
 @Component("tilemap")
 public struct Tilemap: Equatable {
     @Prop(assetKind: "texture") public var tileset: AssetRef = AssetRef(path: "")
     public var shape: TileShape = .square
     @Prop(min: 1) public var tileSize: SIMD2<Float> = SIMD2(16, 16)
-    /// Colunas do atlas (quantos tiles por linha na imagem).
+    /// Atlas columns (tiles per row in the image).
     @Prop(min: 1) public var columns: Int = 1
-    /// Pixels entre tiles no atlas e margem da imagem (como `separation` e `margins` do `TileSetAtlasSource`).
+    /// Pixels between tiles in the atlas and image margin (like `TileSetAtlasSource`'s `separation` and `margins`).
     public var spacing: Int = 0
     public var margin: Int = 0
     @Prop(multiline: true) public var data: String = ""
@@ -35,7 +35,7 @@ public struct Tilemap: Equatable {
     public init() {}
 }
 
-/// Grade já interpretada. `empty` = -1.
+/// Parsed grid. `empty` = -1.
 public struct TilemapGrid: Equatable, Sendable {
     public struct Cell: Equatable, Sendable {
         public var tile: Int
@@ -54,13 +54,13 @@ public struct TilemapGrid: Equatable, Sendable {
 
     public init(rows: [[Cell]] = []) { self.rows = rows }
 
-    /// `nil` se a célula tem sintaxe inválida ou a grade passa de `maxCells`.
+    /// `nil` if a cell has invalid syntax or the grid exceeds `maxCells`.
     public init?(csv: String, maxCells: Int = TilemapGrid.maxCells) {
         var rows: [[Cell]] = []
         var total = 0
         for line in csv.split(separator: "\n", omittingEmptySubsequences: false) {
             var row: [Cell] = []
-            if line.allSatisfy({ $0 == " " || $0 == "\r" }) { rows.append(row); continue }   // linha em branco = linha sem células
+            if line.allSatisfy({ $0 == " " || $0 == "\r" }) { rows.append(row); continue }   // blank line = row with no cells
             for token in line.split(separator: ",", omittingEmptySubsequences: false) {
                 let t = token.trimmingCharacters(in: .whitespaces)
                 if t.isEmpty { row.append(.empty); continue }
@@ -73,7 +73,7 @@ public struct TilemapGrid: Equatable, Sendable {
             if total > maxCells { return nil }
             rows.append(row)
         }
-        while let last = rows.last, last.isEmpty { rows.removeLast() }   // linhas finais em branco
+        while let last = rows.last, last.isEmpty { rows.removeLast() }   // trailing blank rows
         self.rows = rows
     }
 
@@ -87,7 +87,7 @@ public struct TilemapGrid: Equatable, Sendable {
         }
     }
 
-    /// Texto canônico (linhas com o mesmo comprimento; sem espaços; vazio onde não há tile).
+    /// Canonical text (rows of equal length; no spaces; empty where there is no tile).
     public var csv: String {
         let w = width
         return rows.map { row in
@@ -101,8 +101,8 @@ public struct TilemapGrid: Equatable, Sendable {
 }
 
 extension TilemapGrid {
-    /// Grade de navegação (A\*) com o tamanho do mapa: as células em que `blocked` devolve `true` ficam sólidas; células **vazias** são
-    /// caminháveis (`emptyBlocks: true` inverte: só o que tem tile é caminhável, como um piso).
+    /// Navigation grid (A*) the size of the map: cells where `blocked` returns `true` are solid; **empty** cells are
+    /// walkable (`emptyBlocks: true` inverts: only cells with a tile are walkable, like a floor).
     public func navigation(emptyBlocks: Bool = false, blocked: (Cell) -> Bool = { _ in false }) -> AStarGrid {
         let grid = AStarGrid(width: max(1, width), height: max(1, height))
         for y in 0..<max(1, height) {

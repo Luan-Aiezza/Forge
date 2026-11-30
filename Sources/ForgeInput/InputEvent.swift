@@ -20,15 +20,15 @@ public struct KeyModifiers: OptionSet, Sendable, Hashable {
     public static let capsLock = KeyModifiers(rawValue: 16)
 }
 
-/// Evento de entrada já traduzido para o vocabulário do Forge, independente da plataforma. É um valor simples,
-/// `Sendable`: nasce em qualquer thread (main do AppKit, fila do GameController) e é entregue ao jogo pela
-/// `InputBuffer`, que o drena num ponto fixo do quadro (ADR 0015).
+/// Input event already translated into Forge's platform-independent vocabulary. A plain `Sendable` value:
+/// it originates on any thread (AppKit main, GameController queue) and is delivered to the game through
+/// `InputBuffer`, which drains it at a fixed point in the frame.
 public enum InputEvent: Equatable, Sendable {
-    /// `echo`: repetição automática do teclado; não altera o estado (como no Godot).
+    /// `echo`: keyboard auto-repeat; does not change state (like Godot).
     case key(physical: PhysicalKey, pressed: Bool, echo: Bool, modifiers: KeyModifiers)
-    /// Texto confirmado (digitação ou IME). Separado de `key`: o jogo usa `key` para ação e `text` para campo de texto.
+    /// Committed text (typing or IME). Separate from `key`: the game uses `key` for actions and `text` for text fields.
     case text(String)
-    /// Composição de IME em andamento (`nil` = terminou).
+    /// IME composition in progress (`nil` = finished).
     case marked(String?)
     case mouseButton(button: UInt8, pressed: Bool, x: Double, y: Double)
     case mouseMotion(x: Double, y: Double, dx: Double, dy: Double)
@@ -36,12 +36,12 @@ public enum InputEvent: Equatable, Sendable {
     case gamepadButton(device: Int, button: GamepadButton, pressed: Bool, value: Float)
     case gamepadAxis(device: Int, axis: GamepadAxis, value: Float)
     case gamepadConnection(device: Int, name: String, connected: Bool)
-    /// Foco da janela/app: ao perder, o estado de teclas e botões é solto.
+    /// Window/app focus: on loss, key and button state is released.
     case focus(Bool)
 }
 
-/// Fila de eventos segura entre threads: qualquer thread faz `push`; o dono do jogo faz `drain` num ponto
-/// fixo do quadro. Equivale ao `buffered_events` + `flush_buffered_events` do Godot (`core/input/input.cpp`).
+/// Thread-safe event queue: any thread can `push`; the game owner `drain`s at a fixed point in the frame.
+/// Equivalent to Godot's `buffered_events` + `flush_buffered_events` (`core/input/input.cpp`).
 public final class InputBuffer: @unchecked Sendable {
     private let lock = OSAllocatedUnfairLock(initialState: [InputEvent]())
     public init() {}

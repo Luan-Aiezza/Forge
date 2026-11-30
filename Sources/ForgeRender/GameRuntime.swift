@@ -7,41 +7,41 @@ import ForgePhysics
 import ForgeScene
 import Metal
 
-/// O jogo em execução (3.3): `Simulation` (passo fixo, sistemas, pausa) + `SceneManager` + `SceneRenderer`.
-/// Funciona sem janela: `step(frames:)` é determinístico e `encode` desenha em qualquer encoder (offscreen
-/// nos testes, `CAMetalLayer` no `ForgeView`).
+/// The running game: `Simulation` (fixed step, systems, pause) + `SceneManager` + `SceneRenderer`.
+/// Works without a window: `step(frames:)` is deterministic and `encode` draws into any encoder (offscreen
+/// in tests, `CAMetalLayer` in `ForgeView`).
 public final class GameRuntime {
     public var simulation: Simulation
     public var scenes: SceneManager
     public let renderer: SceneRenderer
-    /// Eventos de qualquer thread entram aqui (`ForgeView`, teclado, controle); o loop descarrega nos pontos do quadro.
+    /// Events from any thread land here (`ForgeView`, keyboard, gamepad); the loop drains them at frame points.
     public let inputBuffer = InputBuffer()
     public private(set) var input = InputState()
-    /// `Tween` por código: `runtime.tweens.start(entity, path: "transform.position", to: .vec2(...), duration: 0.5)`.
+    /// Code-driven `Tween`: `runtime.tweens.start(entity, path: "transform.position", to: .vec2(...), duration: 0.5)`.
     public let tweens = TweenSystem()
-    /// Pixels por ponto da janela (o `ForgeView` atualiza): o ponteiro chega em pontos, a tela é em pixels.
+    /// Pixels per window point (updated by `ForgeView`): the pointer arrives in points, the screen is in pixels.
     public var pointScale: Float = 1
     private var wasBackspace = false, wasEnter = false, wasMouseDown = false, wasTab = false, wasActivate = false
     private var lastArrows = SIMD2<Int>.zero
     private var wasCopy = false, wasCut = false, wasPaste = false
     private var lastClick: (time: Double, position: SIMD2<Float>) = (-10, .zero)
     private var wasLeft = false, wasRight = false, wasHome = false, wasEnd = false, wasDelete = false, wasSelectAll = false
-    /// Tempo de jogo em segundos (soma dos passos fixos não pausados); é o `time` dos shaders.
+    /// Game time in seconds (sum of the unpaused fixed steps); this is the shaders' `time`.
     public private(set) var elapsed: Double = 0
-    /// Física 2D (port do GodotPhysics2D): `Collider` e `RigidBody` do mundo são simulados a cada passo fixo.
+    /// 2D physics (port of GodotPhysics2D): the world's `Collider` and `RigidBody` are simulated every fixed step.
     public let physics = PhysicsWorld()
-    /// Animações de `AnimatedSprite`: avançam a cada quadro de render.
+    /// `AnimatedSprite` animations: advance every render frame.
     public let animations = AnimationSystem()
-    /// `animationPlayer`: trilhas que mudam campos por `FieldPath`.
+    /// `animationPlayer`: tracks that change fields through `FieldPath`.
     public let animationPlayers = AnimationPlayerSystem()
-    /// Fila de eventos entre threads: o `ForgeView` e o SwiftUI só enfileiram; quem toca o `World` é o loop.
+    /// Cross-thread event queue: `ForgeView` and SwiftUI only enqueue; the loop is what touches the `World`.
     private let inbox = Inbox()
 
     public init(device: MTLDevice, registry: ComponentRegistry = .standard(), assetsRoot: URL? = nil) throws {
         simulation = Simulation()
         scenes = SceneManager(registry: registry)
         renderer = try SceneRenderer(device: device)
-        // contrato de tempo da entrada (ADR 0015): descarrega antes de cada passo fixo e antes do `update`
+        // input timing contract: drain before every fixed step and before `update`
         simulation.updateSchedule.add(ClosureSystem { [unowned self] world, dt in animations.update(&world, dt: dt) }, priority: -100)
         simulation.updateSchedule.add(ClosureSystem { world, _ in AnimationTreeSystem.update(&world) }, priority: -92)
         simulation.updateSchedule.add(ClosureSystem { [unowned self] world, dt in
@@ -62,9 +62,11 @@ public final class GameRuntime {
             let wheel = Float(-input.takeScroll())
             UISystem.updateScroll(&world, pointer: pointer, wheel: wheel)
             UISystem.updateLists(&world, pointer: pointer, wheel: wheel)
+            FileDialogSystem.update(&world)
             UISystem.updateRanges(&world, pointer: pointer)
             UISystem.updateSplits(&world, pointer: pointer)
             UISystem.updateAspectAndFoldables(&world, pointer: pointer)
+            GraphSystem.update(&world, pointer: pointer)
             UISystem.updateTabsAndColors(&world, pointer: pointer)
             UISystem.layout(&world)
             TransformSystem.propagate(&world)
@@ -112,6 +114,7 @@ public final class GameRuntime {
             renderer.loader = { loader.load($0) }
             animations.loader = { ref in AssetRef.isValidPath(ref.path) ? (try? Data(contentsOf: root.appendingPathComponent(ref.path))).flatMap { try? SpriteFrames.read(Array($0)) } : nil }
             animationPlayers.loader = { ref in AssetRef.isValidPath(ref.path) ? (try? Data(contentsOf: root.appendingPathComponent(ref.path))).flatMap { try? AnimationLibrary.read(Array($0)) } : nil }
+            renderer.video.resolver = { ref in AssetRef.isValidPath(ref.path) ? root.appendingPathComponent(ref.path) : nil }
             renderer.shaderLoader = { ref in AssetRef.isValidPath(ref.path) ? try? String(contentsOf: root.appendingPathComponent(ref.path), encoding: .utf8) : nil }
         }
     }
@@ -119,8 +122,8 @@ public final class GameRuntime {
     public private(set) var project = ProjectSettings()
     private var assetsRootURL: URL?
 
-    /// Aplica `forge.project.json`: relógio, escala de tempo, cor de fundo e **cena principal** (se houver e for legível).
-    /// Devolve os diagnósticos da carga da cena principal.
+    /// Applies `forge.project.json`: clock, time scale, background color and the main scene (if present and readable).
+    /// Returns the diagnostics from loading the main scene.
     @discardableResult
     public func apply(_ settings: ProjectSettings) -> [Diagnostic] {
         project = settings
@@ -130,14 +133,14 @@ public final class GameRuntime {
         physics.gravity = settings.gravity
         guard let main = settings.mainScene else { return [] }
         guard let root = assetsRootURL, AssetRef.isValidPath(main.path) else {
-            return [Diagnostic(.error, "mainScene", "não há raiz de assets ou o caminho é inválido: \(main.path)")]
+            return [Diagnostic(.error, "mainScene", "no assets root or the path is invalid: \(main.path)")]
         }
         do { return load(try SceneFile.read(contentsOf: root.appendingPathComponent(main.path))) } catch {
             return [Diagnostic(.error, "mainScene", "\(main.path): \(error)")]
         }
     }
 
-    /// Lê `forge.project.json` de `url` e aplica; a raiz de assets é a pasta do arquivo.
+    /// Reads `forge.project.json` from `url` and applies it; the assets root is the file's folder.
     @discardableResult
     public func loadProject(at url: URL) throws -> [Diagnostic] {
         assetsRootURL = url.deletingLastPathComponent()
@@ -149,29 +152,29 @@ public final class GameRuntime {
         return apply(try ProjectSettings.read(contentsOf: url))
     }
 
-    /// Consulta de entrada pelo jogo: `runtime.input.justPressed("jump", .update(frame:))`.
+    /// Input query from the game: `runtime.input.justPressed("jump", .update(frame:))`.
     public func defineAction(_ name: String, _ definition: ActionDefinition) { input.define(name, definition) }
 
     @discardableResult
     public func load(_ scene: SceneFile) -> [Diagnostic] { scenes.change(to: scene, in: &simulation.world) }
 
-    /// Roda `work` na thread do loop, antes do próximo quadro (a única forma segura de mexer no `World` de fora).
+    /// Runs `work` on the loop thread before the next frame (the only safe way to touch the `World` from outside).
     public func enqueue(_ work: @escaping @Sendable (GameRuntime) -> Void) { inbox.push(work) }
 
-    /// Um quadro com tempo real decorrido (display link). Devolve o que o relógio decidiu.
+    /// One frame with the real elapsed time (display link). Returns what the clock decided.
     @discardableResult
     public func tick(realDelta: Double) -> FrameTime {
         inbox.drain().forEach { $0(self) }
         return simulation.advance(realDelta: realDelta)
     }
 
-    /// Avança exatamente `frames` quadros fixos (testes, replays).
+    /// Advances exactly `frames` fixed steps (tests, replays).
     public func step(frames: Int) {
         inbox.drain().forEach { $0(self) }
         simulation.step(frames: frames)
     }
 
-    /// Ponteiro atual para a UI, ou `nil` se o mouse nunca se mexeu.
+    /// Current pointer for the UI, or `nil` if the mouse never moved.
     private func uiPointer() -> UIPointer? {
         let m = input.mousePosition
         guard m.x.isFinite, m.y.isFinite else { return nil }
@@ -184,7 +187,7 @@ public final class GameRuntime {
         var double = false
         if pressed {
             double = elapsed - lastClick.time < 0.35 && (window - lastClick.position).length < 6 * max(pointScale, 1)
-            lastClick = double ? (-10, window) : (elapsed, window)   // um terceiro clique recomeça a contagem
+            lastClick = double ? (-10, window) : (elapsed, window)   // a third click restarts the count
         }
         return UIPointer(canvas: canvas, world: map.canvasToWorld.xform(canvas), down: down, justPressed: pressed, doubleClick: double)
     }

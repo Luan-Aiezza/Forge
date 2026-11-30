@@ -5,8 +5,8 @@ import ForgeCore
 import ForgeMath
 import ForgeScene
 
-/// Partículas em CPU, determinísticas (RNG semeado pelo índice da entidade). Um emissor = um componente
-/// `ParticleEmitter`; as partículas vivem no espaço do **mundo** (não seguem o emissor depois de nascer).
+/// Deterministic CPU particles (RNG seeded by the entity index). One emitter = one `ParticleEmitter`
+/// component; particles live in world space (they do not follow the emitter after being born).
 public final class ParticleSystem {
     struct Particle {
         var position: Vector2, velocity: Vector2
@@ -26,7 +26,7 @@ public final class ParticleSystem {
         init(seed: UInt64) { rng = Rng(s: seed &* 0x9E37_79B9_7F4A_7C15 | 1) }
     }
 
-    /// Limite por emissor (proteção contra `birthRate` absurdo).
+    /// Per-emitter cap (guards against absurd `birthRate`).
     public static let maxPerEmitter = 20_000
     private var states: [Entity: State] = [:]
 
@@ -43,7 +43,7 @@ public final class ParticleSystem {
             let m = world.get(GlobalTransform.self, for: e)?.matrix ?? world.get(Transform.self, for: e)?.matrix ?? .identity
             let st = states[e] ?? State(seed: UInt64(e.index) &+ 1)
             states[e] = st
-            // avança as vivas
+            // advance the live ones
             var next: [Particle] = []
             next.reserveCapacity(st.particles.count)
             for var p in st.particles {
@@ -57,7 +57,7 @@ public final class ParticleSystem {
                 next.append(p)
             }
             st.particles = next
-            // nascem novas
+            // spawn new ones
             st.carry += em.birthRate * dt
             while st.carry >= 1 {
                 st.carry -= 1
@@ -77,7 +77,7 @@ public final class ParticleSystem {
         for e in states.keys where !alive.contains(e) { states[e] = nil }
     }
 
-    /// Instâncias de uma entidade: quadrado de `size` px (ou o tamanho da textura) por partícula.
+    /// Instances for an entity: a `size` px square (or the texture size) per particle.
     func instances(for e: Entity, emitter em: ParticleEmitter, textureSize: Vector2?) -> [SpriteInstance] {
         guard let st = states[e] else { return [] }
         let base = textureSize ?? Vector2(8, 8)

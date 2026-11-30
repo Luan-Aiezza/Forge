@@ -2,20 +2,20 @@
 
 import Foundation
 
-/// Busca de caminho em grade (A\*), porta do `AStarGrid2D` do Godot 4.8-dev (`core/math/a_star_grid_2d.cpp`): células sólidas, peso por
-/// célula, modos de diagonal, heurísticas, desempate por `g` maior e caminho parcial até o ponto mais próximo do destino.
-/// Sem `jumping` (Jump Point Search).
+/// Grid pathfinding (A*), port of Godot's `AStarGrid2D` (`core/math/a_star_grid_2d.cpp`): solid cells, per-cell
+/// weight, diagonal modes, heuristics, ties broken by larger `g`, and partial paths to the cell closest to the target.
+/// No `jumping` (Jump Point Search).
 public final class AStarGrid {
     public struct Cell: Hashable, Sendable { public var x: Int, y: Int; public init(_ x: Int, _ y: Int) { self.x = x; self.y = y } }
     public enum DiagonalMode: Sendable { case always, never, atLeastOneWalkable, onlyIfNoObstacles }
     public enum Heuristic: Sendable { case euclidean, manhattan, octile, chebyshev }
 
     public let width: Int, height: Int
-    /// Vizinhança: `square` (4/8 vizinhos, ver `diagonalMode`; serve também para mapas isométricos, que são quadrados em coordenadas de célula)
-    /// ou hexagonal (6 vizinhos; `oddRow` = linhas ímpares deslocadas, `hexagonalPointy`; `oddColumn` = colunas ímpares deslocadas, `hexagonalFlat`).
+    /// Neighborhood: `square` (4/8 neighbors, see `diagonalMode`; also fits isometric maps, which are square in cell coordinates)
+    /// or hexagonal (6 neighbors; `hexOddRow` = odd rows shifted, like `hexagonalPointy`; `hexOddColumn` = odd columns shifted, like `hexagonalFlat`).
     public enum Topology: Sendable { case square, hexOddRow, hexOddColumn }
     public var topology = Topology.square
-    /// Arestas extras (`NavigationLink2D`): atalhos que ligam células distantes.
+    /// Extra edges (`NavigationLink2D`): shortcuts linking distant cells.
     public private(set) var links: [Cell: [Cell]] = [:]
     public func addLink(from a: Cell, to b: Cell, bidirectional: Bool = true) {
         guard contains(a), contains(b), a != b else { return }
@@ -23,14 +23,14 @@ public final class AStarGrid {
         if bidirectional { links[b, default: []].append(a) }
     }
     public var diagonalMode = DiagonalMode.always
-    /// Custo entre vizinhos (padrão do Godot: euclidiana) e estimativa até o destino.
+    /// Cost between neighbors (Godot default: euclidean) and estimate to the target.
     public var computeHeuristic = Heuristic.euclidean
     public var estimateHeuristic = Heuristic.euclidean
     private var solid: [Bool]
     private var weights: [Float]
 
     public init(width: Int, height: Int) {
-        precondition(width > 0 && height > 0 && width * height <= 16_000_000, "grade inválida")
+        precondition(width > 0 && height > 0 && width * height <= 16_000_000, "invalid grid")
         self.width = width; self.height = height
         solid = [Bool](repeating: false, count: width * height)
         weights = [Float](repeating: 1, count: width * height)
@@ -39,10 +39,10 @@ public final class AStarGrid {
     public func contains(_ c: Cell) -> Bool { c.x >= 0 && c.y >= 0 && c.x < width && c.y < height }
     private func i(_ c: Cell) -> Int { c.y * width + c.x }
 
-    public func isSolid(_ c: Cell) -> Bool { contains(c) ? solid[i(c)] : true }   // fora da grade conta como parede
+    public func isSolid(_ c: Cell) -> Bool { contains(c) ? solid[i(c)] : true }   // outside the grid counts as a wall
     public func setSolid(_ c: Cell, _ value: Bool = true) { if contains(c) { solid[i(c)] = value } }
     public func weight(_ c: Cell) -> Float { contains(c) ? weights[i(c)] : 1 }
-    /// `weight_scale` do Godot: multiplica o custo de **entrar** na célula (≥ 0; 0 faz a célula de graça).
+    /// Godot's `weight_scale`: multiplies the cost of **entering** the cell (>= 0; 0 makes the cell free).
     public func setWeight(_ c: Cell, _ w: Float) { if contains(c), w >= 0, w.isFinite { weights[i(c)] = w } }
     public func fillSolid(x: Int, y: Int, width w: Int, height h: Int, _ value: Bool = true) {
         for yy in max(0, y)..<max(0, min(height, y + h)) { for xx in max(0, x)..<max(0, min(width, x + w)) { solid[yy * width + xx] = value } }
@@ -53,7 +53,7 @@ public final class AStarGrid {
     }
 
     func cost(_ h: Heuristic, _ a: Cell, _ b: Cell) -> Float {
-        if topology != .square {   // distância em passos entre hexágonos (coordenadas cúbicas)
+        if topology != .square {   // step distance between hexes (cube coordinates)
             let p = cube(a), q = cube(b)
             let dq = p.q - q.q, dr = p.r - q.r
             return Float(max(abs(dq), abs(dr), abs(dq + dr)))
@@ -110,8 +110,8 @@ public final class AStarGrid {
 
     private struct Node { var cell: Cell; var g: Float; var f: Float; var h: Float }
 
-    /// Caminho de `from` até `to` (inclusive os dois). Vazio se `from` for sólido, estiver fora da grade, ou se `to` for sólido/inalcançável
-    /// — a menos que `allowPartial`: aí vai até a célula alcançada mais perto do destino (desempate: menor `g`), como o Godot.
+    /// Path from `from` to `to` (both inclusive). Empty if `from` is solid or outside the grid, or if `to` is solid/unreachable
+    /// unless `allowPartial`: then it goes to the reached cell closest to the target (ties: smaller `g`), like Godot.
     public func path(from: Cell, to: Cell, allowPartial: Bool = false) -> [Cell] {
         guard contains(from), contains(to), !solid[i(from)] else { return [] }
         if from == to { return [from] }
@@ -119,7 +119,7 @@ public final class AStarGrid {
         var gScore: [Cell: Float] = [from: 0]
         var parent: [Cell: Cell] = [:]
         var closed: Set<Cell> = []
-        // fila de prioridade: menor f; empate → maior g (mais perto do destino), como `SortPoints`
+        // priority queue: smallest f; ties go to larger g (closer to the target), like `SortPoints`
         var heap: [Node] = [Node(cell: from, g: 0, f: cost(estimateHeuristic, from, to), h: cost(estimateHeuristic, from, to))]
         func better(_ a: Node, _ b: Node) -> Bool { a.f < b.f || (a.f == b.f && a.g > b.g) }
         func push(_ n: Node) {
@@ -144,11 +144,11 @@ public final class AStarGrid {
             }
             return top
         }
-        var closest = Node(cell: from, g: 0, f: heap[0].f, h: heap[0].h)   // `abs_f_score` = só a estimativa
+        var closest = Node(cell: from, g: 0, f: heap[0].f, h: heap[0].h)   // `abs_f_score` = estimate only
         var found = false
         while !heap.isEmpty {
             let cur = pop()
-            if closed.contains(cur.cell) { continue }   // entrada velha da fila
+            if closed.contains(cur.cell) { continue }   // stale queue entry
             if cur.h < closest.h || (cur.h == closest.h && cur.g < closest.g) { closest = cur }
             if cur.cell == to { found = true; break }
             closed.insert(cur.cell)
@@ -168,7 +168,7 @@ public final class AStarGrid {
         return out.reversed()
     }
 
-    /// Custo total de um caminho (para comparar e testar).
+    /// Total cost of a path (for comparing and testing).
     public func pathCost(_ p: [Cell]) -> Float {
         zip(p, p.dropFirst()).reduce(0) { $0 + cost(computeHeuristic, $1.0, $1.1) * weights[i($1.1)] }
     }

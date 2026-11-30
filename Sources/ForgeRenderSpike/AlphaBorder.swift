@@ -3,16 +3,16 @@
 import Foundation
 import ForgeTesting
 
-/// Tratamento da borda de alfa na importação (ADR 0013).
+/// Alpha border handling at import.
 public enum AlphaBorder {
-    /// Port de `Image::fix_alpha_edges` do Godot (`core/io/image.cpp:4468`).
+    /// Port of Godot's `Image::fix_alpha_edges`.
     ///
-    /// Para cada pixel com alfa **abaixo** de `threshold`, copia o **RGB** do pixel mais próximo
-    /// (dentro de `radius`) cujo alfa seja **pelo menos** `threshold`. O alfa nunca muda. Sem isso, a
-    /// filtragem linear mistura a cor das bordas com o RGB escondido sob a transparência (em geral
-    /// preto) e desenha um contorno escuro em volta do sprite.
+    /// For each pixel with alpha **below** `threshold`, copies the **RGB** of the nearest pixel
+    /// (within `radius`) whose alpha is **at least** `threshold`. Alpha never changes. Without this,
+    /// linear filtering blends edge colors with the RGB hidden under transparency (usually
+    /// black) and draws a dark outline around the sprite.
     ///
-    /// Constantes do Godot: raio 4 e limiar de alfa 20.
+    /// Godot constants: radius 4 and alpha threshold 20.
     public static func fixed(_ image: RGBAImage, radius: Int = 4, threshold: UInt8 = 20) -> RGBAImage {
         var out = image
         let w = image.width, h = image.height
@@ -40,7 +40,7 @@ public enum AlphaBorder {
         return out
     }
 
-    /// Pré-multiplica o alfa (opção de importação `premultiplyAlpha`).
+    /// Premultiplies alpha (the `premultiplyAlpha` import option).
     public static func premultiplied(_ image: RGBAImage) -> RGBAImage {
         var out = image
         for y in 0..<image.height {
@@ -57,7 +57,7 @@ public enum AlphaBorder {
     }
 }
 
-/// Atlas procedural para os testes: grade de tiles quadrados com *gutter* opcional.
+/// Procedural atlas for tests: grid of square tiles with an optional *gutter*.
 public struct TestAtlas {
     public let image: RGBAImage
     public let tileSize: Int
@@ -65,8 +65,8 @@ public struct TestAtlas {
     public let padding: Int
     private let slot: Int
 
-    /// `tiles[i]` é desenhado na célula `i`, em ordem de leitura. Com `padding > 0`, replica as bordas
-    /// de cada tile em volta dele (equivalente a `use_texture_padding` do `TileSetAtlasSource`).
+    /// `tiles[i]` is drawn in cell `i`, in reading order. With `padding > 0`, replicates each tile's edges
+    /// around it (equivalent to `use_texture_padding` of `TileSetAtlasSource`).
     public init(tiles: [RGBAImage], tileSize: Int, columns: Int, padding: Int) {
         precondition(tiles.allSatisfy { $0.width == tileSize && $0.height == tileSize })
         let rows = (tiles.count + columns - 1) / columns
@@ -87,20 +87,20 @@ public struct TestAtlas {
         self.padding = padding
     }
 
-    /// Retângulo UV (u, v, largura, altura) do conteúdo do tile `index`, sem o gutter.
+    /// UV rectangle (u, v, width, height) of the content of tile `index`, without the gutter.
     public func srcRect(_ index: Int) -> SIMD4<Float> {
         let ox = (index % columns) * slot + padding, oy = (index / columns) * slot + padding
         let w = Float(image.width), h = Float(image.height)
         return SIMD4(Float(ox) / w, Float(oy) / h, Float(tileSize) / w, Float(tileSize) / h)
     }
 
-    // MARK: Tiles de teste
+    // MARK: Test tiles
 
     public static func solid(_ size: Int, _ color: RGBAImage.Pixel) -> RGBAImage {
         RGBAImage(width: size, height: size, fill: color)
     }
 
-    /// Xadrez de quadrados de `cell` pixels com duas cores: serve para checar amostragem `nearest`.
+    /// Checkerboard of `cell`-pixel squares in two colors: used to check `nearest` sampling.
     public static func checker(_ size: Int, cell: Int, _ a: RGBAImage.Pixel, _ b: RGBAImage.Pixel) -> RGBAImage {
         var image = RGBAImage(width: size, height: size)
         for y in 0..<size {
@@ -109,7 +109,7 @@ public struct TestAtlas {
         return image
     }
 
-    /// Disco opaco sobre fundo **transparente com RGB preto** (como muitas ferramentas exportam).
+    /// Opaque disc on a **transparent background with black RGB** (as many tools export).
     public static func disk(_ size: Int, radius: Float, _ color: RGBAImage.Pixel) -> RGBAImage {
         var image = RGBAImage(width: size, height: size, fill: .init(r: 0, g: 0, b: 0, a: 0))
         let c = Float(size) / 2

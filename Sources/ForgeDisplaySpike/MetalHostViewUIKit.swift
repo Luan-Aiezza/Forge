@@ -4,8 +4,8 @@
 import UIKit
 import QuartzCore
 
-/// Caminho iOS/tvOS/visionOS do S2: **só compila aqui** (sem dispositivo para medir ProMotion).
-/// `layerClass` faz da própria view o `CAMetalLayer`; o display link roda numa thread dedicada.
+/// iOS/tvOS/visionOS path: compile-checked only (no device to measure ProMotion).
+/// `layerClass` makes the view itself the `CAMetalLayer`; the display link runs on a dedicated thread.
 @MainActor
 public final class MetalHostView: UIView {
     public override class var layerClass: AnyClass { CAMetalLayer.self }
@@ -25,7 +25,7 @@ public final class MetalHostView: UIView {
         metalLayer.drawableSize = CGSize(width: width, height: height)
     }
 
-    /// `maxFPS` 120 pede ProMotion; exige `CADisableMinimumFrameDurationOnPhone = YES` no Info.plist do iPhone.
+    /// `maxFPS` 120 requests ProMotion; requires `CADisableMinimumFrameDurationOnPhone = YES` in the iPhone Info.plist.
     public func start(renderer: FrameRenderer, drawables: Int, maxFPS: Float) {
         self.renderer = renderer
         renderer.configure(metalLayer, drawables: drawables)

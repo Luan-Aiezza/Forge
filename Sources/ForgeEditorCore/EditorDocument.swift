@@ -5,28 +5,28 @@ import ForgeJSON
 import ForgeMath
 import ForgeScene
 
-/// Documento aberto no editor (E.1): o `SceneFile` é a fonte da verdade (ADR 0012); toda mudança passa por
-/// `EditCommand` e, portanto, entra no histórico e pode ser enviada ao jogo em execução (live edit).
+/// A document open in the editor. The `SceneFile` is the source of truth; every change goes through an
+/// `EditCommand`, so it enters the history and can be pushed to the running game (live edit).
 public final class EditorDocument {
     public private(set) var scene: SceneFile
     public private(set) var history = EditHistory()
     public var registry: ComponentRegistry
-    /// Modelos de nó (código + `.forge/nodes` do projeto): recarregue com `NodeCatalog.load(projectRoot:)`.
+    /// Node templates (built-in + the project's `.forge/nodes`); reload with `NodeCatalog.load(projectRoot:)`.
     public var catalog = NodeCatalog()
     public private(set) var selection: [String] = []
     public private(set) var fileURL: URL?
-    /// Quantas mudanças desde o último salvamento (0 = limpo).
+    /// Number of changes since the last save (0 = clean).
     public private(set) var changeCount = 0
-    /// Chamado a cada comando aplicado, desfeito ou refeito (live edit, redesenho). Recebe o comando "para frente" **efetivo**.
+    /// Called for every applied, undone or redone command, with the **effective** forward command.
     public var onCommand: ((EditCommand) -> Void)?
-    /// Relógio injetável (agrupamento de arraste no histórico).
+    /// Injectable clock (used to coalesce drags in the history).
     public var now: () -> Double = { Date.timeIntervalSinceReferenceDate }
 
     public init(scene: SceneFile = SceneFile(), registry: ComponentRegistry = .standard()) { self.scene = scene; self.registry = registry }
 
     public var isDirty: Bool { changeCount != 0 }
 
-    // MARK: abrir e salvar
+    // MARK: Open and save
 
     public static func open(_ url: URL, registry: ComponentRegistry = .standard()) throws -> EditorDocument {
         let d = EditorDocument(scene: try SceneFile.read(contentsOf: url), registry: registry)
@@ -35,7 +35,7 @@ public final class EditorDocument {
         return d
     }
 
-    /// Grava no formato canônico (diff mínimo no git), de forma atômica.
+    /// Writes atomically in the canonical format (minimal diffs in git).
     public func save(to url: URL? = nil) throws {
         guard let target = url ?? fileURL else { throw CocoaError(.fileNoSuchFile) }
         try Data(scene.write(registry: registry)).write(to: target, options: .atomic)
@@ -43,7 +43,7 @@ public final class EditorDocument {
         changeCount = 0
     }
 
-    // MARK: comandos e histórico
+    // MARK: Commands and history
 
     @discardableResult
     public func perform(_ command: EditCommand) throws -> EditCommand {
@@ -69,13 +69,13 @@ public final class EditorDocument {
         guard let step = history.redoStack.last else { return }
         try history.redo(on: &scene, registry: registry)
         changeCount += 1
-        onCommand?(step.inverse)   // o `inverse` do passo de refazer é o comando original
+        onCommand?(step.inverse)   // the redo step's `inverse` is the original command
         pruneSelection()
     }
 
     private func pruneSelection() { selection = selection.filter { scene.contains($0) } }
 
-    // MARK: seleção
+    // MARK: Selection
 
     public func select(_ ids: [String], extend: Bool = false) {
         let valid = ids.filter { scene.contains($0) }
@@ -87,7 +87,7 @@ public final class EditorDocument {
         if let i = selection.firstIndex(of: id) { selection.remove(at: i) } else { selection.append(id) }
     }
 
-    /// Só os "topos" da seleção: se um pai e o filho estão selecionados, só o pai (mover o pai já move o filho).
+    /// Only the top-most selected entities: if a parent and its child are selected, just the parent.
     public var selectionRoots: [String] {
         let set = Set(selection)
         return selection.filter { id in

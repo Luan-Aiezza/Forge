@@ -2,16 +2,15 @@
 
 import Foundation
 
-/// Pasta de imagens de referência (golden) com comparação e atualização controlada.
+/// A folder of golden reference images with comparison and controlled updating.
 ///
-/// **Fluxo:**
-/// - `verify` compara a imagem com `<nome>.png` da pasta de referências.
-/// - Se a referência **não existe**, o resultado é `.missing` (falha). Nunca cria sozinho: no CI isso
-///   faria o teste passar sem checar nada.
-/// - Para criar ou atualizar de propósito, rode com `FORGE_UPDATE_GOLDEN=1`; o resultado é `.updated`
-///   e o arquivo deve ser revisado e commitado.
-/// - Em falha, grava `<nome>.actual.png` e `<nome>.diff.png` em `resultsDirectory` para inspeção
-///   (padrão: `$FORGE_GOLDEN_RESULTS`, ou `forge-golden-results` na pasta temporária).
+/// - `verify` compares the image with `<name>.png` in the golden folder.
+/// - A missing golden yields `.missing` (a failure); it is never created implicitly, since on CI that
+///   would make the test pass without checking anything.
+/// - To create or update on purpose, run with `FORGE_UPDATE_GOLDEN=1` (result `.updated`); review and
+///   commit the file.
+/// - On mismatch, `<name>.actual.png` and `<name>.diff.png` are written to `resultsDirectory`
+///   (default: `$FORGE_GOLDEN_RESULTS`, else `forge-golden-results` in the temp directory).
 public struct GoldenStore: Sendable {
     public enum Outcome: Equatable, Sendable {
         case matched(ImageDiff)
@@ -31,7 +30,7 @@ public struct GoldenStore: Sendable {
         case invalidName(String)
         public var description: String {
             switch self {
-            case .invalidName(let name): "nome de golden inválido: \"\(name)\" (use letras, números, '.', '_' e '-')"
+            case .invalidName(let name): "invalid golden name: \"\(name)\" (use letters, digits, '.', '_' and '-')"
             }
         }
     }
@@ -49,7 +48,7 @@ public struct GoldenStore: Sendable {
         self.updateMode = updateMode ?? (ProcessInfo.processInfo.environment["FORGE_UPDATE_GOLDEN"] == "1")
     }
 
-    /// Pasta `Goldens/` ao lado do arquivo de teste que chama.
+    /// The `Goldens/` folder next to the calling test file.
     public static func besideTestFile(_ filePath: StaticString = #filePath, folder: String = "Goldens") -> GoldenStore {
         let testFile = URL(fileURLWithPath: "\(filePath)")
         return GoldenStore(directory: testFile.deletingLastPathComponent().appendingPathComponent(folder, isDirectory: true))
@@ -91,12 +90,12 @@ public struct GoldenStore: Sendable {
 extension GoldenStore.Outcome: CustomStringConvertible {
     public var description: String {
         switch self {
-        case .matched(let diff): "igual à referência (\(diff))"
-        case .updated: "referência atualizada"
+        case .matched(let diff): "matches the golden (\(diff))"
+        case .updated: "golden updated"
         case .missing(let url):
-            "referência ausente: \(url.path). Rode com FORGE_UPDATE_GOLDEN=1, revise a imagem e faça o commit."
+            "missing golden: \(url.path). Run with FORGE_UPDATE_GOLDEN=1, review the image and commit it."
         case .mismatch(let diff, let actual, let diffURL):
-            "difere da referência: \(diff). Veja \(actual.path) e \(diffURL.path)"
+            "differs from the golden: \(diff). See \(actual.path) and \(diffURL.path)"
         }
     }
 }

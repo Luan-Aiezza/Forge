@@ -2,23 +2,23 @@
 
 import Foundation
 
-/// Quando um objeto/array vai numa linha só.
+/// When an object/array goes on a single line.
 public enum InlinePolicy: Equatable, Sendable {
-    /// Nunca (um elemento por linha; `[]` e `{}` vazios continuam inline).
+    /// Never (one element per line; empty `[]` and `{}` stay inline).
     case never
-    /// Se a forma compacta couber em `width` caracteres.
+    /// If the compact form fits in `width` characters.
     case width(Int)
-    /// Só se o **nome do campo** estiver no conjunto (vindo do registro de componentes).
+    /// Only if the **field name** is in the set (coming from the component registry).
     case hinted(Set<String>)
-    /// Se o nome estiver no conjunto, ou se contiver só escalares e a forma compacta couber em `width`.
+    /// If the name is in the set, or it holds only scalars and the compact form fits in `width`.
     case hybrid(Set<String>, width: Int)
-    /// Se o nome estiver no conjunto, ou se contiver só escalares e no máximo `maxScalars` elementos.
-    /// **Não depende do comprimento do texto**: alongar uma string nunca reflui as linhas.
+    /// If the name is in the set, or it holds only scalars and at most `maxScalars` elements.
+    /// **Independent of text length**: lengthening a string never reflows lines.
     case hybridCount(Set<String>, maxScalars: Int)
 }
 
-/// Escritor canônico: ordem das chaves preservada, 2 espaços, LF, quebra de linha final, UTF-8 NFC,
-/// números no formato mínimo (`NumberFormat`). Função pura do valor: o mesmo valor gera os mesmos bytes.
+/// Canonical writer: key order preserved, 2 spaces, LF, trailing newline, UTF-8 NFC, numbers in minimal
+/// form (`NumberFormat`). Pure function of the value: the same value yields the same bytes.
 public struct JSONWriter {
     public var policy: InlinePolicy = .width(80)
     public init(policy: InlinePolicy = .width(80)) { self.policy = policy }
@@ -34,7 +34,7 @@ public struct JSONWriter {
         return out
     }
 
-    // MARK: escrita
+    // MARK: writing
 
     private func write(_ value: JSONValue, key: String?, indent: Int, into out: inout String) {
         switch value {
@@ -76,8 +76,8 @@ public struct JSONWriter {
         }
     }
 
-    /// `compact(value).count <= limit` sem montar o texto inteiro: desiste assim que passa do limite
-    /// (senão cada nível reescreveria o documento todo: custo quadrático na profundidade).
+    /// `compact(value).count <= limit` without building the whole text: gives up as soon as it passes the limit
+    /// (otherwise each level would rewrite the whole document: quadratic cost in depth).
     private func fits(_ value: JSONValue, within limit: Int) -> Bool {
         var budget = limit
         return consume(value, &budget)
@@ -120,7 +120,7 @@ public struct JSONWriter {
         }
     }
 
-    /// Forma numa linha só: `{"a": 1, "b": [1, 2]}`.
+    /// Single-line form: `{"a": 1, "b": [1, 2]}`.
     public func compact(_ value: JSONValue) -> String {
         switch value {
         case .null: return "null"
@@ -133,8 +133,8 @@ public struct JSONWriter {
         }
     }
 
-    /// Escapes mínimos e fixos: `\" \\ \b \f \n \r \t`, o resto de U+0000–U+001F como `\u00xx` (minúsculo);
-    /// `/`, DEL, U+2028/2029 e todo o resto saem como UTF-8, normalizado para NFC.
+    /// Fixed minimal escapes: `\" \\ \b \f \n \r \t`, the rest of U+0000-U+001F as lowercase `\u00xx`;
+    /// `/`, DEL, U+2028/2029 and everything else are written as UTF-8, normalized to NFC.
     public static func quote(_ s: String) -> String {
         var out = "\""
         for scalar in s.precomposedStringWithCanonicalMapping.unicodeScalars {

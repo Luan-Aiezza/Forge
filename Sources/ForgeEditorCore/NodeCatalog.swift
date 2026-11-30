@@ -4,8 +4,8 @@ import Foundation
 import ForgeJSON
 import ForgeScene
 
-/// Modelo de nó: uma entidade (ou subárvore) pré-montada com os componentes certos, como os tipos de nó do Godot.
-/// O Forge continua sendo ECS por baixo (entidade + componentes); o modelo só dá nome, ícone, categoria e atalho.
+/// A prebuilt entity (or subtree) with the right components, like a Godot node type.
+/// Underneath it is still ECS (entity + components); the template only adds a name, icon, category and shortcut.
 public struct NodeTemplate: Equatable, Identifiable, Sendable {
     public struct Child: Equatable, Sendable {
         public var name: String
@@ -19,24 +19,24 @@ public struct NodeTemplate: Equatable, Identifiable, Sendable {
     }
 
     public var id: String
-    /// Nome exibido (português).
+    /// Display name.
     public var name: String
     public var category: String
-    /// Nome do equivalente no Godot (também entra na busca): "Sprite2D", "RigidBody2D"…
+    /// Godot equivalent, also searchable: "Sprite2D", "RigidBody2D"...
     public var godotName: String?
-    /// Nome de um SF Symbol para a UI.
+    /// SF Symbol name.
     public var icon: String
     public var summary: String
     public var tags: [String]
-    /// Nome-base da entidade nova ("Sprite", "Corpo"…).
+    /// Default name of a new entity ("Sprite", "Body"...).
     public var baseName: String
     public var components: [(String, JSONObject)]
     public var children: [Child]
-    /// Componentes que a entidade precisa ter para ser **reconhecida** como deste tipo.
+    /// Components an entity must have to be recognized as this type.
     public var signature: [String]
-    /// Valores que reforçam o reconhecimento (ex.: `collider.isTrigger == true` é uma `Area2D`).
+    /// Field values that narrow recognition (e.g. `collider.isTrigger == true` is an `Area2D`).
     public var signatureValues: [(component: String, field: String, value: JSONValue)]
-    /// Só reconhece, não aparece em "adicionar nó" (ex.: tipos derivados).
+    /// `false` for project-defined templates, which win over built-ins when recognizing entities.
     public var isBuiltIn = true
 
     public init(id: String, name: String, category: String, godotName: String? = nil, icon: String = "circle", summary: String = "", tags: [String] = [],
@@ -69,13 +69,13 @@ public struct NodeCatalog: Sendable {
     }
     public func templates(in category: String) -> [NodeTemplate] { templates.filter { $0.category == category } }
 
-    // MARK: busca
+    // MARK: Search
 
-    /// Texto sem acento, minúsculo e sem espaços repetidos.
+    /// Lowercased text with diacritics removed.
     static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased() }
 
-    /// Busca como o diálogo "Create New Node": vários termos (todos precisam aparecer) em nome, nome do Godot, etiquetas,
-    /// categoria e resumo. Resultados por relevância (nome exato > prefixo > contém), estável.
+    /// Like Godot's "Create New Node" dialog: every term must appear in the name, Godot name, tags, category or summary.
+    /// Results are ranked by relevance (exact name > prefix > contains) and stable.
     public func search(_ query: String) -> [NodeTemplate] {
         let terms = Self.fold(query).split(separator: " ").map(String.init)
         guard !terms.isEmpty else { return templates }
@@ -101,15 +101,15 @@ public struct NodeCatalog: Sendable {
         return scored.sorted { ($1.0, $0.1) < ($0.0, $1.1) }.map(\.2)
     }
 
-    // MARK: reconhecimento
+    // MARK: Recognition
 
-    /// O tipo que melhor descreve a entidade (para ícone e rótulo na árvore). Sem `transform` e sem nada reconhecível: "Nó".
+    /// The template that best describes the entity (for the tree icon and label). Without `transform` or anything recognizable: "Node".
     public func kind(of entity: EntityRecord, registry: ComponentRegistry = .standard()) -> NodeTemplate {
         var names = Set<String>()
         for key in entity.components.keys { names.insert(registry.descriptor(named: key)?.name ?? key) }
         var best: (Int, NodeTemplate)?
         for t in templates where !t.signature.isEmpty && t.signature.allSatisfy({ names.contains($0) }) {
-            var score = t.signature.count * 10 + (t.isBuiltIn ? 0 : 1000)   // o modelo do projeto, se reconhece a entidade, vence o do código
+            var score = t.signature.count * 10 + (t.isBuiltIn ? 0 : 1000)   // a project template that recognizes the entity beats a built-in one
             for v in t.signatureValues {
                 guard case .object(let fields)? = entity.components[v.component] ?? entity.components.members.first(where: { registry.descriptor(named: $0.key)?.name == v.component })?.value,
                       let current = fields[v.field], Self.sameValue(current, v.value, registry: registry, component: v.component, field: v.field) else { score = -1; break }

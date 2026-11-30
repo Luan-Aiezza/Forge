@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// Política de ajuste do conteúdo à janela, porta de `Window::_update_viewport_size` (Godot 4.8-dev).
+/// How content is fitted to the window, port of `Window::_update_viewport_size`.
 public struct StretchPolicy: Equatable, Sendable {
     public enum Mode: String, Sendable { case disabled, canvasItems, viewport }
     public enum Aspect: String, Sendable { case ignore, keep, keepWidth, keepHeight, expand }
@@ -11,7 +11,7 @@ public struct StretchPolicy: Equatable, Sendable {
     public var mode: Mode = .disabled
     public var aspect: Aspect = .keep
     public var scale: Scale = .fractional
-    /// Tamanho de projeto (a resolução em que o jogo foi desenhado).
+    /// Project size (the resolution the game was designed for).
     public var baseSize: Vector2 = .zero
     public var scaleFactor: Float = 1
 
@@ -20,19 +20,19 @@ public struct StretchPolicy: Equatable, Sendable {
     }
 
     public struct Result: Equatable, Sendable {
-        /// Tamanho do viewport de renderização (em pixels do alvo).
+        /// Size of the rendering viewport (in target pixels).
         public var viewportSize: Vector2
-        /// Tamanho visível do mundo em pixels de jogo (o que o código do jogo enxerga como "tela").
+        /// Visible world size in game pixels (what game code sees as the "screen").
         public var logicalSize: Vector2
-        /// Onde o viewport é colocado na janela (barras pretas fora disso).
+        /// Where the viewport is placed in the window (black bars outside it).
         public var screenRect: Rect2
-        /// Janela → espaço de jogo (para entrada de mouse/toque).
+        /// Window to game space (for mouse/touch input).
         public var windowTransform: Transform2D
     }
 
     public func compute(windowSize size: Vector2) -> Result {
         var factor = scaleFactor
-        if scale == .integer { factor = max(floorf(factor), 1) }   // fator inteiro, senão há "tremor" de pixels
+        if scale == .integer { factor = max(floorf(factor), 1) }   // integer factor, otherwise pixels shimmer
         let full = Rect2(position: .zero, size: size)
         if mode == .disabled || baseSize.x == 0 || baseSize.y == 0 {
             return Result(viewportSize: size, logicalSize: size / factor, screenRect: full, windowTransform: .identity)
@@ -42,16 +42,16 @@ public struct StretchPolicy: Equatable, Sendable {
         let viewportAspect = desired.x / desired.y, videoAspect = size.x / size.y
         if aspect == .ignore || FMath.isEqualApprox(viewportAspect, videoAspect) {
             viewport = desired; screen = size
-        } else if viewportAspect < videoAspect {            // a tela é mais larga
+        } else if viewportAspect < videoAspect {            // the screen is wider
             if aspect == .keepHeight || aspect == .expand {
                 viewport = Vector2(desired.y * videoAspect, desired.y); screen = size
-            } else {                                         // barras laterais
+            } else {                                         // pillarbox
                 viewport = desired; screen = Vector2(size.y * viewportAspect, size.y)
             }
-        } else {                                             // a tela é mais alta
+        } else {                                             // the screen is taller
             if aspect == .keepWidth || aspect == .expand {
                 viewport = Vector2(desired.x, desired.x / videoAspect); screen = size
-            } else {                                         // barras em cima e embaixo
+            } else {                                         // letterbox
                 viewport = desired; screen = Vector2(size.x, size.x / viewportAspect)
             }
         }
@@ -80,8 +80,8 @@ public struct StretchPolicy: Equatable, Sendable {
     }
 }
 
-/// Câmera 2D: `center` é o ponto do mundo mostrado no centro do viewport; `zoom` 2 aproxima 2×;
-/// `rotation` gira o **mundo** no sentido oposto ao da câmera (como a `Camera2D` do Godot).
+/// 2D camera: `center` is the world point shown at the viewport center; `zoom` 2 magnifies 2x;
+/// `rotation` rotates the **world** opposite to the camera (like Godot's `Camera2D`).
 public struct Camera2DView: Equatable, Sendable {
     public var center: Vector2
     public var zoom: Vector2
@@ -92,13 +92,13 @@ public struct Camera2DView: Equatable, Sendable {
         self.center = center; self.zoom = zoom; self.rotation = rotation; self.viewportSize = viewportSize
     }
 
-    /// Tela → mundo.
+    /// Screen to world.
     public var screenToWorld: Transform2D {
         Transform2D(rotation: rotation, scale: Vector2(1 / zoom.x, 1 / zoom.y), skew: 0, position: center) * Transform2D().translated(-viewportSize * 0.5)
     }
-    /// Mundo → tela.
+    /// World to screen.
     public var worldToScreen: Transform2D { screenToWorld.affineInverse }
 
-    /// Retângulo do mundo visível (envolvente, mesmo com rotação).
+    /// Visible world rectangle (bounding box, even with rotation).
     public var visibleWorldRect: Rect2 { screenToWorld.xform(Rect2(position: .zero, size: viewportSize)) }
 }

@@ -2,36 +2,35 @@
 
 import Foundation
 
-/// Ordenação de desenho: **(camada, z, ordem de inserção)**, sem ordenar por textura.
+/// Draw ordering: **(layer, z, insertion order)**, never sorted by texture.
 ///
-/// No Godot o canvas coloca cada item numa de **8193 listas por z** (`z_list[z - Z_MIN]`) e depois
-/// as concatena em ordem de z: é um counting sort estável, O(N + 8193), sem comparações
-/// (`servers/rendering/renderer_canvas_cull.cpp`, `z_range` em `renderer_canvas_cull.h:216`). O
-/// desempate pela ordem de inserção (a ordem DFS da árvore) vem de graça pela estabilidade.
-/// Cada `CanvasLayer` é um canvas separado: o Z **não cruza camadas**.
+/// Godot's canvas puts each item in one of **8193 per-z lists** (`z_list[z - Z_MIN]`) and then
+/// concatenates them in z order: a stable counting sort, O(N + 8193), with no comparisons.
+/// Ties are broken by insertion order (the tree's DFS order) for free thanks to stability.
+/// Each `CanvasLayer` is a separate canvas: Z **does not cross layers**.
 ///
-/// Aqui são duas passadas estáveis (LSD radix): por z e depois por camada. Nunca por textura:
-/// reordenar por textura mudaria o resultado da mistura entre sprites que se sobrepõem.
+/// It runs two stable passes (LSD radix): by z, then by layer. Never by texture:
+/// reordering by texture would change the blending result between overlapping sprites.
 public struct SpriteSorter {
     public static let zMin = -4096
     public static let zMax = 4096
-    public static let zBuckets = zMax - zMin + 1   // 8193
+    public static let zBuckets = zMax - zMin + 1
 
     private var counts = [Int32](repeating: 0, count: SpriteSorter.zBuckets + 1)
     private var scratch: [Int32] = []
 
     public init() {}
 
-    /// Devolve a permutação (índices dos itens na ordem de desenho). `z` fora de `-4096...4096` é
-    /// limitado, como o Godot valida o intervalo.
+    /// Returns the permutation (item indices in draw order). `z` outside `-4096...4096` is
+    /// clamped, as Godot validates the range.
     public mutating func sortedOrder(layers: [Int32], z: [Int16]) -> [Int32] {
-        precondition(layers.count == z.count, "layers e z devem ter o mesmo tamanho")
+        precondition(layers.count == z.count, "layers and z must have the same size")
         let n = z.count
         var order = [Int32](repeating: 0, count: n)
         scratch.removeAll(keepingCapacity: true)
         scratch.append(contentsOf: repeatElement(0, count: n))
 
-        // Passada 1: por z.
+        // Pass 1: by z.
         for i in counts.indices { counts[i] = 0 }
         z.withUnsafeBufferPointer { zs in
             for i in 0..<n { counts[Self.bucket(zs[i]) + 1] += 1 }
@@ -45,7 +44,7 @@ public struct SpriteSorter {
             }
         }
 
-        // Passada 2: por camada (pula quando só há uma, o caso comum).
+        // Pass 2: by layer (skipped when there is only one, the common case).
         guard let first = layers.first, layers.contains(where: { $0 != first }) else { return order }
         let ranks = Self.layerRanks(layers)
         let rankCount = Int(ranks.max() ?? 0) + 1
@@ -61,8 +60,8 @@ public struct SpriteSorter {
         return scratch
     }
 
-    /// Posto (0, 1, 2…) de cada camada na ordem crescente. Sem dicionário por item: com camadas
-    /// próximas usa uma tabela direta, o caso normal (poucas camadas, com valores pequenos).
+    /// Rank (0, 1, 2...) of each layer in ascending order. No per-item dictionary: with nearby
+    /// layers it uses a direct table, the normal case (few layers with small values).
     private static func layerRanks(_ layers: [Int32]) -> [Int32] {
         let lo = layers.min()!, hi = layers.max()!
         let span = Int(hi) - Int(lo)
@@ -83,7 +82,7 @@ public struct SpriteSorter {
         return layers.map { rank[$0]! }
     }
 
-    /// Referência por comparação, só para validar e medir o custo do counting sort.
+    /// Comparison-based reference, only to validate and measure the counting sort.
     public static func comparisonOrder(layers: [Int32], z: [Int16]) -> [Int32] {
         var order = (0..<z.count).map(Int32.init)
         order.sort { a, b in

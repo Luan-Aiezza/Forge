@@ -111,7 +111,7 @@ let canonicalScene = """
         }
 
         """.trimmingCharacters(in: .newlines) + "\n")
-        // idempotente
+        // Idempotent
         #expect(try SceneFile.read(Array(out.utf8)).write(registry: r) == Array(out.utf8))
     }
 
@@ -143,7 +143,7 @@ let canonicalScene = """
     @Test func mutationsKeepIndexAndPreOrder() throws {
         var s = try SceneFile.read(Array(canonicalScene.utf8))
         let rev = s.revision
-        try s.move("enemy", toParent: "root", after: nil)           // vira a primeira filha
+        try s.move("enemy", toParent: "root", after: nil)           // becomes the first child
         #expect(s.children(of: "root") == ["enemy", "player"])
         #expect(s.entities.map(\.id) == ["root", "enemy", "player"])
         try s.move("player", toParent: "enemy", after: nil)
@@ -160,18 +160,18 @@ let canonicalScene = """
 
     @Test func versionErrorsAndMigrations() throws {
         #expect(throws: SceneError.self) { try SceneFile.read(Array(#"{"kind":"scene","version":9}"#.utf8)) }
-        do { _ = try SceneFile.read(Array(#"{"kind":"scene","version":9}"#.utf8)) } catch let e as SceneError { #expect(e.path == "$.version" && e.message.contains("versão 9")) }
+        do { _ = try SceneFile.read(Array(#"{"kind":"scene","version":9}"#.utf8)) } catch let e as SceneError { #expect(e.path == "$.version" && e.message.contains("version 9")) }
 
         var m = SceneMigrations()
         m.register(from: 1) { json in
-            // v1 → v2: renomeia "title" para "name"
+            // v1 -> v2: renames "title" to "name"
             guard case .object(var o) = json else { return json }
             if let t = o["title"] { o["name"] = t; o["title"] = nil }
             return .object(o)
         }
         let s = try SceneFile.read(Array(#"{"kind":"scene","version":1,"title":"Old"}"#.utf8), migrations: m, currentVersion: 2)
         #expect(s.name == "Old" && s.version == 2)
-        #expect(throws: SceneError.self) { try SceneFile.read(Array(#"{"kind":"scene","version":1}"#.utf8), currentVersion: 3) }   // sem migração 1→2
+        #expect(throws: SceneError.self) { try SceneFile.read(Array(#"{"kind":"scene","version":1}"#.utf8), currentVersion: 3) }   // no 1->2 migration
     }
 
     @Test func structuralErrorsCarryPaths() {
@@ -216,7 +216,7 @@ let canonicalScene = """
     @Test func canonicalSceneIsClean() throws {
         let d = try validate(canonicalScene)
         #expect(d.filter { $0.severity >= .error }.isEmpty)
-        #expect(d.contains { $0.path == "player/fancy" && $0.severity == .warning })   // desconhecido: aviso
+        #expect(d.contains { $0.path == "player/fancy" && $0.severity == .warning })   // unknown: warning
         #expect(try validate(canonicalScene, strict: true).contains { $0.path == "player/fancy" && $0.severity == .error })
     }
 
@@ -234,11 +234,11 @@ let canonicalScene = """
         let paths = Set(d.map { "\($0.severity.rawValue) \($0.path)" })
         for expected in ["error $.uid", "error $.dependencies[0]", "error a", "error c", "error d/body/kind", "error d/body/target",
                          "error d/body/art", "error d/transform/position", "warning d/body/mass", "warning d/transform2", "warning f"] {
-            #expect(paths.contains(expected), "faltou \(expected); veio \(paths.sorted())")
+            #expect(paths.contains(expected), "missing \(expected); got \(paths.sorted())")
         }
-        #expect(d.contains { $0.message.contains("ciclo") })
-        #expect(d.contains { $0.message.contains("depois do filho") })
-        #expect(d.contains { $0.message.contains("duplicado") })
+        #expect(d.contains { $0.message.contains("cycle") })
+        #expect(d.contains { $0.message.contains("after its child") })
+        #expect(d.contains { $0.message.contains("duplicate") })
     }
 
     @Test func aliasIsReportedAsInfoAndRewritten() throws {
@@ -249,7 +249,7 @@ let canonicalScene = """
     }
 }
 
-/// Fuzzing (1.9): nenhuma entrada derruba o processo; o resultado é erro ou cena válida.
+/// Fuzzing: no input may crash the process; the result is either an error or a valid scene.
 @Suite struct FuzzTests {
     struct RNG { var s: UInt64; mutating func next() -> UInt64 { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return s } }
 
@@ -273,11 +273,11 @@ let canonicalScene = """
                 let s = try SceneFile.read(b)
                 _ = SceneValidator(registry: r).validate(s)
                 let out = s.write(registry: r)
-                #expect((try? SceneFile.read(out)) != nil, "o que o Forge escreve ele lê")
+                #expect((try? SceneFile.read(out)) != nil, "whatever Forge writes it can read")
                 ok += 1
             } catch is SceneError { failed += 1 }
         }
-        print("fuzz: \(ok) válidos, \(failed) recusados")
+        print("fuzz: \(ok) valid, \(failed) rejected")
         #expect(failed > 0 && ok > 0)
     }
 
@@ -289,6 +289,6 @@ let canonicalScene = """
         }
         #expect((try? SceneFile.read(Array(#"{"kind":"scene","version":99999999999999999999}"#.utf8))) == nil)
         let outOfRange = #"{"kind":"scene","version":1,"entities":[{"id":"a","components":{"transform":{"position":[1e999,0]}}}]}"#
-        #expect((try? SceneFile.read(Array(outOfRange.utf8))) == nil, "fora da faixa de Double: o leitor recusa")
+        #expect((try? SceneFile.read(Array(outOfRange.utf8))) == nil, "outside the Double range: the reader rejects it")
     }
 }

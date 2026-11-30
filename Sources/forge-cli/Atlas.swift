@@ -8,11 +8,11 @@ import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 
-/// `forge atlas <pasta> --out <nome>`: empacota PNG/JPEG de uma pasta em `<nome>.png` + `<nome>.atlas.json`.
-/// Alfa reto (não pré-multiplicado, ADR 0013); o padding é preenchido com a borda do sprite ("extrusão"),
-/// o que evita sangramento ao amostrar com filtro linear (S1).
+/// `forge atlas <folder> --out <name>`: packs the folder's PNG/JPEG files into `<name>.png` + `<name>.atlas.json`.
+/// Straight (non-premultiplied) alpha; padding is filled with the sprite's edge pixels ("extrusion"),
+/// which avoids bleeding when sampling with linear filtering.
 enum AtlasCommand {
-    struct Sprite { var name: String; var width: Int; var height: Int; var pixels: [UInt8] }   // RGBA reto
+    struct Sprite { var name: String; var width: Int; var height: Int; var pixels: [UInt8] }   // straight RGBA
 
     static func load(_ url: URL) -> Sprite? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil), let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
@@ -22,7 +22,7 @@ enum AtlasCommand {
         guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
-        for i in stride(from: 0, to: px.count, by: 4) {   // pré-multiplicado → reto
+        for i in stride(from: 0, to: px.count, by: 4) {   // premultiplied to straight
             let a = Int(px[i + 3])
             if a > 0 && a < 255 { for c in 0..<3 { px[i + c] = UInt8(min(255, (Int(px[i + c]) * 255 + a / 2) / a)) } }
         }
@@ -34,7 +34,7 @@ enum AtlasCommand {
             .filter { ["png", "jpg", "jpeg"].contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         var sprites: [Sprite] = []
         for f in files {
-            guard let s = load(f) else { FileHandle.standardError.write(Data("aviso: não consegui ler \(f.lastPathComponent)\n".utf8)); continue }
+            guard let s = load(f) else { FileHandle.standardError.write(Data("warning: could not read \(f.lastPathComponent)\n".utf8)); continue }
             sprites.append(s)
         }
         let result = try AtlasPacker(padding: padding, maxSize: maxSize).pack(sprites.map { .init(name: $0.name, width: $0.width, height: $0.height) })
@@ -65,7 +65,7 @@ enum AtlasCommand {
         let meta = JSONValue.object(JSONObject([("image", .string(png.lastPathComponent)), ("size", .array([.int(Int64(result.width)), .int(Int64(result.height))])),
                                                 ("padding", .int(Int64(padding))), ("regions", .object(regions))]))
         try JSONWriter(policy: .hybridCount([], maxScalars: 4)).text(meta).write(to: out.appendingPathExtension("atlas.json"), atomically: true, encoding: .utf8)
-        print("\(result.placements.count) imagem(ns) em \(result.width)×\(result.height) (ocupação \(Int(result.occupancy * 100))%) → \(png.lastPathComponent)")
+        print("\(result.placements.count) image(s) in \(result.width)x\(result.height) (occupancy \(Int(result.occupancy * 100))%) -> \(png.lastPathComponent)")
     }
 }
 #endif

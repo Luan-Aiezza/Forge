@@ -6,18 +6,18 @@ import QuartzCore
 import ForgeTesting
 import os
 
-/// Estratégia de loop de exibição avaliada no S2. Duas dimensões: onde o quadro é desenhado
-/// (main × thread de render) e como o resize é sincronizado com o Core Animation.
+/// Display loop strategy. Two dimensions: where the frame is drawn
+/// (main vs render thread) and how resize is synchronized with Core Animation.
 public enum DisplayConfig: String, CaseIterable, Sendable {
-    /// Display link na main; `drawableSize` só é ajustado na hora de desenhar.
+    /// Display link on the main thread; `drawableSize` is only adjusted when drawing.
     case mainLazy
-    /// Display link na main; `drawableSize` ajustado já em `setFrameSize`.
+    /// Display link on the main thread; `drawableSize` adjusted in `setFrameSize`.
     case mainEager
-    /// Como `mainEager`, mais um desenho síncrono em `setFrameSize` com `presentsWithTransaction`.
+    /// Like `mainEager`, plus a synchronous draw in `setFrameSize` with `presentsWithTransaction`.
     case mainTransaction
-    /// Display link numa thread dedicada; `drawableSize` ajustado em `setFrameSize`.
+    /// Display link on a dedicated thread; `drawableSize` adjusted in `setFrameSize`.
     case threadEager
-    /// Thread dedicada, mas durante o resize a main desenha com transação e a thread se cala.
+    /// Dedicated thread, but during resize the main thread draws with a transaction and the thread stays silent.
     case threadHybrid
 
     public var rendersOnThread: Bool { self == .threadEager || self == .threadHybrid }
@@ -25,7 +25,7 @@ public enum DisplayConfig: String, CaseIterable, Sendable {
     public var transactionOnResize: Bool { self == .mainTransaction || self == .threadHybrid }
 }
 
-/// Tamanho em pixels e instante do último resize, lidos por qualquer thread.
+/// Size in pixels and time of the last resize, readable from any thread.
 public final class SurfaceState: @unchecked Sendable {
     private let lock = OSAllocatedUnfairLock<(w: Int, h: Int, lastResize: Double)>(initialState: (1, 1, 0))
     public init() {}
@@ -36,7 +36,7 @@ public final class SurfaceState: @unchecked Sendable {
     }
 }
 
-/// Desenha um quadro de teste no `CAMetalLayer` e registra as métricas.
+/// Draws a test frame into the `CAMetalLayer` and records the metrics.
 public final class FrameRenderer: @unchecked Sendable {
     public let context: OffscreenContext
     public let log: FrameLog
@@ -61,7 +61,7 @@ public final class FrameRenderer: @unchecked Sendable {
         #endif
     }
 
-    /// `transaction`: apresenta dentro da transação do Core Animation (só na main).
+    /// `transaction`: presents inside the Core Animation transaction (main thread only).
     public func render(
         layer: CAMetalLayer, tick: Double, expected: (width: Int, height: Int), transaction: Bool,
         fromDisplayLink: Bool = true
@@ -79,8 +79,8 @@ public final class FrameRenderer: @unchecked Sendable {
         guard let cmd = context.queue.makeCommandBuffer(),
               let encoder = cmd.makeRenderCommandEncoder(descriptor: pass) else { return }
 
-        // Barra que atravessa a janela em 2 s, para o olho notar falhas de ritmo, e uma faixa que acompanha a
-        // borda direita (revela esticamento quando a textura não tem o tamanho da view).
+        // A bar that crosses the window in 2 s so the eye notices pacing glitches, and a strip that follows the
+        // right edge (reveals stretching when the texture does not match the view size).
         let width = Float(texture.width), height = Float(texture.height)
         let phase = Float(tick.truncatingRemainder(dividingBy: 2) / 2)
         var scene = scatter
@@ -113,7 +113,7 @@ public final class FrameRenderer: @unchecked Sendable {
     }
 }
 
-/// Ocupa a thread atual por `milliseconds` (simula código de jogo pesado na main).
+/// Busy-waits the current thread for `milliseconds` (simulates heavy game code on main).
 public func busyWait(milliseconds: Double) {
     let end = CACurrentMediaTime() + milliseconds / 1000
     while CACurrentMediaTime() < end {}

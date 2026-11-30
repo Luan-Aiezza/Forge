@@ -3,17 +3,17 @@
 import Foundation
 import ForgeJSON
 
-/// Recurso `animationLibrary` (`AnimationPlayer` do Godot): animações com trilhas que mudam **qualquer campo** de qualquer
-/// componente por `FieldPath` (`sprite.tint.a`, `transform.position`…), com quadros-chave no tempo.
+/// `animationLibrary` resource (like Godot's `AnimationPlayer`): animations whose tracks change any field of any
+/// component by `FieldPath` (`sprite.tint.a`, `transform.position`, ...) using timed keyframes.
 ///
 /// ```json
 /// {"kind": "resource", "version": 1, "type": "animationLibrary", "data": {"animations": {
-///   "pulsar": {"length": 1, "loop": true, "tracks": [
+///   "pulse": {"length": 1, "loop": true, "tracks": [
 ///     {"target": "", "path": "transform.scale", "interpolation": "linear",
 ///      "keys": [{"t": 0, "value": [1, 1]}, {"t": 0.5, "value": [1.2, 1.2]}, {"t": 1, "value": [1, 1]}]}]}}}}
 /// ```
 ///
-/// `target`: `""` = a própria entidade do player; `"Filho/Neto"` = nomes de filhos a partir dela; `"@id"` = id da entidade na cena.
+/// `target`: `""` = the player's own entity; `"Child/Grandchild"` = child names starting from it; `"@id"` = entity id in the scene.
 public struct AnimationLibrary: Equatable, Sendable {
     public enum Interpolation: String, Sendable { case linear, nearest }
 
@@ -49,37 +49,37 @@ public struct AnimationLibrary: Equatable, Sendable {
     public static func read(_ bytes: [UInt8]) throws -> AnimationLibrary {
         let file = try SceneFile.read(bytes)
         guard file.kind == "resource", case .string("animationLibrary")? = file.extra["type"], case .object(let d)? = file.extra["data"],
-              case .object(let anims)? = d["animations"] else { throw SceneError(path: "$", message: "não é um recurso animationLibrary") }
+              case .object(let anims)? = d["animations"] else { throw SceneError(path: "$", message: "not an animationLibrary resource") }
         var lib = AnimationLibrary()
         var totalKeys = 0
         for (name, v) in anims.members {
             let here = "$.data.animations.\(name)"
             guard case .object(let a) = v, case .number(let ln)? = a["length"], let length = ln.float, length > 0, length <= maxLength else {
-                throw SceneError(path: here + ".length", message: "`length` em segundos, de 0 a \(Int(maxLength))")
+                throw SceneError(path: here + ".length", message: "`length` in seconds, from 0 to \(Int(maxLength))")
             }
             var loop = false
             if case .bool(let l)? = a["loop"] { loop = l }
             var tracks: [Track] = []
             if case .array(let ts)? = a["tracks"] {
-                guard ts.count <= maxTracks else { throw SceneError(path: here + ".tracks", message: "no máximo \(maxTracks) trilhas") }
+                guard ts.count <= maxTracks else { throw SceneError(path: here + ".tracks", message: "at most \(maxTracks) tracks") }
                 for (i, tv) in ts.enumerated() {
                     let tp = "\(here).tracks[\(i)]"
                     guard case .object(let t) = tv, case .string(let path)? = t["path"],
-                          FieldPath(path) != nil else { throw SceneError(path: tp + ".path", message: "`path` como componente.campo[.sub]") }
+                          FieldPath(path) != nil else { throw SceneError(path: tp + ".path", message: "`path` as component.field[.sub]") }
                     var target = ""
                     if case .string(let s)? = t["target"] { target = s }
                     var interp = Interpolation.linear
                     if case .string(let s)? = t["interpolation"] {
-                        guard let m = Interpolation(rawValue: s) else { throw SceneError(path: tp + ".interpolation", message: "linear ou nearest") }
+                        guard let m = Interpolation(rawValue: s) else { throw SceneError(path: tp + ".interpolation", message: "linear or nearest") }
                         interp = m
                     }
-                    guard case .array(let ks)? = t["keys"], !ks.isEmpty else { throw SceneError(path: tp + ".keys", message: "pelo menos um quadro-chave") }
+                    guard case .array(let ks)? = t["keys"], !ks.isEmpty else { throw SceneError(path: tp + ".keys", message: "at least one keyframe") }
                     totalKeys += ks.count
-                    guard totalKeys <= maxKeys else { throw SceneError(path: tp + ".keys", message: "quadros-chave demais") }
+                    guard totalKeys <= maxKeys else { throw SceneError(path: tp + ".keys", message: "too many keyframes") }
                     var keys: [Key] = []
                     for (j, kv) in ks.enumerated() {
                         guard case .object(let k) = kv, case .number(let tn)? = k["t"], let time = tn.float, time >= 0, time <= length, let value = k["value"] else {
-                            throw SceneError(path: "\(tp).keys[\(j)]", message: "`t` entre 0 e `length`, e `value`")
+                            throw SceneError(path: "\(tp).keys[\(j)]", message: "`t` between 0 and `length`, and `value`")
                         }
                         keys.append(Key(time: time, value: value))
                     }
@@ -106,7 +106,7 @@ public struct AnimationLibrary: Equatable, Sendable {
     public func write() -> [UInt8] { JSONWriter.write(json) }
 }
 
-/// Ordena por tempo, mantendo a ordem original entre chaves de mesmo tempo.
+/// Sorts by time, keeping the original order among keys with equal time.
 private func sortedKeys(_ keys: [AnimationLibrary.Key]) -> [AnimationLibrary.Key] {
     keys.enumerated().sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }.map(\.element)
 }

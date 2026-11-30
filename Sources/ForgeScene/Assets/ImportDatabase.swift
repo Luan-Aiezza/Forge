@@ -4,20 +4,20 @@ import CryptoKit
 import Foundation
 import ForgeJSON
 
-/// Importador de um tipo de asset (3.4b). Recebe o arquivo-fonte e os parâmetros do arquivo lateral e produz o artefato
-/// derivado em `outputDirectory`. `version` entra no hash: mudar o importador reimporta tudo daquele tipo.
+/// Importer for one asset type. Takes the source file and the sidecar parameters and produces the derived
+/// artifact in `outputDirectory`. `version` is part of the hash: changing an importer reimports everything of that type.
 public protocol AssetImporter: Sendable {
     var id: String { get }
     var version: Int { get }
     var extensions: Set<String> { get }
-    /// Parâmetros padrão gravados no arquivo lateral na primeira importação.
+    /// Default parameters written to the sidecar on first import.
     var defaultParameters: JSONObject { get }
-    /// Devolve o nome do artefato gerado dentro de `outputDirectory`.
+    /// Returns the name of the artifact generated inside `outputDirectory`.
     func run(source: URL, parameters: JSONObject, outputDirectory: URL) throws -> String
 }
 
-/// Importador mínimo: valida que o arquivo existe e não está vazio e o copia (texturas e áudio entram como são; os
-/// importadores que transformam — atlas, Aseprite, Tiled — implementam o mesmo protocolo).
+/// Minimal importer: checks that the file exists and is non-empty, then copies it (textures and audio are used as is;
+/// transforming importers such as atlas, Aseprite and Tiled implement the same protocol).
 public struct CopyImporter: AssetImporter {
     public var id: String
     public var version = 1
@@ -39,13 +39,13 @@ public enum ImportError: Error, Equatable {
     case emptySource(String), unreadableSidecar(String, String)
 }
 
-/// Conteúdo de `hero.png.forgeimport` (ADR 0001): onde o UID mora para assets importados.
+/// Contents of `hero.png.forgeimport`: where the UID of an imported asset lives.
 public struct ImportRecord: Equatable, Sendable {
     public var uid: String
     public var importer: String
     public var importerVersion: Int
     public var parameters: JSONObject
-    /// Hash do fonte + parâmetros + versão do importador na última importação bem-sucedida.
+    /// Hash of source + parameters + importer version from the last successful import.
     public var lastHash: String?
 
     var json: JSONValue {
@@ -68,7 +68,7 @@ public struct ImportRecord: Equatable, Sendable {
     }
 }
 
-/// Varre a raiz do projeto, mantém os arquivos laterais e o cache derivado (`.forge/cache`, fora do git).
+/// Scans the project root and maintains the sidecar files and the derived cache (`.forge/cache`, kept out of git).
 public final class ImportDatabase {
     public struct Report: Equatable {
         public var imported: [String] = []
@@ -80,13 +80,13 @@ public final class ImportDatabase {
 
     public let root: URL
     public private(set) var importers: [String: any AssetImporter] = [:]
-    /// UID → caminho relativo. Cache derivado, reconstruído a cada varredura.
+    /// UID to relative path. Derived cache, rebuilt on every scan.
     public private(set) var uidIndex: [String: String] = [:]
 
     public var cacheDirectory: URL { root.appendingPathComponent(".forge/cache") }
 
     public init(root: URL, importers: [any AssetImporter]) {
-        self.root = root.resolvingSymlinksInPath()   // /var → /private/var: os caminhos relativos dependem de uma raiz canônica
+        self.root = root.resolvingSymlinksInPath()   // /var -> /private/var: relative paths depend on a canonical root
         for i in importers { self.importers[i.id] = i }
     }
 
@@ -105,12 +105,12 @@ public final class ImportDatabase {
         return h.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Varre, cria/atualiza arquivos laterais, resolve UID duplicado (cópia de arquivo), reimporta o que mudou
-    /// e apaga artefatos órfãos. Idempotente: uma segunda chamada sem mudanças não importa nada.
+    /// Scans, creates/updates sidecars, resolves duplicate UIDs (from file copies), reimports what changed
+    /// and deletes orphaned artifacts. Idempotent: a second call with no changes imports nothing.
     @discardableResult
     public func scan() throws -> Report {
         var report = Report()
-        var seen: [String: String] = [:]   // uid → caminho
+        var seen: [String: String] = [:]   // uid to path
         let files = try sources().sorted { $0.path < $1.path }
         var liveArtifacts: Set<String> = []
         for file in files {
@@ -122,13 +122,13 @@ public final class ImportDatabase {
                 record = existing
             } else {
                 if FileManager.default.fileExists(atPath: sidecar.path) {
-                    report.diagnostics.append(.init(.warning, rel, "arquivo lateral ilegível: recriado (o UID antigo se perde)"))
+                    report.diagnostics.append(.init(.warning, rel, "unreadable sidecar file: recreated (the old UID is lost)"))
                 }
                 record = ImportRecord(uid: Self.makeUID(), importer: imp.id, importerVersion: imp.version, parameters: imp.defaultParameters)
                 report.newUIDs.append(rel)
             }
-            if let other = seen[record.uid] {   // arquivo copiado junto com o `.forgeimport`: sorteia outro UID
-                report.diagnostics.append(.init(.warning, rel, "UID duplicado de \"\(other)\": novo UID sorteado"))
+            if let other = seen[record.uid] {   // file copied together with its `.forgeimport`: draw a new UID
+                report.diagnostics.append(.init(.warning, rel, "UID duplicated from \"\(other)\": new UID generated"))
                 record.uid = Self.makeUID(); record.lastHash = nil
                 report.newUIDs.append(rel)
             }
@@ -149,7 +149,7 @@ public final class ImportDatabase {
                     report.imported.append(rel)
                 } catch {
                     record.lastHash = nil
-                    report.diagnostics.append(.init(.error, rel, "falha ao importar: \(error)"))
+                    report.diagnostics.append(.init(.error, rel, "import failed: \(error)"))
                 }
             }
             try writeSidecar(record, to: sidecar)
@@ -166,8 +166,6 @@ public final class ImportDatabase {
         return FileManager.default.fileExists(atPath: dir.path) ? dir : nil
     }
 
-    // MARK: arquivos
-
     private func sources() throws -> [URL] {
         guard let e = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) else { return [] }
         var out: [URL] = []
@@ -179,7 +177,7 @@ public final class ImportDatabase {
 
     func readSidecar(_ url: URL) throws -> ImportRecord {
         let data = try Data(contentsOf: url)
-        guard let json = try? JSONParser.parse(Array(data)), let r = ImportRecord(json: json) else { throw ImportError.unreadableSidecar(url.lastPathComponent, "formato inválido") }
+        guard let json = try? JSONParser.parse(Array(data)), let r = ImportRecord(json: json) else { throw ImportError.unreadableSidecar(url.lastPathComponent, "invalid format") }
         return r
     }
 

@@ -13,28 +13,27 @@ let package = Package(
         .executable(name: "forge", targets: ["forge-cli"]),
     ],
     dependencies: [
-        // Só o macro do registro de componentes (S8) usa; não vai para o runtime do jogo.
+        // Used only by the component-registry macro; it is not linked into the game runtime.
         .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0"),
     ],
     targets: [
-        // Sem Metal: testável em CI sem GPU.
-        // Matemática 2D sem dependências (3.0): porta do `core/math` do Godot.
+        // No Metal: testable on CI without a GPU.
         .target(name: "ForgeMath"),
         .target(name: "ForgeCore"),
         .target(name: "ForgeScene", dependencies: ["ForgeCore", "ForgeJSON", "ForgeSceneMacros", "ForgeMath"]),
         .target(name: "ForgeJSON"),
-        // Núcleo do editor (Fase 3E): documento, seleção, hierarquia, inspetor, comandos. Sem UI: testável.
-        .target(name: "ForgeEditorCore", dependencies: ["ForgeScene", "ForgeJSON", "ForgeMath"]),   // leitor/escritor JSON determinístico (ADR 0009; nasceu no S4)
+        // Editor core (document, selection, hierarchy, inspector, commands). No UI, so it is testable.
+        .target(name: "ForgeEditorCore", dependencies: ["ForgeScene", "ForgeJSON", "ForgeMath"]),
         .target(name: "ForgeSKS", dependencies: ["ForgeCore", "ForgeScene", "ForgeMath"]),
-        // Exportador Forge → .sks: usa o SpriteKit de verdade (só macOS); fica separado para o ForgeSKS não linkar AppKit.
+        // Forge → .sks exporter: uses the real SpriteKit (macOS only); kept apart so ForgeSKS does not link AppKit.
         .target(name: "ForgeSKSExport", dependencies: ["ForgeScene", "ForgeSKS", "ForgeJSON", "ForgeMath"]),
 
-        // Dependem de frameworks da Apple.
+        // Depend on Apple frameworks.
         .target(name: "ForgeRender", dependencies: ["ForgeCore", "ForgeScene", "ForgeMath", "ForgeInput", "ForgePhysics"]),
         .target(name: "ForgeInput", dependencies: ["ForgeCore"]),
         .target(name: "ForgeAudio", dependencies: ["ForgeCore", "ForgeScene"]),
 
-        // Fachada: `import Forge` reexporta tudo.
+        // Umbrella: `import Forge` re-exports everything.
         .target(
             name: "Forge",
             dependencies: ["ForgeCore", "ForgeScene", "ForgeSKS", "ForgeRender", "ForgeInput", "ForgeAudio"]
@@ -42,37 +41,36 @@ let package = Package(
 
         .executableTarget(name: "forge-cli", dependencies: ["ForgeCore", "ForgeScene", "ForgeSKS", "ForgeSKSExport", "ForgeJSON"]),
 
-        // Infraestrutura de teste: imagens de referência (golden), render offscreen e benchmarks.
-        // Não é produto do pacote; é usada pelos testes e por `forge-bench`.
+        // Test infrastructure: golden images, offscreen rendering and benchmarks. Not a package product.
         .target(name: "ForgeTesting", dependencies: ["ForgeCore"]),
-        // App do editor (macOS): `swift run ForgeEditor [cena.forge.json]`. A lógica está em ForgeEditorCore.
+        // Editor app (macOS): `swift run ForgeEditor [scene.forge.json]`. The logic lives in ForgeEditorCore.
         .executableTarget(name: "ForgeEditor", dependencies: ["ForgeEditorCore", "ForgeRender", "ForgeScene", "ForgeMath", "ForgeJSON"]),
-        // Fase 4: jogo de demonstração feito só com o Forge ("Coin Dash").
+        // Demo game built only with Forge ("Coin Dash").
         .target(name: "ForgeDemoGame", dependencies: ["ForgeCore", "ForgeScene", "ForgeRender", "ForgeInput", "ForgePhysics", "ForgeMath"]),
         .executableTarget(name: "ForgeDemo", dependencies: ["ForgeDemoGame", "ForgeRender"]),
         .executableTarget(name: "forge-bench", dependencies: ["ForgeTesting", "ForgeCore"]),
 
-        // Spikes da Fase 0 (descartáveis).
-        .target(name: "ForgeRenderSpike", dependencies: ["ForgeTesting"]),   // S1: sprites com textura
+        // Experiments.
+        .target(name: "ForgeRenderSpike", dependencies: ["ForgeTesting"]),
         .executableTarget(name: "SpriteSpike", dependencies: ["ForgeRenderSpike", "ForgeTesting"]),
-        .target(name: "ForgeDisplaySpike", dependencies: ["ForgeTesting"]),   // S2: loop de exibição
+        .target(name: "ForgeDisplaySpike", dependencies: ["ForgeTesting"]),
         .executableTarget(name: "DisplaySpike", dependencies: ["ForgeDisplaySpike", "ForgeTesting"]),
-        .target(name: "ForgeTextSpike"),   // S3: texto com Core Text
+        .target(name: "ForgeTextSpike"),
         .executableTarget(name: "TextSpike", dependencies: ["ForgeTextSpike"]),
         .executableTarget(name: "JSONSpike", dependencies: ["ForgeJSON"]),
         .executableTarget(name: "InputSpike", dependencies: ["ForgeInput"]),
-        .target(name: "ForgePhysics", dependencies: ["ForgeCore", "ForgeScene"]),   // port do GodotPhysics2D (S6) + ponte com o ECS
+        .target(name: "ForgePhysics", dependencies: ["ForgeCore", "ForgeScene"]),
         .executableTarget(name: "PhysicsSpike", dependencies: ["ForgePhysics"]),
         .macro(
-            name: "ForgeSceneMacros",   // S8: registro de componentes
+            name: "ForgeSceneMacros",
             dependencies: [
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
                 .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             ]
         ),
-        .target(name: "ForgeLiveEditSpike", dependencies: ["ForgeScene", "ForgeJSON"]),   // S7: live edit
-        .target(name: "ForgeAudioSpike"),   // S9: áudio
-        .executableTarget(name: "sks-fixture-gen"),   // 2.0: gera .sks próprios com SpriteKit (só macOS)
+        .target(name: "ForgeLiveEditSpike", dependencies: ["ForgeScene", "ForgeJSON"]),
+        .target(name: "ForgeAudioSpike"),
+        .executableTarget(name: "sks-fixture-gen"),
         .executableTarget(name: "SKSProbe"),
         .executableTarget(name: "MetalSpike"),
         .executableTarget(name: "ECSSpike", dependencies: ["ForgeCore"]),
@@ -93,11 +91,11 @@ let package = Package(
         .testTarget(name: "ForgeLiveEditSpikeTests", dependencies: ["ForgeLiveEditSpike", "ForgeScene", "ForgeJSON"]),
         .testTarget(name: "ForgeAudioSpikeTests", dependencies: ["ForgeAudioSpike"]),
         .testTarget(name: "ForgeAudioTests", dependencies: ["ForgeAudio", "ForgeScene", "ForgeCore"]),
-        .testTarget(name: "ForgePhysicsTests", dependencies: ["ForgePhysics", "ForgeScene", "ForgeCore"]),
+        .testTarget(name: "ForgePhysicsTests", dependencies: ["ForgePhysics", "ForgeScene", "ForgeCore"], exclude: ["Oracle"]),
         .testTarget(
             name: "ForgeTestingTests",
             dependencies: ["ForgeTesting", "ForgeCore"],
-            exclude: ["Goldens"]   // lidas por caminho (#filePath), não empacotadas como recursos
+            exclude: ["Goldens"]   // read by path (#filePath), not bundled as resources
         ),
     ],
     swiftLanguageModes: [.v6]

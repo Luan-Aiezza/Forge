@@ -2,20 +2,20 @@
 
 import ForgeJSON
 
-/// Referência de asset: UID **e** caminho juntos (ADR 0001).
+/// Asset reference: carries both a UID and a path.
 public struct AssetRef: Equatable, Hashable, Sendable {
     public var uid: String?
     public var path: String
     public init(uid: String? = nil, path: String) { self.uid = uid; self.path = path }
 
-    /// `uid://` + 10 caracteres `[a-z0-9]`.
+    /// `uid://` followed by 10 characters of `[a-z0-9]`.
     public static func isValidUID(_ s: String) -> Bool {
         guard s.hasPrefix("uid://") else { return false }
         let body = s.dropFirst(6)
         return body.count == 10 && body.allSatisfy { ($0 >= "a" && $0 <= "z") || ($0 >= "0" && $0 <= "9") }
     }
 
-    /// Relativo à raiz do projeto: `/` como separador, sem `..`, sem barra inicial, sem segmentos vazios ou `.`.
+    /// Project-root-relative: `/` separator, no `..`, no leading slash, no empty or `.` segments.
     public static func isValidPath(_ p: String) -> Bool {
         guard !p.isEmpty, !p.hasPrefix("/"), !p.contains("\\") else { return false }
         return !p.split(separator: "/", omittingEmptySubsequences: false).contains { $0.isEmpty || $0 == "." || $0 == ".." }

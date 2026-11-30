@@ -1,38 +1,39 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Mundo do ECS: entidades + um array denso por tipo de componente.
+/// ECS world: entities plus one dense array per component type.
 ///
-/// **Semântica de valor.** `World` é um `struct`; copiá-lo é O(1) e produz um snapshot imutável
-/// (copy-on-write por tipo de componente, na primeira escrita). É assim que o render recebe o estado
-/// de um quadro enquanto a simulação continua no próximo.
+/// **Value semantics.** `World` is a struct; copying it is O(1) and yields an immutable snapshot
+/// (copy-on-write per component type, on first write). This is how rendering receives a frame's
+/// state while the simulation moves on to the next one.
 ///
-/// **Mutação durante iteração.** Os closures de `update` recebem `inout` direto nos arrays densos, então
-/// criar/destruir entidades ou adicionar/remover componentes de dentro deles viola a exclusividade
-/// de acesso (o runtime acusa). Colete as mudanças e aplique depois, por exemplo com `Commands`.
+/// **Mutation during iteration.** `update` closures get `inout` straight into the dense arrays, so
+/// creating/destroying entities or adding/removing components from inside them violates access
+/// exclusivity (the runtime reports it). Collect the changes and apply them afterwards, e.g. with
+/// `Commands`.
 public struct World: @unchecked Sendable {
-    // @unchecked Sendable: `StorageBase` é classe, mas só é mutada depois de `writableStorage`
-    // garantir que este `World` é o único dono (isKnownUniquelyReferenced), clonando se preciso.
+    // @unchecked Sendable: `StorageBase` is a class, but it is only mutated after `writableStorage`
+    // ensures this `World` is the sole owner (isKnownUniquelyReferenced), cloning if needed.
 
     private var generations: [UInt32] = []
     private var alive: [Bool] = []
     private var freeList: [UInt32] = []
     private var storages: [ObjectIdentifier: StorageBase] = [:]
 
-    /// Quantidade de entidades vivas.
+    /// Number of live entities.
     public private(set) var entityCount = 0
 
-    /// Limite de entidades vivas ou recicláveis: o índice esparso dos storages é `Int32`.
+    /// Limit of live or recyclable entities: the storages' sparse index is `Int32`.
     public static let maxEntities = Int(Int32.max)
 
-    // Estado da hierarquia (ver `Hierarchy.swift`). A versão sobe a cada mudança em `Parent` ou
-    // `ChildOrder`; o cache de pré-ordem é refeito só quando a versão não bate.
+    // Hierarchy state (see `Hierarchy.swift`). The version bumps on every change to `Parent` or
+    // `ChildOrder`; the pre-order cache is rebuilt only when the version does not match.
     var hierarchyVersion: UInt64 = 0
     var hierarchyCache: HierarchyCache?
     var hierarchyLockDepth = 0
 
     public init() {}
 
-    // MARK: - Entidades
+    // MARK: - Entities
 
     @discardableResult
     public mutating func spawn() -> Entity {
@@ -41,14 +42,14 @@ public struct World: @unchecked Sendable {
             alive[Int(index)] = true
             return Entity(index: index, generation: generations[Int(index)])
         }
-        precondition(generations.count < World.maxEntities, "World: limite de \(World.maxEntities) entidades atingido")
+        precondition(generations.count < World.maxEntities, "World: limit of \(World.maxEntities) entities reached")
         let index = UInt32(generations.count)
         generations.append(0)
         alive.append(true)
         return Entity(index: index, generation: 0)
     }
 
-    /// Cria uma entidade já com componentes: `world.spawn(Transform(), Sprite())`.
+    /// Creates an entity with components already attached: `world.spawn(Transform(), Sprite())`.
     @discardableResult
     public mutating func spawn<each C: Component>(_ components: repeat each C) -> Entity {
         let entity = spawn()
@@ -61,23 +62,23 @@ public struct World: @unchecked Sendable {
         return i < generations.count && alive[i] && generations[i] == entity.generation
     }
 
-    /// Destrói a entidade, **toda a sua subárvore** e todos os componentes (como `queue_free`, que
-    /// libera os filhos do último ao primeiro). Handles antigos passam a ser inválidos.
-    /// Retorna `false` se a entidade já não existia.
+    /// Destroys the entity, **its whole subtree** and all components (like `queue_free`, which
+    /// frees children from last to first). Old handles become invalid.
+    /// Returns `false` if the entity no longer existed.
     ///
-    /// - Precondition: se a entidade está na árvore, a hierarquia não pode estar travada.
+    /// - Precondition: if the entity is in the tree, the hierarchy must not be locked.
     @discardableResult
     public mutating func destroy(_ entity: Entity) -> Bool {
         guard isAlive(entity) else { return false }
         guard has(ChildOrder.self, entity) else {
-            // Fora da árvore: caminho rápido, sem tocar no cache.
+            // Outside the tree: fast path, without touching the cache.
             if has(Parent.self, entity) { hierarchyVersion &+= 1 }
             destroyOne(entity)
             return true
         }
-        precondition(canMutateHierarchy, "destroy de entidade da árvore durante a propagação da hierarquia")
+        precondition(canMutateHierarchy, "destroy of a tree entity during hierarchy propagation")
         ensureHierarchy()
-        let doomed = subtreePostOrder(of: entity)   // filhos antes do pai
+        let doomed = subtreePostOrder(of: entity)   // children before parent
         dropFromHierarchyCache(root: entity, subtree: doomed)
         for victim in doomed { destroyOne(victim) }
         hierarchyVersion &+= 1
@@ -85,7 +86,7 @@ public struct World: @unchecked Sendable {
         return true
     }
 
-    /// Destrói uma única entidade (sem cascata e sem mexer no cache da hierarquia).
+    /// Destroys a single entity (no cascade, without touching the hierarchy cache).
     mutating func destroyOne(_ entity: Entity) {
         for key in Array(storages.keys) {
             writableStorage(key: key).remove(entity)
@@ -97,16 +98,16 @@ public struct World: @unchecked Sendable {
         entityCount -= 1
     }
 
-    /// Itera as entidades vivas, em ordem de índice.
+    /// Iterates live entities in index order.
     public func forEachEntity(_ body: (Entity) throws -> Void) rethrows {
         for i in generations.indices where alive[i] {
             try body(Entity(index: UInt32(i), generation: generations[i]))
         }
     }
 
-    // MARK: - Componentes
+    // MARK: - Components
 
-    /// Adiciona o componente, ou substitui o existente do mesmo tipo. Ignorado se a entidade não existe.
+    /// Adds the component, or replaces the existing one of the same type. Ignored if the entity does not exist.
     public mutating func insert<C: Component>(_ component: C, to entity: Entity) {
         guard isAlive(entity) else { return }
         noteChange(to: C.self)
@@ -130,7 +131,7 @@ public struct World: @unchecked Sendable {
         readStorage(type)?.slot(of: entity) != nil
     }
 
-    /// Acesso por subscript; atribuir `nil` remove o componente.
+    /// Subscript access; assigning `nil` removes the component.
     public subscript<C: Component>(entity: Entity, type: C.Type) -> C? {
         get { get(type, for: entity) }
         set {
@@ -138,10 +139,10 @@ public struct World: @unchecked Sendable {
         }
     }
 
-    /// Quantidade de entidades que têm o componente.
+    /// Number of entities that have the component.
     public func count<C: Component>(of type: C.Type) -> Int { readStorage(type)?.count ?? 0 }
 
-    // MARK: - Consultas (somente leitura)
+    // MARK: - Queries (read-only)
 
     public func forEach<A: Component>(
         _ a: A.Type, _ body: (Entity, A) throws -> Void
@@ -156,7 +157,7 @@ public struct World: @unchecked Sendable {
         _ a: A.Type, _ b: B.Type, _ body: (Entity, A, B) throws -> Void
     ) rethrows {
         guard let sa = readStorage(a), let sb = readStorage(b) else { return }
-        // Itera o menor conjunto e procura no maior.
+        // Iterate the smaller set and look up in the larger.
         try sa.dense.withUnsafeBufferPointer { pa in
             try sb.dense.withUnsafeBufferPointer { pb in
                 if pa.count <= pb.count {
@@ -174,7 +175,7 @@ public struct World: @unchecked Sendable {
         }
     }
 
-    // MARK: - Consultas (mutáveis)
+    // MARK: - Queries (mutable)
 
     public mutating func update<A: Component>(
         _ a: A.Type, _ body: (Entity, inout A) throws -> Void
@@ -182,7 +183,7 @@ public struct World: @unchecked Sendable {
         guard readStorage(a) != nil else { return }
         noteChange(to: a)
         let sa = writableStorage(a)
-        // Ponteiro obtido uma vez: evita checagem de exclusividade/unicidade do array a cada elemento.
+        // Pointer obtained once: avoids exclusivity/uniqueness checks on the array for each element.
         try sa.dense.withUnsafeMutableBufferPointer { pa in
             for i in 0..<pa.count { try body(sa.owners[i], &pa[i]) }
         }
@@ -191,7 +192,7 @@ public struct World: @unchecked Sendable {
     public mutating func update<A: Component, B: Component>(
         _ a: A.Type, _ b: B.Type, _ body: (Entity, inout A, inout B) throws -> Void
     ) rethrows {
-        precondition(ObjectIdentifier(a) != ObjectIdentifier(b), "update(A, A): os tipos devem ser diferentes")
+        precondition(ObjectIdentifier(a) != ObjectIdentifier(b), "update(A, A): types must be different")
         guard readStorage(a) != nil, readStorage(b) != nil else { return }
         noteChange(to: a)
         noteChange(to: b)
@@ -214,21 +215,21 @@ public struct World: @unchecked Sendable {
         }
     }
 
-    /// Invalida o cache da hierarquia quando `Parent` ou `ChildOrder` são alterados por fora de
-    /// `setParent`. Custa uma comparação de tipos por chamada (nunca por entidade).
+    /// Invalidates the hierarchy cache when `Parent` or `ChildOrder` are changed outside
+    /// `setParent`. Costs one type comparison per call (never per entity).
     @inline(__always)
     private mutating func noteChange<C: Component>(to type: C.Type) {
         if type == Parent.self || type == ChildOrder.self { hierarchyVersion &+= 1 }
     }
 
-    // MARK: - Armazenamento interno
+    // MARK: - Internal storage
 
     func readStorage<C: Component>(_ type: C.Type) -> ComponentStorage<C>? {
         guard let box = storages[ObjectIdentifier(type)] else { return nil }
         return unsafeDowncast(box, to: ComponentStorage<C>.self)
     }
 
-    /// Devolve o storage garantindo que este `World` é o único dono (clona se houver snapshot compartilhando).
+    /// Returns the storage ensuring this `World` is the sole owner (clones if a snapshot shares it).
     mutating func writableStorage<C: Component>(_ type: C.Type) -> ComponentStorage<C> {
         let key = ObjectIdentifier(type)
         guard storages[key] != nil else {

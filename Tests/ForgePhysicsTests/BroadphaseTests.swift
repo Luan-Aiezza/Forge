@@ -28,10 +28,10 @@ import Testing
             for b in bodies.shuffled(using: &gen).prefix(80) { b.transform.origin += Vec2(rng.f(-40, 40), rng.f(-40, 40)) }
             if round % 7 == 0, let victim = bodies.popLast() { space.removeBody(victim) }
             if round % 5 == 0 { bodies.append(space.addBody(.static, at: Vec2(rng.f(-500, 500), rng.f(-500, 500)), shapes: [ShapeInstance(CircleShape(radius: 8))])) }
-            if round % 11 == 0, let b = bodies.first { b.shapes.append(ShapeInstance(CircleShape(radius: 5))) }   // muda o nº de formas
+            if round % 11 == 0, let b = bodies.first { b.shapes.append(ShapeInstance(CircleShape(radius: 5))) }   // changes the shape count
             let area = Rect2(position: Vec2(rng.f(-600, 400), rng.f(-600, 400)), size: Vec2(rng.f(10, 300), rng.f(10, 300)))
             let got = space.shapes(touching: area).map { [$0.object.id, $0.shape] }
-            #expect(got == brute(space, area), "rodada \(round)")
+            #expect(got == brute(space, area), "round \(round)")
         }
     }
 
@@ -46,12 +46,12 @@ import Testing
         #expect(found == Set(nodes.keys) && tree.leafCount == nodes.count)
         var some: Set<Int> = []
         tree.query(Rect2(position: Vec2(0, 0), size: Vec2(25, 25))) { some.insert($0) }
-        #expect(some.isSubset(of: found) && some.count <= 12 && !some.isEmpty, "consulta pequena não devolve tudo")
+        #expect(some.isSubset(of: found) && some.count <= 12 && !some.isEmpty, "a small query does not return everything")
     }
 
     @Test func manyBodiesStayCheap() {
         let space = Space()
-        for y in 0..<70 { for x in 0..<70 { space.addBody(.static, at: Vec2(Float(x) * 20, Float(y) * 20), shapes: [ShapeInstance(RectangleShape(halfExtents: Vec2(8, 8)))]) } }   // 4 900 corpos
+        for y in 0..<70 { for x in 0..<70 { space.addBody(.static, at: Vec2(Float(x) * 20, Float(y) * 20), shapes: [ShapeInstance(RectangleShape(halfExtents: Vec2(8, 8)))]) } }   // 4,900 bodies
         let hero = CharacterBody(space: space, at: Vec2(10, -40), shapes: [ShapeInstance(RectangleShape(halfExtents: Vec2(6, 8)))])
         hero.motionMode = .floating
         let t0 = ContinuousClock.now
@@ -60,8 +60,8 @@ import Testing
             hero.moveAndSlide(delta: 1.0 / 60)
         }
         let perCall = Double((ContinuousClock.now - t0) / .microseconds(1)) / 200
-        print("BVH: move_and_slide com 4 900 corpos = \(perCall) µs por chamada (debug)")
-        #expect(perCall < 3000, "antes do BVH a busca linear levava ≈ 1,6 ms em release; em debug a árvore precisa ficar bem abaixo de 3 ms")
+        print("BVH: move_and_slide with 4,900 bodies = \(perCall) µs per call (debug)")
+        #expect(perCall < 3000, "the linear search took ≈ 1.6 ms in release before the BVH; in debug the tree must stay well below 3 ms")
         #expect(space.objects.count == 4901)
     }
 }

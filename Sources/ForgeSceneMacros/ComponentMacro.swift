@@ -8,8 +8,8 @@ import SwiftSyntaxMacros
 
 struct MacroError: Error, CustomStringConvertible { let description: String }
 
-/// `@Component("sprite", version: 2, aliases: ["image"])` em um `struct`: gera a conformidade a
-/// `RegisteredComponent` com um `Field` por propriedade armazenada `var`.
+/// `@Component("sprite", version: 2, aliases: ["image"])` on a `struct`: generates `RegisteredComponent` conformance
+/// with one `Field` per stored `var` property.
 public struct ComponentMacro: ExtensionMacro {
     public static func expansion(
         of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax,
@@ -17,11 +17,11 @@ public struct ComponentMacro: ExtensionMacro {
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
         guard let structDecl = declaration.as(StructDeclSyntax.self) else {
-            throw MacroError(description: "@Component só se aplica a struct")
+            throw MacroError(description: "@Component only applies to a struct")
         }
         guard let args = node.arguments?.as(LabeledExprListSyntax.self), let first = args.first,
               first.label == nil, first.expression.is(StringLiteralExprSyntax.self) else {
-            throw MacroError(description: "@Component precisa do nome do componente como primeiro argumento (string literal)")
+            throw MacroError(description: "@Component needs the component name as its first argument (string literal)")
         }
         let typeName = type.trimmedDescription
         let access = structDecl.modifiers.contains { $0.name.text == "public" || $0.name.text == "open" } ? "public " : ""
@@ -30,7 +30,7 @@ public struct ComponentMacro: ExtensionMacro {
             switch arg.label?.text {
             case "version": extras += "\(access)static var componentVersion: Int { \(arg.expression.trimmedDescription) }\n"
             case "aliases": extras += "\(access)static var componentAliases: [String] { \(arg.expression.trimmedDescription) }\n"
-            default: throw MacroError(description: "argumento desconhecido em @Component: \(arg.label?.text ?? "_")")
+            default: throw MacroError(description: "unknown argument in @Component: \(arg.label?.text ?? "_")")
             }
         }
 
@@ -39,7 +39,7 @@ public struct ComponentMacro: ExtensionMacro {
             guard let v = member.decl.as(VariableDeclSyntax.self), v.bindingSpecifier.text == "var",
                   !v.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }) else { continue }
             for binding in v.bindings {
-                // só armazenadas: sem corpo de acessor (computada) e com padrão simples
+                // stored only: no accessor body (computed) and with a simple default
                 if let acc = binding.accessorBlock, case .getter = acc.accessors { continue }
                 if let acc = binding.accessorBlock, case .accessors(let list) = acc.accessors,
                    list.contains(where: { ["get", "set", "_modify", "unsafeAddress"].contains($0.accessorSpecifier.text) }) { continue }
@@ -53,7 +53,7 @@ public struct ComponentMacro: ExtensionMacro {
                 fields.append("Field(\"\(name)\", \\\(typeName).\(name), options: FieldOptions(\(options)))")
             }
         }
-        if fields.isEmpty { throw MacroError(description: "@Component sem nenhuma propriedade `var` armazenada") }
+        if fields.isEmpty { throw MacroError(description: "@Component has no stored `var` property") }
 
         let name = first.expression.trimmedDescription
         let src = """
@@ -70,7 +70,7 @@ public struct ComponentMacro: ExtensionMacro {
     }
 }
 
-/// `@Prop(min: 0, max: 1, animatable: true)`: só marca; o `ComponentMacro` lê os argumentos.
+/// `@Prop(min: 0, max: 1, animatable: true)`: marker only; `ComponentMacro` reads the arguments.
 public struct PropMacro: PeerMacro {
     public static func expansion(
         of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,

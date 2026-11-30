@@ -8,7 +8,7 @@ extension SIMD2 where Scalar == Float {
     public var length: Float { (x * x + y * y).squareRoot() }
     public var lengthSquared: Float { x * x + y * y }
 
-    /// Vetor nulo continua nulo (como no Godot).
+    /// A zero vector stays zero (like Godot).
     public var normalized: Vector2 {
         let l2 = lengthSquared
         if l2 != 0 { let l = l2.squareRoot(); return Vector2(x / l, y / l) }
@@ -16,7 +16,7 @@ extension SIMD2 where Scalar == Float {
     }
     public func dot(_ o: Vector2) -> Float { x * o.x + y * o.y }
     public func cross(_ o: Vector2) -> Float { x * o.y - y * o.x }
-    /// Ângulo com o eixo X (radianos; com Y para baixo cresce no sentido horário na tela).
+    /// Angle to the X axis (radians; with Y down it grows clockwise on screen).
     public var angle: Float { atan2f(y, x) }
     public func angle(to o: Vector2) -> Float { atan2f(cross(o), dot(o)) }
     public func rotated(_ a: Float) -> Vector2 {

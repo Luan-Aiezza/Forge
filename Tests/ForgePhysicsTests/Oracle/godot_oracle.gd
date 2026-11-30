@@ -1,7 +1,7 @@
-# Oráculo do Godot para a paridade de física do Forge (S6 / etapa 0B.8). **NÃO TESTADO**: foi escrito sem o Godot à mão.
-# Uso (Godot 4.x, a partir desta pasta):
+# Godot oracle for Forge physics parity. UNTESTED: it was written without Godot at hand.
+# Usage (Godot 4.x, from this folder):
 #   godot --headless --path . -s godot_oracle.gd -- scenarios.json godot_results.json
-# Depois: swift run PhysicsSpike compare godot_results.json forge_results.json
+# Then compare godot_results.json with the Forge results (PhysicsSpike compare).
 extends SceneTree
 
 var scenarios: Array = []

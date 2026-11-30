@@ -2,12 +2,11 @@
 
 import Foundation
 
-/// Quanto uma imagem pode diferir da de referência e ainda assim passar.
+/// How far an image may differ from the reference and still pass.
 ///
-/// Um pixel "difere" se **algum canal** passa de `maxChannelDelta` (em níveis de 0 a 255). A imagem
-/// passa se a fração de pixels que diferem for no máximo `maxDifferingPixelFraction`.
-/// GPUs diferentes arredondam mistura e rasterização de forma ligeiramente diferente; por isso o
-/// padrão para cenas de GPU não é exato.
+/// A pixel "differs" if **any channel** exceeds `maxChannelDelta` (0...255 levels). The image passes
+/// if the fraction of differing pixels is at most `maxDifferingPixelFraction`.
+/// Different GPUs round blending and rasterization slightly differently, so the GPU default is not exact.
 public struct ImageTolerance: Equatable, Sendable {
     public var maxChannelDelta: Int
     public var maxDifferingPixelFraction: Double
@@ -17,21 +16,21 @@ public struct ImageTolerance: Equatable, Sendable {
         self.maxDifferingPixelFraction = maxDifferingPixelFraction
     }
 
-    /// Bit a bit idêntica.
+    /// Bit-for-bit identical.
     public static let exact = ImageTolerance(maxChannelDelta: 0, maxDifferingPixelFraction: 0)
-    /// Padrão para renderização em GPU: ±2 níveis em até 0,1% dos pixels (bordas, arredondamento de mistura).
+    /// GPU rendering default: ±2 levels on up to 0.1% of pixels (edges, blend rounding).
     public static let gpu = ImageTolerance(maxChannelDelta: 2, maxDifferingPixelFraction: 0.001)
 }
 
-/// Métricas de diferença entre duas imagens, no mesmo espírito de `Image::compute_image_metrics`
-/// do Godot (`core/io/image.cpp:4896`): máximo, média, média quadrática, raiz da média quadrática
-/// e relação sinal-ruído de pico — todas sobre as diferenças absolutas por canal (0 a 255).
+/// Difference metrics between two images, like Godot's `Image::compute_image_metrics`
+/// (`core/io/image.cpp`): max, mean, mean squared, RMS and PSNR, all over absolute per-channel
+/// differences (0...255).
 public struct ImageMetrics: Equatable, Sendable {
     public var max: Int
     public var mean: Double
     public var meanSquared: Double
     public var rootMeanSquared: Double
-    /// Em dB; `.infinity` quando as imagens são idênticas.
+    /// In dB; `.infinity` when the images are identical.
     public var peakSignalToNoise: Double
 }
 
@@ -39,11 +38,10 @@ public struct ImageDiff: Equatable, Sendable {
     public var sizesMatch: Bool
     public var width: Int
     public var height: Int
-    /// Pixels com algum canal acima de `maxChannelDelta`.
     public var differingPixels: Int
     public var totalPixels: Int
     public var metrics: ImageMetrics
-    /// Primeiro pixel que difere, em ordem de leitura.
+    /// First differing pixel in reading order.
     public var firstMismatch: (x: Int, y: Int)?
     public var tolerance: ImageTolerance
 
@@ -61,17 +59,17 @@ public struct ImageDiff: Equatable, Sendable {
 
 extension ImageDiff: CustomStringConvertible {
     public var description: String {
-        if !sizesMatch { return "tamanhos diferentes" }
+        if !sizesMatch { return "different sizes" }
         let pct = String(format: "%.4f", differingFraction * 100)
-        let first = firstMismatch.map { " (primeiro em \($0.x), \($0.y))" } ?? ""
+        let first = firstMismatch.map { " (first at \($0.x), \($0.y))" } ?? ""
         let rms = String(format: "%.3f", metrics.rootMeanSquared)
-        return "\(differingPixels)/\(totalPixels) pixels diferem (\(pct)%)\(first); máx \(metrics.max), RMS \(rms); "
-            + "tolerância ±\(tolerance.maxChannelDelta) em até \(tolerance.maxDifferingPixelFraction * 100)%"
+        return "\(differingPixels)/\(totalPixels) pixels differ (\(pct)%)\(first); max \(metrics.max), RMS \(rms); "
+            + "tolerance ±\(tolerance.maxChannelDelta) on up to \(tolerance.maxDifferingPixelFraction * 100)%"
     }
 }
 
 public enum ImageComparison {
-    /// Compara `actual` com `expected`. Com tamanhos diferentes devolve `sizesMatch == false`.
+    /// Compares `actual` with `expected`. Differing sizes yield `sizesMatch == false`.
     public static func compare(_ actual: RGBAImage, _ expected: RGBAImage, tolerance: ImageTolerance = .gpu) -> ImageDiff {
         guard actual.width == expected.width, actual.height == expected.height else {
             return ImageDiff(
@@ -114,7 +112,7 @@ public enum ImageComparison {
             totalPixels: total, metrics: metrics, firstMismatch: first, tolerance: tolerance)
     }
 
-    /// Imagem para inspeção: a de referência esmaecida, com os pixels que diferem em magenta.
+    /// Inspection image: the dimmed reference with differing pixels in magenta.
     public static func visualDiff(_ actual: RGBAImage, _ expected: RGBAImage, tolerance: ImageTolerance = .gpu) -> RGBAImage {
         let width = Swift.min(actual.width, expected.width), height = Swift.min(actual.height, expected.height)
         var out = RGBAImage(width: width, height: height, fill: .init(r: 0, g: 0, b: 0))

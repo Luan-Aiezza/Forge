@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// Mesma ordem de `PhysicsServer2DEnums::ShapeType`; a tabela do SAT indexa por `rawValue - 2`.
+/// Same order as `PhysicsServer2DEnums::ShapeType`; the SAT table is indexed by `rawValue - 2`.
 public enum ShapeType: Int, Comparable {
     case segment = 2, circle, rectangle, capsule, convexPolygon
     public static func < (a: ShapeType, b: ShapeType) -> Bool { a.rawValue < b.rawValue }
@@ -17,9 +17,9 @@ public struct Supports {
     }
 }
 
-/// Forma convexa do GodotPhysics2D. As funções seguem `modules/godot_physics_2d/godot_shape_2d.{h,cpp}`.
+/// Convex GodotPhysics2D shape. Functions follow `modules/godot_physics_2d/godot_shape_2d.{h,cpp}`.
 public class Shape2D {
-    /// `segment_is_valid_support_threshold` e o seno correspondente (`godot_shape_2d.h:44-46`).
+    /// `segment_is_valid_support_threshold` and the corresponding sine (`godot_shape_2d.h:44-46`).
     static let supportThreshold: Float = 0.99998
     static let supportThresholdLower = (1 - supportThreshold * supportThreshold).squareRoot()
 
@@ -31,7 +31,7 @@ public class Shape2D {
     func projectRange(_ normal: Vec2, _ t: Transform2D) -> (min: Float, max: Float) { fatalError("abstract") }
     func supports(_ normal: Vec2) -> Supports { fatalError("abstract") }
 
-    /// `DEFAULT_PROJECT_RANGE_CAST`: união da projeção no início e no fim do movimento.
+    /// `DEFAULT_PROJECT_RANGE_CAST`: union of the projection at the start and end of the motion.
     func projectRangeCast(_ cast: Vec2, _ normal: Vec2, _ t: Transform2D) -> (min: Float, max: Float) {
         let a = projectRange(normal, t)
         var ofs = t
@@ -65,7 +65,7 @@ public class Shape2D {
 
 public final class SegmentShape: Shape2D {
     public let a: Vec2, b: Vec2
-    /// Não normalizado, como no Godot (`set_data`: `n = (b - a).orthogonal()`).
+    /// Not normalized, as in Godot (`set_data`: `n = (b - a).orthogonal()`).
     public let n: Vec2
 
     public init(a: Vec2, b: Vec2) {
@@ -177,7 +177,7 @@ public final class RectangleShape: Shape2D {
     }
 }
 
-/// `height` inclui as duas semiesferas (como `CapsuleShape2D` do Godot).
+/// `height` includes both hemispheres (like Godot's `CapsuleShape2D`).
 public final class CapsuleShape: Shape2D {
     public let radius: Float, height: Float
     public init(radius: Float, height: Float) {
@@ -219,7 +219,7 @@ public final class CapsuleShape: Shape2D {
 
 public final class ConvexPolygonShape: Shape2D {
     public let points: [Vec2]
-    /// Normal do segmento que sai de cada ponto até o próximo.
+    /// Segment normal going out of each point to the next.
     public let normals: [Vec2]
 
     public init(points: [Vec2]) {

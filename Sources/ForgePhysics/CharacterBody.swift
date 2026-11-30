@@ -5,8 +5,8 @@ import Foundation
 public enum MotionMode { case grounded, floating }
 public enum PlatformOnLeave { case addVelocity, addUpwardVelocity, doNothing }
 
-/// Port de `CharacterBody2D` (`scene/2d/physics/character_body_2d.cpp`) e de `PhysicsBody2D::move_and_collide`
-/// (`physics_body_2d.cpp:74-126`), com os mesmos valores padrão (`character_body_2d.h:114-135`).
+/// Port of `CharacterBody2D` (`scene/2d/physics/character_body_2d.cpp`) and `PhysicsBody2D::move_and_collide`
+/// (`physics_body_2d.cpp:74-126`), with the same defaults (`character_body_2d.h:114-135`).
 public final class CharacterBody {
     public let body: CollisionObject
     let space: Space
@@ -38,7 +38,7 @@ public final class CharacterBody {
     private var platformLayer: UInt32 = 0
     private var previousPosition = Vec2.zero
 
-    /// Limiar de ângulo do chão (`FLOOR_ANGLE_THRESHOLD`): evita erro numérico quando o ângulo é exatamente o limite.
+    /// `FLOOR_ANGLE_THRESHOLD`: avoids numeric error when the angle is exactly at the limit.
     private let floorAngleThreshold: Float = 0.01
 
     public init(space: Space, at origin: Vec2, shapes: [ShapeInstance]) {
@@ -62,18 +62,18 @@ public final class CharacterBody {
         var cancelSliding = cancelSliding
         let colliding = space.testBodyMotion(body, parameters, result: &result)
 
-        // Restaura a direção do movimento original para não deslizar por causa da recuperação,
-        // mas só se a profundidade for baixa o bastante para não atravessar.
+        // Restore the original motion direction so recovery does not cause sliding,
+        // but only if the depth is low enough not to tunnel through.
         if cancelSliding {
             let motionLength = parameters.motion.length
             var precision: Float = 0.001
             if colliding {
-                // A profundidade é calculada no avanço inseguro, então mesmo em repouso pode passar um pouco da margem.
+                // Depth is computed on the unsafe advance, so even at rest it can slightly exceed the margin.
                 precision += motionLength * (result.collisionUnsafeFraction - result.collisionSafeFraction)
                 if result.collisionDepth > parameters.margin + precision { cancelSliding = false }
             }
             if cancelSliding {
-                // Com movimento nulo, a recuperação é o movimento resultante.
+                // With zero motion, the recovery is the resulting motion.
                 var motionNormal = Vec2.zero
                 if motionLength > cmpEpsilon { motionNormal = parameters.motion / motionLength }
                 let projectedLength = result.travel.dot(motionNormal)
@@ -105,12 +105,12 @@ public final class CharacterBody {
             var excluded = false
             if onFloor { excluded = (platformFloorLayers & platformLayer) == 0 } else if onWall { excluded = (platformWallLayers & platformLayer) == 0 }
             if !excluded {
-                // Menos atraso entre a velocidade real do corpo e a que foi guardada.
+                // Less lag between the body's real velocity and the stored one.
                 if let platform = space.object(id: pid) {
                     let local = gt.origin - platform.transform.origin
                     currentPlatformVelocity = platform.velocity(atLocal: local)
                 } else {
-                    currentPlatformVelocity = .zero    // corpo removido: invalida o chão
+                    currentPlatformVelocity = .zero    // body removed: invalidates the floor
                     platformID = nil
                 }
             } else {
@@ -128,7 +128,7 @@ public final class CharacterBody {
 
         if !currentPlatformVelocity.isZeroApprox {
             var parameters = MotionParameters(from: body.transform, motion: currentPlatformVelocity * delta, margin: margin)
-            parameters.recoveryAsCollision = true       // também reporta colisões geradas só pela recuperação
+            parameters.recoveryAsCollision = true       // also report collisions produced by recovery alone
             if let pid = platformID { parameters.excludeBodies.insert(pid) }
             var floorResult = MotionResult()
             if moveAndCollide(parameters, &floorResult, testOnly: false, cancelSliding: false) {
@@ -146,7 +146,7 @@ public final class CharacterBody {
         realVelocity = (body.transform.origin - previousPosition) / delta
 
         if platformOnLeave != .doNothing {
-            // Soma a última velocidade da plataforma ao sair dela.
+            // Add the platform's last velocity when leaving it.
             if !onFloor && !onWall {
                 if platformOnLeave == .addUpwardVelocity && currentPlatformVelocity.dot(upDirection) < 0 {
                     currentPlatformVelocity = currentPlatformVelocity.slide(upDirection)
@@ -167,9 +167,9 @@ public final class CharacterBody {
         floorNormal = .zero
         platformVelocity = .zero
 
-        // Sem deslizar na primeira tentativa, para manter estável o movimento no chão.
+        // No sliding on the first attempt, to keep ground movement stable.
         var slidingEnabled = !floorStopOnSlope
-        // A velocidade constante só vale na primeira vez em que o deslize é habilitado.
+        // Constant speed only applies the first time sliding is enabled.
         var canApplyConstantSpeed = slidingEnabled
         var applyCeilingVelocity = false
         var firstSlide = true
@@ -191,7 +191,7 @@ public final class CharacterBody {
                 motionResults.append(result)
                 setCollisionDirection(result)
 
-                // Teto móvel: a velocidade vertical vira, no mínimo, a da plataforma.
+                // Moving ceiling: vertical velocity becomes at least the platform's.
                 if onCeiling, result.colliderVelocity != .zero, result.colliderVelocity.dot(upDirection) < 0 {
                     if !slideOnCeiling || motion.dot(upDirection) < 0 || (result.collisionNormal + upDirection).length < 0.01 {
                         applyCeilingVelocity = true
@@ -218,51 +218,51 @@ public final class CharacterBody {
                     break
                 }
 
-                // Só verificações do movimento no chão.
+                // Floor-motion checks only.
                 if floorBlockOnWall, onWall, motionSlideUp.dot(result.collisionNormal) <= 0 {
-                    // Evita avançar contra a parede se `floor_block_on_wall`.
+                    // Avoid advancing into the wall if `floor_block_on_wall`.
                     if wasOnFloor, !onFloor, !velDirFacingUp {
-                        // Se o movimento é grande, o corpo pode ser impedido de chegar às paredes.
+                        // With large motion, the body may be prevented from reaching walls.
                         if result.travel.length <= margin + cmpEpsilon {
                             var gt = body.transform
                             gt.origin -= result.travel
                             body.transform = gt
                         }
-                        // Determina se está no chão.
+                        // Determine whether on floor.
                         snapOnFloor(wasOnFloor: true, velDirFacingUp: false, wallAsFloor: true)
                         velocity = .zero
                         lastMotion = .zero
                         motion = .zero
                         break
                     } else if !onFloor {
-                        // Impede escalar uma rampa ao avançar contra a parede.
+                        // Prevent climbing a slope while moving into the wall.
                         motion = upDirection * upDirection.dot(result.remainder)
                         motion = motion.slide(result.collisionNormal)
                     } else {
                         motion = result.remainder
                     }
                 }
-                // Velocidade constante quando a rampa sobe.
+                // Constant speed when the slope goes up.
                 else if floorConstantSpeed, isOnFloorOnly, canApplyConstantSpeed, wasOnFloor, motion.dot(result.collisionNormal) < 0 {
                     canApplyConstantSpeed = false
                     let motionSlideNorm = result.remainder.slide(result.collisionNormal).normalized
                     motion = motionSlideNorm * (motionSlideUp.length - result.travel.slide(upDirection).length - lastTravel.slide(upDirection).length)
                 }
-                // Deslize normal (a última parte trata de não deslizar no teto).
+                // Normal slide (the last part avoids sliding on the ceiling).
                 else if (slidingEnabled || !onFloor), (!onCeiling || slideOnCeiling || !velDirFacingUp), !applyCeilingVelocity {
                     let slideMotion = result.remainder.slide(result.collisionNormal)
                     motion = slideMotion.dot(velocity) > 0 ? slideMotion : .zero
                     if slideOnCeiling, onCeiling {
-                        // Desliza só na direção do movimento de entrada; senão para, para não tremer contra a parede.
+                        // Slide only along the input motion direction; otherwise stop, to avoid jitter against the wall.
                         if velDirFacingUp {
                             velocity = velocity.slide(result.collisionNormal)
                         } else {
-                            // Evita acelerar na rampa ao cair.
+                            // Avoid accelerating on the slope when falling.
                             velocity = upDirection * upDirection.dot(velocity)
                         }
                     }
                 }
-                // Sem deslize na primeira tentativa, para manter o movimento no chão estável.
+                // No slide on the first attempt, to keep ground movement stable.
                 else {
                     motion = result.remainder
                     if onCeiling, !slideOnCeiling, velDirFacingUp {
@@ -273,8 +273,8 @@ public final class CharacterBody {
 
                 lastTravel = result.travel
             }
-            // Ao descer uma rampa sem colidir o corpo fica no ar: garante a velocidade constante só se ainda
-            // estiver no chão depois do snap.
+            // Going down a slope without colliding leaves the body airborne: guarantee constant speed only if still
+            // on the floor after the snap.
             else if floorConstantSpeed, firstSlide, onFloorIfSnapped(wasOnFloor: wasOnFloor, velDirFacingUp: velDirFacingUp) {
                 canApplyConstantSpeed = false
                 slidingEnabled = true
@@ -296,18 +296,18 @@ public final class CharacterBody {
 
         snapOnFloor(wasOnFloor: wasOnFloor, velDirFacingUp: velDirFacingUp)
 
-        // Escala a velocidade horizontal conforme a inclinação da parede.
+        // Scale horizontal velocity by the wall's slope.
         if isOnWallOnly, let first = motionResults.first, motionSlideUp.dot(first.collisionNormal) < 0 {
             let slideMotion = velocity.slide(first.collisionNormal)
             if motionSlideUp.dot(slideMotion) < 0 {
                 velocity = upDirection * upDirection.dot(velocity)
             } else {
-                // Mantém o movimento vertical da velocidade e soma o horizontal da projeção.
+                // Keep the vertical motion of the velocity and add the horizontal from the projection.
                 velocity = upDirection * upDirection.dot(velocity) + slideMotion.slide(upDirection)
             }
         }
 
-        // Zera o acúmulo de gravidade ao tocar o chão.
+        // Reset accumulated gravity on floor contact.
         if onFloor, !velDirFacingUp { velocity = velocity.slide(upDirection) }
     }
 
@@ -353,14 +353,14 @@ public final class CharacterBody {
         }
     }
 
-    // MARK: chão
+    // MARK: floor
 
     public func applyFloorSnap() { applyFloorSnap(wallAsFloor: false) }
 
     private func applyFloorSnap(wallAsFloor: Bool) {
         if onFloor { return }
 
-        // Gruda pelo menos a margem de colisão, para manter o estado do chão consistente.
+        // Stick by at least the collision margin, to keep floor state consistent.
         let length = max(floorSnapLength, margin)
 
         var parameters = MotionParameters(from: body.transform, motion: -upDirection * length, margin: margin)
@@ -375,7 +375,7 @@ public final class CharacterBody {
                 floorNormal = result.collisionNormal
                 setPlatformData(result)
 
-                // Só move ao longo do eixo "para cima": `move_and_collide` pode desviar o corpo ao destravá-lo.
+                // Move only along the "up" axis: `move_and_collide` may deflect the body when unstuck.
                 if result.travel.length > margin {
                     result.travel = upDirection * upDirection.dot(result.travel)
                 } else {
@@ -409,16 +409,16 @@ public final class CharacterBody {
     }
 
     private func setCollisionDirection(_ r: MotionResult) {
-        if motionMode == .grounded, r.angle(upDirection) <= floorMaxAngle + floorAngleThreshold {          // chão
+        if motionMode == .grounded, r.angle(upDirection) <= floorMaxAngle + floorAngleThreshold {          // floor
             onFloor = true
             floorNormal = r.collisionNormal
             setPlatformData(r)
-        } else if motionMode == .grounded, r.angle(-upDirection) <= floorMaxAngle + floorAngleThreshold {   // teto
+        } else if motionMode == .grounded, r.angle(-upDirection) <= floorMaxAngle + floorAngleThreshold {   // ceiling
             onCeiling = true
         } else {
             onWall = true
             wallNormal = r.collisionNormal
-            // Não aplica a velocidade da parede quando o colisor é um CharacterBody.
+            // Do not apply wall velocity when the collider is a CharacterBody.
             if let id = r.colliderID, space.object(id: id)?.isCharacter != true { setPlatformData(r) }
         }
     }

@@ -4,7 +4,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-/// Fonte já resolvida para um tamanho em **pixels** (tamanho lógico × escala da câmera/tela).
+/// Font already resolved for a size in pixels (logical size * camera/screen scale).
 public final class AtlasFont: @unchecked Sendable {
     public let font: CTFont
     public let id: String
@@ -26,13 +26,13 @@ public final class AtlasFont: @unchecked Sendable {
 public struct GlyphKey: Hashable, Sendable {
     public var font: String
     public var glyph: UInt16
-    /// Fração de pixel em X quantizada (0..<bins).
+    /// Quantized fraction of a pixel in X (0..<bins).
     public var subpixel: UInt8
 }
 
 public struct GlyphEntry: Equatable, Sendable {
     public var page: Int
-    /// Retângulo do bitmap dentro da página, **sem** o gutter.
+    /// Bitmap rect inside the page, excluding the gutter.
     public var x: Int, y: Int, width: Int, height: Int
     public var left: Int, top: Int
     public var advance: Double
@@ -50,7 +50,7 @@ public struct AtlasStats: Sendable {
     public var utilization: Double { bytes == 0 ? 0 : Double(usedBytes) / Double(bytes) }
 }
 
-/// Atlas dinâmico de glifos: páginas alpha8 e RGBA separadas, empacotadas por prateleiras (como o Godot).
+/// Dynamic glyph atlas: separate alpha8 and RGBA pages, packed in shelves (like Godot).
 public final class GlyphAtlas {
     public struct Page {
         public var width: Int, height: Int
@@ -67,7 +67,7 @@ public final class GlyphAtlas {
     public private(set) var stats = AtlasStats()
     private var entries: [GlyphKey: GlyphEntry] = [:]
 
-    /// `pageSize` inicial como no Godot (`max(size/8, 256)` → potência de 2); `gutter` de 1 px (S1).
+    /// Initial `pageSize` as in Godot (`max(size/8, 256)` rounded to a power of 2); 1 px `gutter`.
     public init(pageSize: Int = 512, gutter: Int = 1) {
         self.pageSize = pageSize
         self.gutter = gutter

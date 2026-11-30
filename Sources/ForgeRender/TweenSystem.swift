@@ -5,11 +5,11 @@ import ForgeCore
 import ForgeMath
 import ForgeScene
 
-/// Curvas de suavização dos `Tween` (as mais usadas do `Tween.EaseType`/`TransitionType` do Godot).
+/// Easing curves for `Tween` (the most used ones from Godot's `Tween.EaseType`/`TransitionType`).
 public enum Ease: String, Sendable, CaseIterable {
     case linear, sineIn, sineOut, sineInOut, quadIn, quadOut, quadInOut, cubicIn, cubicOut, cubicInOut, backOut, bounceOut, elasticOut
 
-    /// `t` em 0…1 → progresso suavizado (0…1; `backOut` e `elasticOut` passam um pouco de 1).
+    /// `t` in 0...1 to eased progress (`backOut` and `elasticOut` overshoot 1 slightly).
     public func apply(_ t: Float) -> Float {
         let t = min(max(t, 0), 1)
         switch self {
@@ -38,9 +38,9 @@ public enum Ease: String, Sendable, CaseIterable {
     }
 }
 
-/// `Tween` do Godot: anima **uma propriedade** (`componente.campo[.sub]`) de uma entidade até um valor, com atraso e curva. Criado por
-/// código (`GameRuntime.tweens.start(...)`), não é um nó. Um novo tween na mesma entidade e propriedade substitui o anterior; vale para
-/// `float`, `vec2` e `color` (os outros tipos saltam para o valor final no fim).
+/// Godot-style `Tween`: animates one property (`component.field[.sub]`) of an entity to a value, with delay and easing. Created from
+/// code (`GameRuntime.tweens.start(...)`), not a node. A new tween on the same entity and property replaces the previous one; works for
+/// `float`, `vec2` and `color` (other types jump to the final value at the end).
 public final class TweenSystem {
     public struct Handle: Hashable, Sendable { fileprivate let raw: Int }
     private struct Active {
@@ -53,12 +53,12 @@ public final class TweenSystem {
 
     public var count: Int { active.count }
 
-    /// Começa um tween. `path`: `"transform.position"`, `"sprite.tint"`, `"transform.position.x"`… Devolve `nil` se o caminho é inválido.
+    /// Starts a tween. `path`: `"transform.position"`, `"sprite.tint"`, `"transform.position.x"`... Returns `nil` if the path is invalid.
     @discardableResult
     public func start(_ entity: Entity, path: String, to: FieldValue, duration: Double, delay: Double = 0, ease: Ease = .sineInOut,
                       onFinish: (@Sendable () -> Void)? = nil) -> Handle? {
         guard let fp = FieldPath(path) else { return nil }
-        for (id, a) in active where a.entity == entity && a.path == fp { active[id] = nil }   // substitui o anterior
+        for (id, a) in active where a.entity == entity && a.path == fp { active[id] = nil }   // replaces the previous one
         let id = Handle(raw: nextID); nextID += 1
         active[id] = Active(entity: entity, path: fp, to: to, from: nil, duration: max(duration, 0), delay: max(delay, 0), ease: ease, onFinish: onFinish)
         return id
@@ -76,7 +76,7 @@ public final class TweenSystem {
         }
     }
 
-    /// Avança todos os tweens `dt` segundos. Entidades mortas ou campos que não existem cancelam o tween.
+    /// Advances all tweens by `dt` seconds. Dead entities or missing fields cancel the tween.
     public func update(_ world: inout World, dt: Double, registry: ComponentRegistry) {
         for id in active.keys.sorted(by: { $0.raw < $1.raw }) {
             guard var a = active[id] else { continue }

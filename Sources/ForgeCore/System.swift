@@ -1,43 +1,42 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Fase do quadro em que um sistema roda.
+/// Frame phase in which a system runs.
 public enum FramePhase: Sendable {
-    /// Passo fixo (60 Hz por padrão): lógica de jogo que interage com a física.
+    /// Fixed step (60 Hz by default): game logic that interacts with physics.
     case fixedUpdate
-    /// Uma vez por quadro de render.
+    /// Once per render frame.
     case update
 }
 
-/// Subdivisão de cada fase. `late` equivale à etapa do Godot em que rodam timers e tweens, que
-/// acontece **depois** dos nós e **antes** das destruições adiadas.
+/// Subdivision of each phase. `late` corresponds to the Godot step where timers and tweens run,
+/// which happens **after** nodes and **before** deferred destroys.
 public enum SystemStage: Sendable {
     case main
     case late
 }
 
-/// Como um sistema reage à pausa (equivale ao `process_mode` do Godot, no nível do sistema).
+/// How a system reacts to pause (like Godot's `process_mode`, at system level).
 public enum ProcessMode: Sendable {
-    /// Para quando o jogo está pausado.
+    /// Stops while the game is paused.
     case pausable
-    /// Roda sempre, pausado ou não.
+    /// Always runs, paused or not.
     case always
-    /// Roda só enquanto o jogo está pausado (menu de pausa).
+    /// Runs only while the game is paused (pause menu).
     case whenPaused
 }
 
-/// Dados do quadro entregues a cada sistema.
+/// Per-frame data handed to each system.
 public struct SystemContext: Sendable {
-    /// Passo da fase, já multiplicado por `timeScale`.
+    /// Phase step, already multiplied by `timeScale`.
     public var dt: Double
-    /// Passo da fase sem `timeScale` (para timers com `ignore_time_scale`).
+    /// Phase step without `timeScale` (for timers with `ignore_time_scale`).
     public var unscaledDt: Double
     public let phase: FramePhase
     public let stage: SystemStage
     public let isPaused: Bool
-    /// Número do passo fixo (em `fixedUpdate`) ou do quadro (em `update`), começando em 1.
+    /// Number of the fixed step (in `fixedUpdate`) or frame (in `update`), starting at 1.
     public let frame: UInt64
-    /// Mudanças estruturais adiadas. São aplicadas nos pontos de flush da fase, nunca durante
-    /// uma consulta (ver `Docs/ECS.md`).
+    /// Deferred structural changes. Applied at the phase's flush points, never during a query.
     public var commands = Commands()
 
     public init(
@@ -53,13 +52,13 @@ public struct SystemContext: Sendable {
     }
 }
 
-/// Lógica que roda a cada quadro (ou passo fixo) sobre o `World`.
+/// Logic that runs every frame (or fixed step) over the `World`.
 public protocol System {
     mutating func update(_ world: inout World, _ context: inout SystemContext)
 }
 
-/// Lista ordenada de sistemas. A ordem de execução é **(prioridade, ordem de inserção)**, como o
-/// Godot ordena nós por (prioridade, ordem da árvore). Prioridades menores rodam antes.
+/// Ordered list of systems. Execution order is **(priority, insertion order)**, like Godot orders
+/// nodes by (priority, tree order). Lower priorities run first.
 public struct Schedule {
     private struct Entry {
         var system: any System
@@ -81,12 +80,12 @@ public struct Schedule {
     ) {
         let entry = Entry(system: system, stage: stage, mode: mode, priority: priority, order: nextOrder)
         nextOrder += 1
-        // Inserção estável: depois de todos com prioridade menor ou igual.
+        // Stable insertion: after everything with lower or equal priority.
         let index = entries.firstIndex { $0.priority > priority } ?? entries.endIndex
         entries.insert(entry, at: index)
     }
 
-    /// Roda os sistemas de um estágio que a pausa permite.
+    /// Runs the systems of a stage that pause allows.
     public mutating func run(stage: SystemStage, _ world: inout World, _ context: inout SystemContext) {
         for i in entries.indices where entries[i].stage == stage {
             switch entries[i].mode {

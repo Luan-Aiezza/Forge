@@ -2,15 +2,15 @@
 
 import ForgeCore
 
-/// Para que serve o campo (ADR 0010; espelha `PROPERTY_USAGE_*` do Godot).
+/// What a field is for (mirrors Godot's `PROPERTY_USAGE_*`).
 public enum FieldUsage: String, Sendable {
-    case persisted      // vai para o arquivo e aparece no inspetor
-    case runtimeOnly    // estado de execução: não é salvo
-    case editorOnly     // metadado do editor
-    case readOnly       // aparece, mas não se edita
+    case persisted      // saved to the file and shown in the inspector
+    case runtimeOnly    // runtime state: not saved
+    case editorOnly     // editor metadata
+    case readOnly       // shown but not editable
 }
 
-/// Dicas do campo. O macro `@Field(...)` repassa os argumentos para cá.
+/// Field hints, filled from the arguments of the `@Prop(...)` macro.
 public struct FieldOptions: Sendable {
     public var min: Double?
     public var max: Double?
@@ -52,7 +52,7 @@ public struct ComponentDescriptor: Sendable {
     public func fieldIndex(_ name: String) -> Int? { fields.firstIndex { $0.name == name } }
 }
 
-/// Um campo declarado pelo macro, ligado ao `WritableKeyPath` do componente.
+/// A field declared by the macro, bound to the component's `WritableKeyPath`.
 public struct Field<C: RegisteredComponent>: Sendable {
     let name: String
     let type: FieldType

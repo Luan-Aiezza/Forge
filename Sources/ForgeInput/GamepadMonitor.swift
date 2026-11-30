@@ -3,9 +3,9 @@
 import Foundation
 import GameController
 
-/// Ponte GameController → `InputEvent`. Os handlers do GameController rodam na `handlerQueue` do controle
-/// (por padrão a **main**); aqui ela é uma fila própria, então os eventos nascem **fora da main** e só passam por
-/// `InputBuffer`, nunca tocando o `World` (ADR 0015).
+/// GameController -> `InputEvent` bridge. GameController handlers run on the controller's `handlerQueue`
+/// (the **main** queue by default); here it is a dedicated queue, so events originate **off the main thread**
+/// and only go through `InputBuffer`, never touching the `World`.
 public final class GamepadMonitor: @unchecked Sendable {
     public let buffer: InputBuffer
     public let queue = DispatchQueue(label: "forge.input.gamepad", qos: .userInteractive)
@@ -13,15 +13,15 @@ public final class GamepadMonitor: @unchecked Sendable {
     private var devices: [ObjectIdentifier: Int] = [:]
     private var nextDevice = 0
     private let lock = NSLock()
-    /// Quando cada evento chegou (para medir a latência de entrega dos handlers nos testes).
+    /// When each event arrived (to measure handler delivery latency in tests).
     public var onDelivery: (@Sendable (Thread) -> Void)?
 
     public init(buffer: InputBuffer) { self.buffer = buffer }
 
     deinit { stop() }
 
-    /// Começa a escutar conexões e liga os controles já presentes. `NotificationCenter` entrega na main por padrão;
-    /// a configuração de `handlerQueue` deve acontecer logo na conexão.
+    /// Starts listening for connections and attaches controllers already present. `NotificationCenter` delivers on main
+    /// by default; `handlerQueue` must be configured right at connection time.
     public func start() {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: .GCControllerDidConnect, object: nil, queue: nil) { [weak self] note in
@@ -38,7 +38,7 @@ public final class GamepadMonitor: @unchecked Sendable {
         observers.removeAll()
     }
 
-    /// Liga um controle (também usado nos testes com controles de software, que não aparecem em `controllers()`).
+    /// Attaches a controller (also used in tests with software controllers, which do not appear in `controllers()`).
     @discardableResult
     public func attach(_ controller: GCController) -> Int {
         lock.lock()
@@ -48,7 +48,7 @@ public final class GamepadMonitor: @unchecked Sendable {
         lock.unlock()
 
         controller.handlerQueue = queue
-        let name = controller.vendorName ?? "Controle \(device)"
+        let name = controller.vendorName ?? "Controller \(device)"
         buffer.push(.gamepadConnection(device: device, name: name, connected: true))
         if let pad = controller.extendedGamepad { bind(pad, device: device) }
         return device
@@ -63,8 +63,8 @@ public final class GamepadMonitor: @unchecked Sendable {
         buffer.push(.gamepadConnection(device: device, name: controller.vendorName ?? "", connected: false))
     }
 
-    /// Handlers **por elemento**: disparam tanto com hardware quanto com controles de software, ao contrário do
-    /// `valueChangedHandler` do perfil inteiro, que nos controles de software (testes) nunca é chamado.
+    /// **Per-element** handlers: they fire with both hardware and software controllers, unlike the whole-profile
+    /// `valueChangedHandler`, which is never called on software controllers (tests).
     private func bind(_ pad: GCExtendedGamepad, device: Int) {
         func button(_ b: GCControllerButtonInput?, _ id: GamepadButton) {
             b?.valueChangedHandler = { [weak self] _, value, pressed in
@@ -77,7 +77,7 @@ public final class GamepadMonitor: @unchecked Sendable {
         button(pad.buttonMenu, .menu); button(pad.buttonOptions, .options); button(pad.buttonHome, .home)
         button(pad.dpad.up, .dpadUp); button(pad.dpad.down, .dpadDown)
         button(pad.dpad.left, .dpadLeft); button(pad.dpad.right, .dpadRight)
-        // GameController usa Y para cima; o Forge usa Y para baixo nos analógicos (ADR 0014).
+        // GameController uses Y up; Forge uses Y down on the analog sticks.
         pad.leftThumbstick.valueChangedHandler = { [weak self] _, x, y in
             self?.deliver(.gamepadAxis(device: device, axis: .leftX, value: x))
             self?.deliver(.gamepadAxis(device: device, axis: .leftY, value: -y))

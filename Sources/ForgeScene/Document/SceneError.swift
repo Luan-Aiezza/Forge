@@ -8,7 +8,7 @@ public enum Severity: String, Sendable, Comparable {
     private var rank: Int { switch self { case .info: 0; case .warning: 1; case .error: 2 } }
 }
 
-/// Problema encontrado ao ler ou validar. O caminho usa **IDs estáveis**, não índices: `player/sprite/texture`.
+/// Problem found while reading or validating. The path uses stable IDs, not indices: `player/sprite/texture`.
 public struct Diagnostic: Equatable, Sendable, CustomStringConvertible {
     public var severity: Severity
     public var path: String
@@ -19,7 +19,7 @@ public struct Diagnostic: Equatable, Sendable, CustomStringConvertible {
     public var description: String { "\(severity.rawValue): \(path): \(message)" }
 }
 
-/// Falha que impede de ler o arquivo (não de validar).
+/// Failure that prevents reading the file (as opposed to validating it).
 public struct SceneError: Error, Equatable, Sendable, CustomStringConvertible {
     public var path: String
     public var message: String
@@ -33,7 +33,7 @@ public struct SceneError: Error, Equatable, Sendable, CustomStringConvertible {
     }
 }
 
-/// Limites contra arquivo hostil ou corrompido (1.9). Nenhuma entrada pode derrubar o processo.
+/// Limits against hostile or corrupt files; no input may crash the process.
 public struct SceneLimits: Sendable, Equatable {
     public var maxBytes = 64 << 20
     public var maxEntities = 1_000_000

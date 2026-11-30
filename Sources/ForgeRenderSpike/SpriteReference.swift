@@ -3,9 +3,9 @@
 import Foundation
 import ForgeTesting
 
-/// Referência em CPU para sprites **alinhados aos eixos** com amostragem `nearest`: um oráculo
-/// independente da GPU. Usa a mesma matemática do vertex shader (UV por `srcRect`, espelho por
-/// tamanho negativo, matriz 2×3) e mistura `mix` em 8 bits, quantizando depois de cada sprite.
+/// CPU reference for **axis-aligned** sprites with `nearest` sampling: an oracle
+/// independent of the GPU. Uses the same math as the vertex shader (UV from `srcRect`, mirroring by
+/// negative size, 2×3 matrix) and blends with 8-bit `mix`, quantizing after each sprite.
 public enum SpriteReference {
     public static func render(
         instances: [SpriteInstance], order: [Int32], textures: [RGBAImage], textureOf: [Int],
@@ -15,7 +15,7 @@ public enum SpriteReference {
         for idx in order {
             let q = instances[Int(idx)]
             let tex = textures[textureOf[Int(idx)]]
-            // Caixa de destino no mundo (só eixos alinhados: worldX = (sx, 0), worldY = (0, sy)).
+            // Destination box in world space (axis-aligned only: worldX = (sx, 0), worldY = (0, sy)).
             let w = abs(q.dstRect.z), h = abs(q.dstRect.w)
             let x0 = q.worldOrigin.x + q.dstRect.x * q.worldX.x
             let y0 = q.worldOrigin.y + q.dstRect.y * q.worldY.y

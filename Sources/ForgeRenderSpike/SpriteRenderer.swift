@@ -7,7 +7,7 @@ import ForgeTesting
 public enum SpriteBlend: UInt8, Sendable { case mix, premultiplied }
 public enum SpriteFilter: UInt8, Sendable { case nearest, linear }
 
-/// Estado que quebra um batch. Itens consecutivos com o mesmo estado viram **um** draw call.
+/// State that breaks a batch. Consecutive items with the same state become **one** draw call.
 public struct SpriteState: Hashable, Sendable {
     public var texture: Int
     public var blend: SpriteBlend
@@ -20,14 +20,13 @@ public struct SpriteState: Hashable, Sendable {
 
 public struct SpriteBatch: Equatable, Sendable {
     public var state: SpriteState
-    /// Posições na ordem de desenho (não são índices originais).
+    /// Positions in draw order (not original indices).
     public var range: Range<Int>
 }
 
 public enum SpriteBatcher {
-    /// **Corridas de itens consecutivos com o mesmo estado**, na ordem de desenho. Nunca reordena:
-    /// no Godot um batch só junta o que já é vizinho (`_render_batch_items`,
-    /// `renderer_canvas_render_rd.cpp:2187`), porque a ordem de mistura é parte do resultado.
+    /// **Runs of consecutive items with the same state**, in draw order. Never reorders:
+    /// like Godot, a batch only merges items that are already adjacent, because blend order is part of the result.
     public static func batches(order: [Int32], states: [SpriteState]) -> [SpriteBatch] {
         var result: [SpriteBatch] = []
         var start = 0
@@ -42,7 +41,7 @@ public enum SpriteBatcher {
     }
 }
 
-/// Câmera/viewport simplificada: matriz 2×3 do canvas, como `canvas_transform` do Godot.
+/// Simplified camera/viewport: the canvas 2×3 matrix, like Godot's `canvas_transform`.
 public struct CanvasTransform: Sendable {
     public var x = SIMD2<Float>(1, 0)
     public var y = SIMD2<Float>(0, 1)
@@ -59,20 +58,18 @@ public struct SpriteFrameStats: Sendable {
     public var instanceBytes: Int { instances * SpriteInstance.stride }
 }
 
-/// Como o quad é emitido.
 public enum QuadTopology: Sendable {
-    /// 4 vértices com um buffer de índices `0,1,2, 0,2,3` (o que o Godot faz).
+    /// 4 vertices with an index buffer `0,1,2, 0,2,3`.
     case indexed
-    /// 6 vértices sem índices.
+    /// 6 vertices, no indices.
     case sixVertices
 }
 
-/// Opções de experimento do spike.
 public struct SpriteRendererOptions: Sendable {
     public var topology: QuadTopology = .indexed
-    /// Fragment sem textura: isola o custo da amostragem.
+    /// Untextured fragment: isolates the sampling cost.
     public var solidFragment = false
-    /// Texturas numa tabela indexada por instância: trocar de textura **não** quebra o batch.
+    /// Textures in a per-instance indexed table: switching textures does **not** break the batch.
     public var textureTable = false
     public init(topology: QuadTopology = .indexed, solidFragment: Bool = false, textureTable: Bool = false) {
         self.topology = topology; self.solidFragment = solidFragment; self.textureTable = textureTable
@@ -106,27 +103,27 @@ public final class SpriteRenderer {
     constant uint FLAG_TRANSPOSE = 1u << 5;
 
     VOut sprite_vertex(uint corner, Instance q, constant Frame &frame) {
-        // Mesma geração de cantos do canvas do Godot (renderer_rd/shaders/canvas.glsl:194).
+        // Same corner generation as Godot's canvas shader.
         const float2 corners[4] = { float2(0, 0), float2(0, 1), float2(1, 1), float2(1, 0) };
         float2 b = corners[corner];
         float2 uv = q.srcRect.xy + abs(q.srcRect.zw) * ((q.flags & FLAG_TRANSPOSE) != 0 ? b.yx : b.xy);
         float2 flip = float2(q.srcRect.z < 0 ? 1.0 : 0.0, q.srcRect.w < 0 ? 1.0 : 0.0);
         float2 v = q.dstRect.xy + abs(q.dstRect.zw) * mix(b, float2(1.0) - b, flip);
-        v = q.worldX * v.x + q.worldY * v.y + q.worldOrigin;               // matriz do item
-        v = frame.canvasX * v.x + frame.canvasY * v.y + frame.canvasOrigin; // câmera
-        if (frame.pixelSnap != 0) { v = floor(v + 0.5); uv += 1e-5; }       // como no Godot
+        v = q.worldX * v.x + q.worldY * v.y + q.worldOrigin;               // item matrix
+        v = frame.canvasX * v.x + frame.canvasY * v.y + frame.canvasOrigin; // camera
+        if (frame.pixelSnap != 0) { v = floor(v + 0.5); uv += 1e-5; }       // pixel snapping
         VOut o;
         o.position = float4(v.x / frame.viewport.x * 2.0 - 1.0, 1.0 - v.y / frame.viewport.y * 2.0, 0.0, 1.0);
         o.uv = uv;
         o.color = q.modulation;
         return o;
     }
-    // 4 vértices + índices (0,1,2, 0,2,3): é o que o Godot faz (quad_index_buffer).
+    // 4 vertices + indices (0,1,2, 0,2,3).
     vertex VOut sprite_vs(uint vid [[vertex_id]], uint iid [[instance_id]],
                           constant Instance *instances [[buffer(0)]], constant Frame &frame [[buffer(1)]]) {
         return sprite_vertex(vid, instances[iid], frame);
     }
-    // 6 vértices sem índices: alternativa para medir.
+    // 6 vertices, no indices.
     vertex VOut sprite_vs6(uint vid [[vertex_id]], uint iid [[instance_id]],
                            constant Instance *instances [[buffer(0)]], constant Frame &frame [[buffer(1)]]) {
         const uint corner[6] = { 0, 1, 2, 0, 2, 3 };
@@ -135,10 +132,10 @@ public final class SpriteRenderer {
     fragment float4 sprite_fs(VOut in [[stage_in]], texture2d<float> tex [[texture(0)]], sampler smp [[sampler(0)]]) {
         return tex.sample(smp, in.uv) * in.color;
     }
-    // Diagnóstico: sem amostragem de textura, para isolar o custo do `sample`.
+    // Without texture sampling, to isolate the cost of `sample`.
     fragment float4 sprite_fs_solid(VOut in [[stage_in]]) { return in.color; }
-    // Tabela de texturas: o índice da textura vem da instância (flags >> 16), então trocar de
-    // textura não quebra o batch. Até 16 texturas ligadas de uma vez.
+    // Texture table: the texture index comes from the instance (flags >> 16), so switching
+    // textures does not break the batch. Up to 16 textures bound at once.
     struct VOutT { float4 position [[position]]; float2 uv; float4 color; uint texture [[flat]]; };
     vertex VOutT sprite_vst(uint vid [[vertex_id]], uint iid [[instance_id]],
                             constant Instance *instances [[buffer(0)]], constant Frame &frame [[buffer(1)]]) {
@@ -189,7 +186,7 @@ public final class SpriteRenderer {
             a.isBlendingEnabled = true
             a.rgbBlendOperation = .add
             a.alphaBlendOperation = .add
-            // Godot: BLEND_MODE_MIX (src_alpha) e BLEND_MODE_PREMULTIPLIED_ALPHA (one) — material_storage.cpp.
+            // Blend modes: mix (src_alpha) and premultiplied alpha (one).
             a.sourceRGBBlendFactor = blend == .mix ? .sourceAlpha : .one
             a.destinationRGBBlendFactor = .oneMinusSourceAlpha
             a.sourceAlphaBlendFactor = .one
@@ -208,7 +205,7 @@ public final class SpriteRenderer {
         }
     }
 
-    /// Envia a imagem para a GPU (`rgba8Unorm`, sem conversão de gama; ADR 0013). Devolve o id da textura.
+    /// Uploads the image to the GPU (`rgba8Unorm`, no gamma conversion). Returns the texture id.
     public func makeTexture(_ image: RGBAImage) -> Int {
         let d = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .rgba8Unorm, width: image.width, height: image.height, mipmapped: false)
@@ -227,7 +224,7 @@ public final class SpriteRenderer {
         return textures.count - 1
     }
 
-    /// Escreve as instâncias **na ordem de desenho** e emite um draw por batch.
+    /// Writes the instances **in draw order** and emits one draw per batch.
     @discardableResult
     public func encode(
         instances: [SpriteInstance], states: [SpriteState], order: [Int32], viewport: (width: Int, height: Int),
@@ -247,7 +244,7 @@ public final class SpriteRenderer {
                 if options.textureTable { base[i].flags |= UInt32(states[Int(original)].texture) << 16 }
             }
         }
-        // Com tabela de texturas, a textura sai da chave do batch.
+        // With a texture table, the texture is not part of the batch key.
         let keyStates = options.textureTable
             ? states.map { SpriteState(texture: 0, blend: $0.blend, filter: $0.filter) } : states
         if options.textureTable {
@@ -265,7 +262,7 @@ public final class SpriteRenderer {
             encoder.setRenderPipelineState(pipelines[batch.state.blend]!)
             if !options.textureTable { encoder.setFragmentTexture(textures[batch.state.texture], index: 0) }
             encoder.setFragmentSamplerState(samplers[batch.state.filter], index: 0)
-            // Cada batch lê as instâncias a partir do seu deslocamento; `instance_id` recomeça em 0.
+            // Each batch reads instances from its own offset; `instance_id` restarts at 0.
             encoder.setVertexBuffer(buffer, offset: batch.range.lowerBound * SpriteInstance.stride, index: 0)
             switch topology {
             case .indexed:

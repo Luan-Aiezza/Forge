@@ -5,7 +5,7 @@ import ForgeMath
 import ForgeScene
 
 extension SceneRenderer {
-    // `button` (todos os estilos), `progressBar`, `lineEdit`, listas, abas etc.: caixas (textura branca tingida), texturas e texto; `nil` se não é UI.
+    // Emits boxes (tinted white texture), textures and text for UI widgets; nil if the entity is not UI.
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     func emitUI(_ world: World, _ e: Entity, _ m: Transform2D, white: inout Int?, stats: inout Stats) -> [(SpriteInstance, SpriteState, Int32, Int16)]? {
         let button = world.get(UIButton.self, for: e), bar = world.get(ProgressBar.self, for: e), field = world.get(LineEdit.self, for: e)
@@ -14,8 +14,8 @@ extension SceneRenderer {
         let tabs = world.get(TabContainer.self, for: e), picker = world.get(ColorPicker.self, for: e)
         let slider = world.get(Slider.self, for: e), spin = world.get(SpinBox.self, for: e), patch = world.get(NinePatch.self, for: e)
         let widgets = button != nil || bar != nil || field != nil || list != nil || slider != nil || spin != nil || patch != nil
-        let fold = world.get(Foldable.self, for: e)
-        let containers = tabs != nil || picker != nil || rich != nil || (box?.background.w ?? 0) > 0 || split != nil || fold != nil
+        let fold = world.get(Foldable.self, for: e), graph = world.get(GraphEdit.self, for: e), graphNode = world.get(GraphNode.self, for: e)
+        let containers = tabs != nil || picker != nil || rich != nil || (box?.background.w ?? 0) > 0 || split != nil || fold != nil || graph != nil || graphNode != nil
         guard widgets || containers else { return nil }
         if white == nil { white = sprites.makeTexture(width: 1, height: 1, rgba: [255, 255, 255, 255]) }
         let tex = white!
@@ -30,7 +30,7 @@ extension SceneRenderer {
             _ s: String, font: AssetRef, size: Float, color: SIMD4<Float>, align: TextAlign, at p: SIMD2<Float>, layer: Int, z: Int, italic: Bool = false) {
             var t = Text()
             t.text = s; t.font = font; t.size = size; t.color = color; t.align = align; t.layer = layer; t.z = z
-            let slant = italic ? Transform2D(x: SIMD2(1, 0), y: SIMD2(-0.2, 1), origin: SIMD2(0.2 * size, 0)) : Transform2D()   // inclina em torno da linha de base
+            let slant = italic ? Transform2D(x: SIMD2(1, 0), y: SIMD2(-0.2, 1), origin: SIMD2(0.2 * size, 0)) : Transform2D()   // skew around the baseline
             text.emit(t, m * Transform2D().translated(p) * slant, sprites: sprites) { inst, state in out.append((inst, state, Int32(clamping: layer), Int16(clamping: z))) }
         }
         if let b = button {
@@ -47,7 +47,7 @@ extension SceneRenderer {
                 let tint: SIMD4<Float> = b.disabled ? b.disabledColor : (b.down ? SIMD4(0.7, 0.7, 0.7, 1) : (b.hover ? SIMD4(1.15, 1.15, 1.15, 1) : .one))
                 out.append(quad(SIMD4(-half.x, -half.y, b.size.x, b.size.y), b.texture.isNone ? color : tint, layer: b.layer, z: b.z, texture: id))
                 if !b.text.isEmpty { label(b.text, font: b.font, size: b.fontSize, color: b.textColor, align: .center, at: SIMD2(0, -b.fontSize / 2), layer: b.layer, z: b.z + 1) }
-            case .link:   // só o texto, sublinhado; mais claro no hover, mais escuro ao apertar
+            case .link:   // text only, underlined; lighter on hover, darker when pressed
                 let tint: SIMD4<Float> = b.disabled ? b.disabledColor : (b.down ? b.textColor * SIMD4(0.7, 0.7, 0.7, 1) : (b.hover ? SIMD4(1, 1, 1, 1) : b.textColor * SIMD4(0.85, 0.85, 1, 1)))
                 label(b.text, font: b.font, size: b.fontSize, color: tint, align: .center, at: SIMD2(0, -b.fontSize / 2), layer: b.layer, z: b.z + 1)
                 var t = Text(); t.text = b.text; t.font = b.font; t.size = b.fontSize
@@ -55,7 +55,7 @@ extension SceneRenderer {
                 out.append(quad(SIMD4(-w / 2, b.fontSize / 2 + 1, w, 1), tint, layer: b.layer, z: b.z + 1))
             case .button, .optionButton, .menuButton:
                 out.append(quad(SIMD4(-half.x, -half.y, b.size.x, b.size.y), color, layer: b.layer, z: b.z))
-                if b.style == .menuButton, b.isOpen {   // lista aberta abaixo do botão, por cima de tudo na mesma camada
+                if b.style == .menuButton, b.isOpen {   // open list below the button, above everything else on the same layer
                     for (i, line) in b.options.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
                         let y = half.y + Float(i) * b.size.y
                         out.append(quad(SIMD4(-half.x, y, b.size.x, b.size.y), i == b.selected ? b.pressedColor : b.normalColor, layer: b.layer, z: b.z + 50))
@@ -66,7 +66,7 @@ extension SceneRenderer {
                 label(caption, font: b.font, size: b.fontSize, color: b.textColor, align: .center, at: SIMD2(0, -b.fontSize / 2), layer: b.layer, z: b.z + 1)
             }
         }
-        if let b = button, b.focused, !b.disabled {   // anel de foco do teclado
+        if let b = button, b.focused, !b.disabled {   // keyboard focus ring
             let h = b.size / 2, w: Float = 2, c = SIMD4<Float>(1, 0.85, 0.3, 1)
             for r in [SIMD4(-h.x - w, -h.y - w, b.size.x + 2 * w, w), SIMD4(-h.x - w, h.y, b.size.x + 2 * w, w),
                       SIMD4(-h.x - w, -h.y, w, b.size.y), SIMD4(h.x, -h.y, w, b.size.y)] { out.append(quad(r, c, layer: b.layer, z: b.z + 2)) }
@@ -89,14 +89,55 @@ extension SceneRenderer {
                     out.append(quad(SIMD4(textX, y + (l.rowHeight - 16) / 2, 16, 16), .one, layer: l.layer, z: l.z + 2, texture: id))
                     textX += 20
                 }
-                let colWidth = (half.x - textX) / Float(max(l.columns, 1))   // largura de cada coluna depois do recuo/ícone
+                let colWidth = (half.x - textX) / Float(max(l.columns, 1))   // column width after indent/icon
                 for (c, cell) in row.cells.prefix(max(l.columns, 1)).enumerated() {
                     label(cell, font: l.font, size: l.fontSize, color: l.textColor, align: .left, at: SIMD2(textX + Float(c) * colWidth, ty), layer: l.layer, z: l.z + 2)
                 }
             }
         }
-        if let c = box, c.background.w > 0 {   // `PanelContainer`: fundo do contêiner (a origem dele é o canto superior esquerdo)
+        if let c = box, c.background.w > 0 {   // PanelContainer background (its origin is the top-left corner)
             out.append(quad(SIMD4(0, 0, c.size.x, c.size.y), c.background, layer: 0, z: -1))
+        }
+        if let g = graph {
+            let h = g.size / 2
+            out.append(quad(SIMD4(-h.x, -h.y, g.size.x, g.size.y), g.backColor, layer: g.layer, z: g.z))
+            var x = -h.x + g.gridSize
+            while x < h.x { out.append(quad(SIMD4(x, -h.y, 1, g.size.y), g.gridColor, layer: g.layer, z: g.z)); x += g.gridSize }
+            var y = -h.y + g.gridSize
+            while y < h.y { out.append(quad(SIMD4(-h.x, y, g.size.x, 1), g.gridColor, layer: g.layer, z: g.z)); y += g.gridSize }
+            var scratch = world   // `children(of:)` is mutating (it caches); a copy is cheap (copy-on-write)
+            let nodes = scratch.children(of: e).filter { world.get(GraphNode.self, for: $0) != nil }
+            func portPosition(_ index: Int, _ port: Int, output: Bool) -> SIMD2<Float>? {
+                guard index >= 0, index < nodes.count, let n = world.get(GraphNode.self, for: nodes[index]), let t = world.get(Transform.self, for: nodes[index]) else { return nil }
+                return t.position + n.port(port, output: output)
+            }
+            // wires are cubic curves that leave the output to the right and enter the input from the left
+            func wire(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ color: SIMD4<Float>) {
+                let reach = max(abs(b.x - a.x) * 0.5, 40)
+                let c1 = a + SIMD2(reach, 0), c2 = b - SIMD2(reach, 0)
+                var pts: [SIMD2<Float>] = []
+                for i in 0...20 {
+                    let t = Float(i) / 20, u = 1 - t
+                    pts.append(a * (u * u * u) + c1 * (3 * u * u * t) + c2 * (3 * u * t * t) + b * (t * t * t))
+                }
+                var line = Line2D(); line.points = PointList(pts).text; line.width = 2.5; line.color = color; line.layer = g.layer; line.z = g.z
+                for inst in shapeBuilder.line(line, matrix: m) { out.append((inst, SpriteState(texture: tex, blend: .mix, filter: .nearest), Int32(clamping: g.layer), Int16(clamping: g.z))) }
+            }
+            for w in g.wires {
+                if let a = portPosition(w.from, w.fromPort, output: true), let b = portPosition(w.to, w.toPort, output: false) { wire(a, b, g.wireColor) }
+            }
+            if !g.linkFrom.isEmpty {
+                let parts = g.linkFrom.split(separator: ":").compactMap { Int($0) }
+                if parts.count == 2, let a = portPosition(parts[0], parts[1], output: true) { wire(a, g.linkEnd, g.wireColor * SIMD4(1, 1, 1, 0.6)) }
+            }
+        }
+        if let n = graphNode {
+            let h = n.size / 2
+            out.append(quad(SIMD4(-h.x, -h.y, n.size.x, n.size.y), n.bodyColor, layer: n.layer, z: n.z))
+            out.append(quad(SIMD4(-h.x, -h.y, n.size.x, n.titleHeight), n.titleColor, layer: n.layer, z: n.z + 1))
+            label(n.title, font: n.font, size: n.fontSize, color: n.textColor, align: .left, at: SIMD2(-h.x + 8, -h.y + (n.titleHeight - n.fontSize) / 2), layer: n.layer, z: n.z + 2)
+            for i in 0..<n.inputs { let c = n.port(i, output: false); out.append(quad(SIMD4(c.x - 5, c.y - 5, 10, 10), SIMD4(0.45, 0.8, 1, 1), layer: n.layer, z: n.z + 2)) }
+            for i in 0..<n.outputs { let c = n.port(i, output: true); out.append(quad(SIMD4(c.x - 5, c.y - 5, 10, 10), SIMD4(1, 0.7, 0.3, 1), layer: n.layer, z: n.z + 2)) }
         }
         if let f = fold {
             let h = f.folded ? f.headerHeight : f.size.y, top = -h / 2
@@ -171,14 +212,14 @@ extension SceneRenderer {
                 }
             }
         }
-        if let r = rich {   // BBCode: cada trecho é medido e colocado em seguida; `newLine` volta ao início da linha seguinte
+        if let r = rich {   // BBCode: each run is measured and placed in sequence; `newLine` returns to the start of the next line
             var x: Float = 0, line: Float = 0
             let lineHeight = r.size * 1.25
             func measure(_ s: String) -> Float {
                 var t = Text(); t.text = s; t.font = r.font; t.size = r.size
                 return Float(text.layout(t).width)
             }
-            // com `maxWidth`, cada trecho vira palavras (com o espaço que as segue) e quebra de linha quando a palavra não cabe
+            // with `maxWidth`, each run is split into words (with trailing space) and wraps when a word does not fit
             var runs: [TextRun] = []
             for run in BBCode.parse(r.text) {
                 if r.maxWidth <= 0 { runs.append(run); continue }
@@ -229,7 +270,7 @@ extension SceneRenderer {
                 var shown = empty ? f.placeholder : f.text
                 if f.focused { shown.insert("|", at: shown.index(shown.startIndex, offsetBy: UISystem.caretIndex(f))) }
                 label(shown, font: f.font, size: f.fontSize, color: color, align: .left, at: SIMD2(-half.x + 6, f.multiline ? -half.y + 4 : -f.fontSize / 2), layer: f.layer, z: f.z + 1)
-            } else {   // uma linha com foco: cursor e seleção na posição medida do texto
+            } else {   // single focused line: cursor and selection at the measured text position
                 func width(upTo n: Int) -> Float {
                     var t = Text(); t.text = String(f.text.prefix(n)); t.font = f.font; t.size = f.fontSize
                     return n == 0 ? 0 : Float(text.layout(t).width)
@@ -246,7 +287,7 @@ extension SceneRenderer {
         return out
     }
 
-    /// Índice do caractere cuja borda esquerda está mais perto de `x` pixels a partir do início do texto do campo (para cliques do mouse).
+    /// Index of the character whose left edge is closest to `x` pixels from the start of the field text (for mouse clicks).
     func caretIndex(for f: LineEdit, x: Float) -> Int {
         var best = 0, bestDistance = Float.infinity
         for i in 0...f.text.count {

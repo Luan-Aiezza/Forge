@@ -9,18 +9,18 @@ import ForgeScene
 import Metal
 import Observation
 
-/// Ponte entre o `EditorDocument` (sem UI) e o SwiftUI: publica mudanças e mantém o jogo do viewport em dia.
+/// Bridge between the UI-free `EditorDocument` and SwiftUI: publishes changes and keeps the viewport game up to date.
 @MainActor @Observable
 final class EditorModel {
     let document: EditorDocument
     let runtime: GameRuntime
-    /// Muda a cada comando: as views leem `revision` para redesenhar.
+    /// Bumps on every command; views read `revision` to redraw.
     private(set) var revision = 0
     var snap: Float = 8
     var snapEnabled = true
     var errorMessage: String?
     var playing = false
-    /// Diálogo "Adicionar nó" aberto.
+    /// Whether the "Add Node" dialog is open.
     var showAddNode = false
 
     init(document: EditorDocument) throws {
@@ -31,7 +31,7 @@ final class EditorModel {
         reloadRuntime()
     }
 
-    /// "Pausar e editar" (E.7): o mundo do viewport é reinstanciado a cada edição; o estado de jogo não existe aqui.
+    /// While editing, the viewport world is re-instantiated on every change; no game state lives here.
     private func changed() {
         revision += 1
         if !playing { reloadRuntime() }
@@ -46,22 +46,22 @@ final class EditorModel {
         do { try work(); errorMessage = nil } catch { errorMessage = "\(error)" }
     }
 
-    // MARK: ações do menu
+    // MARK: Menu actions
 
-    /// Cria o nó do modelo como filho da seleção (ou na raiz) e fecha o diálogo.
+    /// Creates the template's node as a child of the selection (or at the root) and closes the dialog.
     func addNode(_ template: NodeTemplate) {
         attempt { _ = try document.addNode(template, parent: document.selection.first) }
         showAddNode = false
     }
 
-    func newEntity() { attempt { _ = try document.addEntity(name: "Entidade", parent: document.selection.first, components: [("transform", JSONObject())]) } }
+    func newEntity() { attempt { _ = try document.addEntity(name: "Entity", parent: document.selection.first, components: [("transform", JSONObject())]) } }
     func deleteSelection() { attempt { try document.deleteSelection() } }
     func duplicateSelection() { attempt { _ = try document.duplicateSelection() } }
     func undo() { attempt { try document.undo() } }
     func redo() { attempt { try document.redo() } }
     func save() { attempt { try document.save() } }
 
-    /// Clique no viewport: seleciona a entidade mais à frente sob o ponto (`entities(at:)`).
+    /// Viewport click: selects the front-most entity under the point.
     func pick(at p: CGPoint, viewport: CGSize, extend: Bool) {
         var world = runtime.simulation.world
         let hit = ScenePicker.topEntity(at: Vector2(Float(p.x), Float(p.y)), in: &world, viewport: Vector2(Float(viewport.width), Float(viewport.height)))
@@ -70,7 +70,7 @@ final class EditorModel {
         revision += 1
     }
 
-    /// Arraste no viewport: move a seleção por `delta` em pixels de tela (zoom 1 na câmera do editor).
+    /// Viewport drag: moves the selection by `translation` in screen pixels (the editor camera is at zoom 1).
     func drag(startWorld: [String: Vector2], translation: CGSize) {
         let d = Vector2(Float(translation.width), Float(translation.height))
         attempt { try document.moveSelection(toWorld: startWorld.mapValues { $0 + d }, snap: snapEnabled ? snap : nil) }
@@ -80,7 +80,7 @@ final class EditorModel {
         Dictionary(uniqueKeysWithValues: document.selectionRoots.map { ($0, document.worldMatrix(of: $0).origin) })
     }
 
-    /// Play (E.6): o jogo roda **no mesmo processo** sobre uma cópia; ao parar, o documento volta a ser a fonte.
+    /// Play runs the game **in the same process** on a copy; on stop, the document is the source of truth again.
     func togglePlay() {
         playing.toggle()
         reloadRuntime()

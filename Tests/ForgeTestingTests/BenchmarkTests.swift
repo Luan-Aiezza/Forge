@@ -31,7 +31,7 @@ import Testing
     @Test func measureReportedUsesTheValuesTheBodyReturns() {
         nonisolated(unsafe) var n = 0.0
         let result = Benchmark.measureReported("gpu", warmup: 1, iterations: 4) { n += 1; return n }
-        // Descarta o 1 (aquecimento); sobram 2, 3, 4, 5.
+        // The 1 is discarded as warmup, leaving 2, 3, 4, 5.
         #expect(result.stats.min == 2 && result.stats.max == 5 && result.stats.median == 3.5)
     }
 }
@@ -60,8 +60,8 @@ import Testing
         let c = baseline.compare(
             [result("slow", median: 14), result("fast", median: 6), result("tiny", median: 0.03)], machine: machine())
         #expect(c[0].verdict == .regression)       // +40%
-        #expect(c[1].verdict == .improved)         // −40%
-        #expect(c[2].verdict == .ok)               // +200%, mas abaixo do piso absoluto de 0,02 ms
+        #expect(c[1].verdict == .improved)         // -40%
+        #expect(c[2].verdict == .ok)               // +200%, but below the 0.02 ms absolute floor
         #expect(abs((c[0].ratio ?? 0) - 1.4) < 1e-12)
     }
 
@@ -78,7 +78,7 @@ import Testing
         baseline.record([result("a", median: 10)], machine: machine("MacA"))
         let otherMachine = baseline.compare([result("a", median: 99)], machine: machine("MacB"))
         #expect(otherMachine[0].verdict == .noBaseline && otherMachine[0].ratio == nil)
-        let newBenchmark = baseline.compare([result("novo", median: 1)], machine: machine("MacA"))
+        let newBenchmark = baseline.compare([result("new", median: 1)], machine: machine("MacA"))
         #expect(newBenchmark[0].verdict == .noBaseline)
     }
 
@@ -105,7 +105,7 @@ import Testing
     }
 
     @Test func missingFileLoadsAsEmpty() throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("nao-existe-\(UUID().uuidString).json")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("missing-\(UUID().uuidString).json")
         #expect(try BenchmarkBaseline.load(from: url).machines.isEmpty)
     }
 

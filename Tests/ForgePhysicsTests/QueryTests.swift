@@ -24,9 +24,9 @@ import ForgeScene
         let hit = try #require(p.raycast(from: SIMD2(5, 0), to: SIMD2(5, 200)))
         #expect(hit.entity == ground && abs(hit.distance - 90) < 1e-3 && hit.point.isApprox(SIMD2(5, 90)) && hit.normal.isApprox(SIMD2(0, -1)))
         let side = try #require(p.raycast(from: SIMD2(-300, 100), to: SIMD2(300, 100)))
-        #expect(abs(side.distance - 100) < 1e-3 && side.normal.isApprox(SIMD2(-1, 0)), "de lado: chão vai de −200 a 200")
-        #expect(p.raycast(from: SIMD2(5, 0), to: SIMD2(5, 50)) == nil, "curto demais")
-        #expect(p.raycast(from: SIMD2(5, 200), to: SIMD2(5, 0))?.normal.isApprox(SIMD2(0, 1)) == true, "por baixo")
+        #expect(abs(side.distance - 100) < 1e-3 && side.normal.isApprox(SIMD2(-1, 0)), "from the side: floor spans −200 to 200")
+        #expect(p.raycast(from: SIMD2(5, 0), to: SIMD2(5, 50)) == nil, "too short")
+        #expect(p.raycast(from: SIMD2(5, 200), to: SIMD2(5, 0))?.normal.isApprox(SIMD2(0, 1)) == true, "from below")
         #expect(p.raycast(from: .zero, to: .zero) == nil)
     }
 
@@ -38,11 +38,11 @@ import ForgeScene
             c = w.spawn(Transform(position: SIMD2(100, 50), rotation: .pi / 4), collider(.box, 20, 20))
         }
         let first = try #require(p.raycast(from: SIMD2(0, 0), to: SIMD2(0, 300)))
-        #expect(first.entity == a && abs(first.distance - 40) < 1e-3, "o mais próximo vence")
-        let cap = try #require(p.raycast(from: SIMD2(0, 70), to: SIMD2(0, 300)))   // já depois do círculo: cápsula de 60 em y=120 (topo em 90)
+        #expect(first.entity == a && abs(first.distance - 40) < 1e-3, "the nearest wins")
+        let cap = try #require(p.raycast(from: SIMD2(0, 70), to: SIMD2(0, 300)))   // already past the circle: 60-tall capsule at y=120 (top at 90)
         #expect(cap.entity == b && abs(cap.distance - 20) < 1e-3)
         let diamond = try #require(p.raycast(from: SIMD2(100, 0), to: SIMD2(100, 100)))
-        #expect(diamond.entity == c && abs(diamond.distance - (50 - 14.142136)) < 0.01, "o losango (caixa girada 45°) começa em 50 − 14,14")
+        #expect(diamond.entity == c && abs(diamond.distance - (50 - 14.142136)) < 0.01, "the diamond (box rotated 45°) starts at 50 − 14.14")
         #expect(abs(diamond.normal.x) < 1e-3 || abs(abs(diamond.normal.x) - 0.7071) < 0.01)
     }
 
@@ -52,10 +52,10 @@ import ForgeScene
             near = w.spawn(Transform(position: SIMD2(0, 50)), collider(layers: 2))
             far = w.spawn(Transform(position: SIMD2(0, 120)), collider(layers: 1))
         }
-        #expect(p.raycast(from: .zero, to: SIMD2(0, 300), mask: 1)?.entity == far, "a máscara ignora a camada 2")
+        #expect(p.raycast(from: .zero, to: SIMD2(0, 300), mask: 1)?.entity == far, "the mask ignores layer 2")
         #expect(p.raycast(from: .zero, to: SIMD2(0, 300), excluding: [near])?.entity == far)
         let inside = try #require(p.raycast(from: SIMD2(0, 50), to: SIMD2(0, 300), mask: 2))
-        #expect(inside.entity == near && inside.distance == 0, "origem dentro do corpo acerta em 0")
+        #expect(inside.entity == near && inside.distance == 0, "origin inside the body hits at 0")
     }
 
     @Test func overlapQueries() {
@@ -65,9 +65,9 @@ import ForgeScene
             b = w.spawn(Transform(position: SIMD2(30, 0)), collider(.circle, 20, 20))
         }
         #expect(p.overlapPoint(SIMD2(5, 5)) == [a] && p.overlapPoint(SIMD2(100, 100)).isEmpty)
-        #expect(p.overlapCircle(center: SIMD2(15, 0), radius: 6) == [a, b], "tocando os dois")
+        #expect(p.overlapCircle(center: SIMD2(15, 0), radius: 6) == [a, b], "touching both")
         #expect(p.overlapBox(center: SIMD2(30, 0), halfExtents: SIMD2(3, 3)) == [b])
-        #expect(p.overlapCircle(center: SIMD2(15, 0), radius: 6, mask: 4).isEmpty, "máscara sem a camada 1")
+        #expect(p.overlapCircle(center: SIMD2(15, 0), radius: 6, mask: 4).isEmpty, "mask without layer 1")
     }
 
     @Test func triggersReportEnterAndExitOnce() throws {
@@ -77,8 +77,8 @@ import ForgeScene
         let p = PhysicsWorld()
         var log: [TriggerEvent] = []
         for _ in 0..<90 { p.step(&w, dt: 1.0 / 60); log += p.events }
-        #expect(log == [TriggerEvent(kind: .entered, trigger: zone, other: ball), TriggerEvent(kind: .exited, trigger: zone, other: ball)], "entrou e saiu uma vez cada: \\(log)")
-        #expect(p.overlaps(of: zone).isEmpty && p.bodyCount == 1, "o gatilho não é corpo")
+        #expect(log == [TriggerEvent(kind: .entered, trigger: zone, other: ball), TriggerEvent(kind: .exited, trigger: zone, other: ball)], "entered and exited once each: \\(log)")
+        #expect(p.overlaps(of: zone).isEmpty && p.bodyCount == 1, "the trigger is not a body")
     }
 
     @Test func triggerMaskAndDestroyedTrigger() throws {
@@ -88,11 +88,11 @@ import ForgeScene
         _ = w.spawn(Transform(), collider(layers: 1))
         let p = PhysicsWorld()
         p.step(&w, dt: 1.0 / 60)
-        #expect(p.overlaps(of: zone) == [seen], "só a camada 2")
+        #expect(p.overlaps(of: zone) == [seen], "only layer 2")
         #expect(p.events == [TriggerEvent(kind: .entered, trigger: zone, other: seen)])
         w.destroy(zone)
         p.step(&w, dt: 1.0 / 60)
-        #expect(p.events == [TriggerEvent(kind: .exited, trigger: zone, other: seen)] && p.overlaps(of: zone).isEmpty, "destruir o gatilho avisa a saída")
+        #expect(p.events == [TriggerEvent(kind: .exited, trigger: zone, other: seen)] && p.overlaps(of: zone).isEmpty, "destroying the trigger reports the exit")
     }
 }
 
@@ -116,29 +116,29 @@ private extension SIMD2 where Scalar == Float {
         let p = PhysicsWorld()
         run(&w, p, frames: 120, each: gravity(hero))
         let t = try #require(w.get(Transform.self, for: hero)), c = try #require(w.get(CharacterController.self, for: hero))
-        #expect(abs(t.position.y - 82) < 1, "topo do chão em 90, meia altura 8 → 82 (veio \(t.position.y))")
+        #expect(abs(t.position.y - 82) < 1, "floor top at 90, half height 8 → 82 (got \(t.position.y))")
         #expect(c.onFloor && !c.onWall && !c.onCeiling && abs(c.floorNormal.y + 1) < 1e-3)
-        #expect(p.character(for: hero) != nil && p.bodyCount == 1 + 0, "só o chão é corpo comum")
+        #expect(p.character(for: hero) != nil && p.bodyCount == 1 + 0, "only the floor is a regular body")
     }
 
     @Test func slidesAlongWallsAndStopsAtThem() throws {
         var w = World()
         _ = w.spawn(Transform(position: SIMD2(0, 100)), box(400, 20))
-        _ = w.spawn(Transform(position: SIMD2(60, 40)), box(20, 100))                              // parede em x = 50…70
+        _ = w.spawn(Transform(position: SIMD2(60, 40)), box(20, 100))                              // wall at x = 50…70
         let hero = w.spawn(Transform(position: SIMD2(0, 82)), box(12, 16), CharacterController())
         let p = PhysicsWorld()
         run(&w, p, frames: 60) { w in
             var c = w.get(CharacterController.self, for: hero)!; c.velocity.x = 100; c.velocity.y += 980 / 60; w.insert(c, to: hero)
         }
         let t = try #require(w.get(Transform.self, for: hero)), c = try #require(w.get(CharacterController.self, for: hero))
-        #expect(abs(t.position.x - 44) < 1, "para na parede: 50 − 6 (veio \(t.position.x))")
+        #expect(abs(t.position.x - 44) < 1, "stops at the wall: 50 − 6 (got \(t.position.x))")
         #expect(c.onWall && c.onFloor)
     }
 
     @Test func jumpHitsTheCeilingAndPlatformsCarryTheCharacter() throws {
         var w = World()
         _ = w.spawn(Transform(position: SIMD2(0, 100)), box(400, 20))
-        _ = w.spawn(Transform(position: SIMD2(0, 40)), box(100, 10))                              // teto baixo: base em y = 45
+        _ = w.spawn(Transform(position: SIMD2(0, 40)), box(100, 10))                              // low ceiling: base at y = 45
         let hero = w.spawn(Transform(position: SIMD2(0, 82)), box(12, 16), CharacterController())
         let p = PhysicsWorld()
         run(&w, p, frames: 5, each: gravity(hero))
@@ -149,9 +149,9 @@ private extension SIMD2 where Scalar == Float {
             if c.onCeiling { hit = true }
             w.insert(c, to: hero)
         }
-        #expect(hit, "bateu no teto")
+        #expect(hit, "hit the ceiling")
         let y = w.get(Transform.self, for: hero)!.position.y
-        #expect(y >= 45 + 8 - 1, "nunca passa do teto (y = \(y))")
+        #expect(y >= 45 + 8 - 1, "never passes the ceiling (y = \(y))")
     }
 
     @Test func teleportAndRebuildAndRemoval() throws {
@@ -160,11 +160,11 @@ private extension SIMD2 where Scalar == Float {
         let hero = w.spawn(Transform(position: SIMD2(0, 82)), box(12, 16), CharacterController())
         let p = PhysicsWorld()
         run(&w, p, frames: 10, each: gravity(hero))
-        w.insert(Transform(position: SIMD2(150, 82)), to: hero)                                  // teleporte
+        w.insert(Transform(position: SIMD2(150, 82)), to: hero)                                  // teleport
         run(&w, p, frames: 2, each: gravity(hero))
         #expect(abs(w.get(Transform.self, for: hero)!.position.x - 150) < 0.5)
         let before = p.character(for: hero)
-        w.insert(box(30, 30), to: hero)                                                          // editar o colisor recria
+        w.insert(box(30, 30), to: hero)                                                          // editing the collider recreates it
         p.step(&w, dt: 1.0 / 60)
         #expect(p.character(for: hero) !== before)
         w.destroy(hero)
@@ -183,7 +183,7 @@ private extension SIMD2 where Scalar == Float {
         let p = PhysicsWorld()
         run(&w, p, frames: 120, each: gravity(hero))
         let y = w.get(Transform.self, for: crate)!.position.y
-        #expect(abs(y - (82 - 8 - 5)) < 1.5, "a caixa repousa em cima do personagem (y = \(y))")
+        #expect(abs(y - (82 - 8 - 5)) < 1.5, "the box rests on top of the character (y = \(y))")
     }
 }
 
@@ -193,12 +193,12 @@ private extension SIMD2 where Scalar == Float {
     @Test func landingBeginsOneContactWithImpulseAndRestingDoesNotFlicker() throws {
         var w = World()
         let ground = w.spawn(Transform(position: SIMD2(0, 100)), box(400, 20))
-        var rb = RigidBody(); rb.type = .dynamic; rb.restitution = 0   // sem quique: um único contato
+        var rb = RigidBody(); rb.type = .dynamic; rb.restitution = 0   // no bounce: a single contact
         let crate = w.spawn(Transform(position: SIMD2(0, 20)), box(20, 20), rb)
         let p = PhysicsWorld()
         var log: [ContactEvent] = []
         for _ in 0..<240 { p.step(&w, dt: 1.0 / 60); log += p.contactEvents }
-        #expect(log.count == 1, "um único \"começou\", sem pisca-pisca com a caixa parada: \(log)")
+        #expect(log.count == 1, "a single \"began\", with no flicker while the box is still: \(log)")
         let e = try #require(log.first)
         #expect(e.kind == .began && Set([e.a, e.b]) == Set([ground, crate]) && e.impulse > 0)
     }
@@ -217,9 +217,9 @@ private extension SIMD2 where Scalar == Float {
             return (log, log.filter { $0.kind == .began }.map(\.impulse).max() ?? 0)
         }
         let low = run(height: 150), high = run(height: 0)
-        #expect(low.events.filter { $0.kind == .began }.count >= 2 && low.events.filter { $0.kind == .ended }.count >= 1, "quica: começa, termina, começa de novo")
-        #expect(high.maxImpulse > low.maxImpulse, "queda maior bate mais forte (\(high.maxImpulse) × \(low.maxImpulse))")
-        // pares terminam antes de recomeçar (alternância correta)
+        #expect(low.events.filter { $0.kind == .began }.count >= 2 && low.events.filter { $0.kind == .ended }.count >= 1, "bounces: begins, ends, begins again")
+        #expect(high.maxImpulse > low.maxImpulse, "a bigger drop hits harder (\(high.maxImpulse) × \(low.maxImpulse))")
+        // pairs end before restarting (correct alternation)
         for r in [low, high] { for (a, b) in zip(r.events, r.events.dropFirst()) { #expect(a.kind != b.kind) } }
     }
 
@@ -237,19 +237,19 @@ private extension SIMD2 where Scalar == Float {
     @Test func raySegmentAndConvexPolygon() throws {
         let seg = SegmentShape(a: Vec2(-10, 0), b: Vec2(10, 0))
         let h = try #require(RayShape.hit(seg, origin: Vec2(0, -20), dir: Vec2(0, 1), maxT: 100))
-        #expect(abs(h.t - 20) < 1e-4 && abs(h.normal.y + 1) < 1e-4, "vem de cima: normal para cima")
+        #expect(abs(h.t - 20) < 1e-4 && abs(h.normal.y + 1) < 1e-4, "comes from above: normal points up")
         let below = try #require(RayShape.hit(seg, origin: Vec2(0, 20), dir: Vec2(0, -1), maxT: 100))
         #expect(abs(below.normal.y - 1) < 1e-4)
-        #expect(RayShape.hit(seg, origin: Vec2(50, -20), dir: Vec2(0, 1), maxT: 100) == nil, "passa ao lado")
-        #expect(RayShape.hit(seg, origin: Vec2(0, -20), dir: Vec2(1, 0), maxT: 100) == nil, "paralelo")
-        #expect(RayShape.hit(seg, origin: Vec2(0, -20), dir: Vec2(0, 1), maxT: 10) == nil, "curto demais")
-        for pts in [[Vec2(0, -10), Vec2(10, 10), Vec2(-10, 10)], [Vec2(-10, 10), Vec2(10, 10), Vec2(0, -10)]] {   // os dois sentidos
+        #expect(RayShape.hit(seg, origin: Vec2(50, -20), dir: Vec2(0, 1), maxT: 100) == nil, "passes by the side")
+        #expect(RayShape.hit(seg, origin: Vec2(0, -20), dir: Vec2(1, 0), maxT: 100) == nil, "parallel")
+        #expect(RayShape.hit(seg, origin: Vec2(0, -20), dir: Vec2(0, 1), maxT: 10) == nil, "too short")
+        for pts in [[Vec2(0, -10), Vec2(10, 10), Vec2(-10, 10)], [Vec2(-10, 10), Vec2(10, 10), Vec2(0, -10)]] {   // both windings
             let tri = ConvexPolygonShape(points: pts)
             let top = try #require(RayShape.hit(tri, origin: Vec2(0, -50), dir: Vec2(0, 1), maxT: 200))
-            #expect(abs(top.t - 40) < 1e-3, "ponta do triângulo em y = −10")
+            #expect(abs(top.t - 40) < 1e-3, "triangle tip at y = −10")
             let side = try #require(RayShape.hit(tri, origin: Vec2(-50, 5), dir: Vec2(1, 0), maxT: 200))
-            #expect(side.t > 40 && side.t < 50 && side.normal.x < 0, "lado esquerdo inclinado")
-            #expect(RayShape.hit(tri, origin: Vec2(0, 0), dir: Vec2(0, 1), maxT: 200)?.t == 0, "origem dentro: acerta em 0")
+            #expect(side.t > 40 && side.t < 50 && side.normal.x < 0, "slanted left side")
+            #expect(RayShape.hit(tri, origin: Vec2(0, 0), dir: Vec2(0, 1), maxT: 200)?.t == 0, "origin inside: hits at 0")
             #expect(RayShape.hit(tri, origin: Vec2(40, 0), dir: Vec2(0, 1), maxT: 200) == nil)
         }
     }
@@ -278,32 +278,32 @@ private extension SIMD2 where Scalar == Float {
         let floor = w.spawn(Transform(position: SIMD2(0, 100)), ground)
         var own = Collider(); own.size = SIMD2(10, 10)
         var ray = RayCast(); ray.target = SIMD2(0, 200)
-        let sensor = w.spawn(Transform(position: SIMD2(0, 0)), own, ray)     // o raio sai de dentro do próprio colisor
+        let sensor = w.spawn(Transform(position: SIMD2(0, 0)), own, ray)     // the ray starts inside its own collider
         let p = PhysicsWorld()
         p.step(&w, dt: 1.0 / 60)
         var r = try #require(w.get(RayCast.self, for: sensor))
         #expect(r.isColliding && r.collider == floor && abs(r.point.y - 90) < 1e-3 && abs(r.normal.y + 1) < 1e-3)
-        w.insert(Transform(position: SIMD2(0, 70)), to: sensor)            // mais perto do chão
+        w.insert(Transform(position: SIMD2(0, 70)), to: sensor)            // closer to the floor
         p.step(&w, dt: 1.0 / 60)
         r = try #require(w.get(RayCast.self, for: sensor))
-        #expect(abs(r.point.y - 90) < 1e-3, "mesmo ponto: o chão não se mexeu")
+        #expect(abs(r.point.y - 90) < 1e-3, "same point: the floor did not move")
         var short = r; short.target = SIMD2(0, 5); w.insert(short, to: sensor)
         p.step(&w, dt: 1.0 / 60)
-        #expect(w.get(RayCast.self, for: sensor)!.isColliding == false && w.get(RayCast.self, for: sensor)!.collider == nil, "curto demais: nada")
+        #expect(w.get(RayCast.self, for: sensor)!.isColliding == false && w.get(RayCast.self, for: sensor)!.collider == nil, "too short: nothing")
         var off = short; off.enabled = false; off.target = SIMD2(0, 200); w.insert(off, to: sensor)
         p.step(&w, dt: 1.0 / 60)
-        #expect(w.get(RayCast.self, for: sensor)!.isColliding == false, "desligado não dispara")
+        #expect(w.get(RayCast.self, for: sensor)!.isColliding == false, "disabled does not fire")
         var masked = off; masked.enabled = true; masked.mask = 2; w.insert(masked, to: sensor)
         p.step(&w, dt: 1.0 / 60)
-        #expect(w.get(RayCast.self, for: sensor)!.isColliding == false, "a máscara 2 não enxerga a camada 1")
+        #expect(w.get(RayCast.self, for: sensor)!.isColliding == false, "mask 2 does not see layer 1")
     }
 
     @Test func rotatedOwnerRotatesTheRay() throws {
         var w = World()
         var wall = Collider(); wall.size = SIMD2(10, 200)
         let target = w.spawn(Transform(position: SIMD2(100, 0)), wall)
-        var ray = RayCast(); ray.target = SIMD2(0, 200)                       // para baixo no espaço local
-        let sensor = w.spawn(Transform(position: SIMD2(0, 0), rotation: -.pi / 2), ray)   // girar −90° aponta para +X... conforme `Transform2D`
+        var ray = RayCast(); ray.target = SIMD2(0, 200)                       // downward in local space
+        let sensor = w.spawn(Transform(position: SIMD2(0, 0), rotation: -.pi / 2), ray)   // rotating −90° points to +X, per `Transform2D`
         let p = PhysicsWorld()
         p.step(&w, dt: 1.0 / 60)
         let r = try #require(w.get(RayCast.self, for: sensor))

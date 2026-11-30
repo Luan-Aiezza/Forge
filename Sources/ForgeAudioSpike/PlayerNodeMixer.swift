@@ -2,7 +2,7 @@
 
 import AVFoundation
 
-/// Alternativa A do S9: um `AVAudioPlayerNode` por voz, mixado pelo `AVAudioMixerNode` do sistema.
+/// One `AVAudioPlayerNode` per voice, mixed by the system `AVAudioMixerNode`.
 public final class PlayerNodeMixer: @unchecked Sendable {
     private let engine: AVAudioEngine
     private var players: [AVAudioPlayerNode] = []
@@ -30,7 +30,7 @@ public final class PlayerNodeMixer: @unchecked Sendable {
         return b
     }
 
-    /// Rodízio simples entre os players (round-robin): sem voz livre, a mais antiga é cortada.
+    /// Round-robin over the players: with no free voice, the oldest is cut.
     @discardableResult
     public func play(_ sound: Sound, gain: Float = 1, pan: Float = 0, loop: Bool = false, delayFrames: Int = 0) -> Int {
         let i = next; next = (next + 1) % players.count

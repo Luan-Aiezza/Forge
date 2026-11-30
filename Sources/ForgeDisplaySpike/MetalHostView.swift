@@ -5,14 +5,14 @@ import AppKit
 import SwiftUI
 import QuartzCore
 
-/// Alvo Objective-C do display link.
+/// Objective-C target of the display link.
 final class LinkTarget: NSObject {
     let handler: (CADisplayLink) -> Void
     init(_ handler: @escaping (CADisplayLink) -> Void) { self.handler = handler }
     @objc func tick(_ link: CADisplayLink) { handler(link) }
 }
 
-/// `NSView` com `CAMetalLayer` como backing layer, igual ao `GodotContentView` (makeBackingLayer).
+/// `NSView` backed by a `CAMetalLayer`.
 @MainActor
 public final class MetalHostView: NSView {
     public let metalLayer = CAMetalLayer()
@@ -28,7 +28,7 @@ public final class MetalHostView: NSView {
     private var stopFlag = StopFlag()
     private var transactionActive = false
     private var pendingTransactionDraw = false
-    /// Desenha no máximo uma vez por passada de layout, em vez de uma vez por `setFrameSize`.
+    /// Draws at most once per layout pass instead of once per `setFrameSize`.
     public var coalesceTransactionDraw = false
 
     public override func makeBackingLayer() -> CALayer { metalLayer }
@@ -37,13 +37,13 @@ public final class MetalHostView: NSView {
     public override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        // O Godot usa DuringViewResize + TopLeft: o conteúdo antigo não é esticado enquanto se redesenha.
+        // DuringViewResize + TopLeft: old content is not stretched while redrawing.
         layerContentsRedrawPolicy = .duringViewResize
         layerContentsPlacement = .topLeft
         metalLayer.contentsGravity = .topLeft
     }
 
-    public required init?(coder: NSCoder) { fatalError("sem storyboard") }
+    public required init?(coder: NSCoder) { fatalError("no storyboard") }
 
     // MARK: - Resize
 
@@ -62,7 +62,7 @@ public final class MetalHostView: NSView {
             transactionActive = true
             if coalesceTransactionDraw {
                 pendingTransactionDraw = true
-                needsLayout = true     // desenha uma vez só, em layout(), antes do commit do Core Animation
+                needsLayout = true     // draws once, in layout(), before the Core Animation commit
             } else {
                 drawNow(tick: now, transaction: true, fromDisplayLink: false)
             }
@@ -99,7 +99,7 @@ public final class MetalHostView: NSView {
                 MainActor.assumeIsolated { self?.mainTick(link) }
             }
             let link = displayLink(target: target, selector: #selector(LinkTarget.tick(_:)))
-            link.add(to: .main, forMode: .common)   // .common: continua rodando durante o arraste (tracking)
+            link.add(to: .main, forMode: .common)   // .common: keeps running during drags (tracking)
             self.target = target
             self.link = link
         }
@@ -143,7 +143,7 @@ public final class MetalHostView: NSView {
         let hybrid = config == .threadHybrid
         let target = LinkTarget { link in
             if hybrid, CACurrentMediaTime() - surface.lastResize < 0.1 {
-                renderer?.log.addSkippedTick()    // durante o resize quem desenha é a main
+                renderer?.log.addSkippedTick()    // during resize the main thread does the drawing
                 return
             }
             let p = surface.pixels
@@ -163,7 +163,7 @@ public final class MetalHostView: NSView {
         if hybrid { Task { @MainActor in self.watchHybridTransaction() } }
     }
 
-    /// No modo híbrido a thread volta a apresentar sem transação quando o resize termina.
+    /// In hybrid mode the thread goes back to presenting without a transaction when the resize ends.
     private func watchHybridTransaction() {
         guard config == .threadHybrid else { return }
         Task { @MainActor [weak self] in

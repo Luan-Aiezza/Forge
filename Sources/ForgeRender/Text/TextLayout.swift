@@ -5,13 +5,13 @@ import CoreText
 import Foundation
 import ForgeScene
 
-/// Layout de texto (3.9): quebra por `\n` e por largura máxima (guloso, por palavras), alinhamento e métricas.
-/// Coordenadas em pixels, Y para baixo, origem no canto superior esquerdo do bloco.
+/// Text layout: breaks on `\n` and on max width (greedy, by words), alignment and metrics.
+/// Coordinates in pixels, Y down, origin at the block's top-left corner.
 public struct TextLayout {
     public struct Glyph {
         public var glyph: CGGlyph
         public var font: CTFont
-        /// Origem do glifo (na linha de base), relativa ao bloco.
+        /// Glyph origin (on the baseline), relative to the block.
         public var x: Double
         public var y: Double
     }
@@ -22,7 +22,7 @@ public struct TextLayout {
     public var width: Double
     public var height: Double
 
-    /// `fontName`: nome PostScript/família; vazio = fonte do sistema. `maxWidth` 0 = sem quebra automática.
+    /// `fontName`: PostScript/family name; empty = system font. `maxWidth` 0 = no automatic wrapping.
     public static func make(text: String, fontName: String, size: Double, maxWidth: Double, align: TextAlign) -> TextLayout {
         let size = min(max(size, 1), 1024)
         let font = fontName.isEmpty ? CTFontCreateUIFontForLanguage(.system, size, nil)! : CTFontCreateWithName(fontName as CFString, size, nil)

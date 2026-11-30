@@ -4,15 +4,15 @@ import Foundation
 
 public struct JSONError: Error, Equatable, CustomStringConvertible {
     public var message: String
-    /// Caminho do valor, ex.: `$.entities[3].position[1]`.
+    /// Path of the value, e.g. `$.entities[3].position[1]`.
     public var path: String
     public var line: Int
     public var column: Int
-    public var description: String { "\(line):\(column) em \(path): \(message)" }
+    public var description: String { "\(line):\(column) in \(path): \(message)" }
 }
 
-/// Leitor estrito (RFC 8259): sem comentários, sem vírgula final, sem zeros à esquerda, sem BOM, sem chave
-/// repetida, sem substituto UTF-16 solto. Inteiros literais acima de ±2⁵³ são **erro** (ADR 0002).
+/// Strict reader (RFC 8259): no comments, no trailing comma, no leading zeros, no BOM, no duplicate
+/// keys, no lone UTF-16 surrogates. Integer literals beyond +/-2^53 are an **error**.
 public struct JSONParser {
     public static let maxDepth = 256
     public static let maxSafeInteger: Int64 = 1 << 53
@@ -29,7 +29,7 @@ public struct JSONParser {
 
     private init(bytes: [UInt8]) { self.bytes = bytes }
 
-    // MARK: erros
+    // MARK: errors
 
     private func fail(_ message: String, _ path: String, at offset: Int? = nil) -> JSONError {
         let target = min(offset ?? pos, bytes.count)
@@ -40,14 +40,14 @@ public struct JSONParser {
         return JSONError(message: message, path: path, line: line, column: column)
     }
 
-    // MARK: gramática
+    // MARK: grammar
 
     private mutating func document() throws -> JSONValue {
-        if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { throw fail("BOM não é permitido", "$", at: 0) }
+        if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { throw fail("BOM is not allowed", "$", at: 0) }
         skipWhitespace()
         let value = try parseValue(path: "$", depth: 0)
         skipWhitespace()
-        if pos < bytes.count { throw fail("conteúdo depois do valor", "$") }
+        if pos < bytes.count { throw fail("content after value", "$") }
         return value
     }
 
@@ -56,8 +56,8 @@ public struct JSONParser {
     }
 
     private mutating func parseValue(path: String, depth: Int) throws -> JSONValue {
-        guard depth < Self.maxDepth else { throw fail("aninhamento acima de \(Self.maxDepth)", path) }
-        guard pos < bytes.count else { throw fail("fim inesperado", path) }
+        guard depth < Self.maxDepth else { throw fail("nesting deeper than \(Self.maxDepth)", path) }
+        guard pos < bytes.count else { throw fail("unexpected end", path) }
         switch bytes[pos] {
         case UInt8(ascii: "{"): return try parseObject(path: path, depth: depth)
         case UInt8(ascii: "["): return try parseArray(path: path, depth: depth)
@@ -66,13 +66,13 @@ public struct JSONParser {
         case UInt8(ascii: "f"): try expect("false", path); return .bool(false)
         case UInt8(ascii: "n"): try expect("null", path); return .null
         case UInt8(ascii: "-"), UInt8(ascii: "0")...UInt8(ascii: "9"): return .number(try parseNumber(path: path))
-        default: throw fail("caractere inesperado '\(Character(UnicodeScalar(bytes[pos])))'", path)
+        default: throw fail("unexpected character '\(Character(UnicodeScalar(bytes[pos])))'", path)
         }
     }
 
     private mutating func expect(_ word: String, _ path: String) throws {
         let w = Array(word.utf8)
-        guard bytes[pos...].starts(with: w) else { throw fail("esperava \(word)", path) }
+        guard bytes[pos...].starts(with: w) else { throw fail("expected \(word)", path) }
         pos += w.count
     }
 
@@ -84,21 +84,21 @@ public struct JSONParser {
         if pos < bytes.count, bytes[pos] == UInt8(ascii: "}") { pos += 1; return .object(object) }
         while true {
             skipWhitespace()
-            guard pos < bytes.count, bytes[pos] == UInt8(ascii: "\"") else { throw fail("esperava chave entre aspas", path) }
+            guard pos < bytes.count, bytes[pos] == UInt8(ascii: "\"") else { throw fail("expected quoted key", path) }
             let keyOffset = pos
             let key = try parseString(path: path)
-            // `Set<String>` do Swift compara por equivalência canônica: "é" (NFC) e "é" (NFD) são a mesma chave.
-            guard seen.insert(key).inserted else { throw fail("chave repetida \"\(key)\"", path, at: keyOffset) }
+            // Swift's `Set<String>` compares by canonical equivalence: NFC and NFD "é" are the same key.
+            guard seen.insert(key).inserted else { throw fail("duplicate key \"\(key)\"", path, at: keyOffset) }
             skipWhitespace()
-            guard pos < bytes.count, bytes[pos] == UInt8(ascii: ":") else { throw fail("esperava ':'", "\(path).\(key)") }
+            guard pos < bytes.count, bytes[pos] == UInt8(ascii: ":") else { throw fail("expected ':'", "\(path).\(key)") }
             pos += 1
             skipWhitespace()
             object.appendUnchecked(key, try parseValue(path: "\(path).\(key)", depth: depth + 1))
             skipWhitespace()
-            guard pos < bytes.count else { throw fail("fim inesperado", path) }
+            guard pos < bytes.count else { throw fail("unexpected end", path) }
             if bytes[pos] == UInt8(ascii: ",") { pos += 1; continue }
             if bytes[pos] == UInt8(ascii: "}") { pos += 1; return .object(object) }
-            throw fail("esperava ',' ou '}'", path)
+            throw fail("expected ',' or '}'", path)
         }
     }
 
@@ -111,10 +111,10 @@ public struct JSONParser {
             skipWhitespace()
             items.append(try parseValue(path: "\(path)[\(items.count)]", depth: depth + 1))
             skipWhitespace()
-            guard pos < bytes.count else { throw fail("fim inesperado", path) }
+            guard pos < bytes.count else { throw fail("unexpected end", path) }
             if bytes[pos] == UInt8(ascii: ",") { pos += 1; continue }
             if bytes[pos] == UInt8(ascii: "]") { pos += 1; return .array(items) }
-            throw fail("esperava ',' ou ']'", path)
+            throw fail("expected ',' or ']'", path)
         }
     }
 
@@ -127,31 +127,31 @@ public struct JSONParser {
         }
         var p = pos
         if bytes[p] == UInt8(ascii: "-") { p += 1 }
-        guard p < bytes.count, (0x30...0x39).contains(bytes[p]) else { throw fail("número inválido", path, at: start) }
+        guard p < bytes.count, (0x30...0x39).contains(bytes[p]) else { throw fail("invalid number", path, at: start) }
         if bytes[p] == UInt8(ascii: "0") {
             p += 1
-            if p < bytes.count, (0x30...0x39).contains(bytes[p]) { throw fail("zero à esquerda", path, at: start) }
+            if p < bytes.count, (0x30...0x39).contains(bytes[p]) { throw fail("leading zero", path, at: start) }
         } else { _ = digits(&p) }
         var integral = true
         if p < bytes.count, bytes[p] == UInt8(ascii: ".") {
             integral = false
             p += 1
-            guard digits(&p) > 0 else { throw fail("faltam dígitos depois do ponto", path, at: start) }
+            guard digits(&p) > 0 else { throw fail("missing digits after the decimal point", path, at: start) }
         }
         if p < bytes.count, bytes[p] == UInt8(ascii: "e") || bytes[p] == UInt8(ascii: "E") {
             integral = false
             p += 1
             if p < bytes.count, bytes[p] == UInt8(ascii: "+") || bytes[p] == UInt8(ascii: "-") { p += 1 }
-            guard digits(&p) > 0 else { throw fail("faltam dígitos no expoente", path, at: start) }
+            guard digits(&p) > 0 else { throw fail("missing digits in the exponent", path, at: start) }
         }
         let text = String(decoding: bytes[start..<p], as: UTF8.self)
         pos = p
         if integral {
             guard let v = Int64(text), v.magnitude <= UInt64(Self.maxSafeInteger) else {
-                throw fail("inteiro acima de 2^53: grave identificadores grandes como string (ADR 0002)", path, at: start)
+                throw fail("integer above 2^53: write large identifiers as strings", path, at: start)
             }
         } else {
-            guard let d = Double(text), d.isFinite else { throw fail("número fora do intervalo de double", path, at: start) }
+            guard let d = Double(text), d.isFinite else { throw fail("number out of double range", path, at: start) }
         }
         return JSONNumber(text: text)
     }
@@ -161,18 +161,18 @@ public struct JSONParser {
         pos += 1
         var out: [UInt8] = []
         while true {
-            guard pos < bytes.count else { throw fail("string sem fechar", path, at: start) }
+            guard pos < bytes.count else { throw fail("unterminated string", path, at: start) }
             let b = bytes[pos]
             switch b {
             case UInt8(ascii: "\""):
                 pos += 1
-                guard let s = String(bytes: out, encoding: .utf8) else { throw fail("UTF-8 inválido", path, at: start) }
+                guard let s = String(bytes: out, encoding: .utf8) else { throw fail("invalid UTF-8", path, at: start) }
                 return s
             case 0..<0x20:
-                throw fail("caractere de controle sem escape (U+\(String(format: "%04X", b)))", path)
+                throw fail("unescaped control character (U+\(String(format: "%04X", b)))", path)
             case UInt8(ascii: "\\"):
                 pos += 1
-                guard pos < bytes.count else { throw fail("escape incompleto", path) }
+                guard pos < bytes.count else { throw fail("incomplete escape", path) }
                 let e = bytes[pos]
                 pos += 1
                 switch e {
@@ -188,17 +188,17 @@ public struct JSONParser {
                     var unit = try hex4(path)
                     if (0xD800..<0xDC00).contains(unit) {
                         guard pos + 1 < bytes.count, bytes[pos] == UInt8(ascii: "\\"), bytes[pos + 1] == UInt8(ascii: "u") else {
-                            throw fail("substituto alto sem o baixo", path)
+                            throw fail("high surrogate without low surrogate", path)
                         }
                         pos += 2
                         let low = try hex4(path)
-                        guard (0xDC00..<0xE000).contains(low) else { throw fail("substituto baixo inválido", path) }
+                        guard (0xDC00..<0xE000).contains(low) else { throw fail("invalid low surrogate", path) }
                         unit = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00)
                     } else if (0xDC00..<0xE000).contains(unit) {
-                        throw fail("substituto baixo solto", path)
+                        throw fail("lone low surrogate", path)
                     }
                     out.append(contentsOf: Array(String(UnicodeScalar(unit)!).utf8))
-                default: throw fail("escape inválido '\\\(Character(UnicodeScalar(e)))'", path)
+                default: throw fail("invalid escape '\\\(Character(UnicodeScalar(e)))'", path)
                 }
             default:
                 out.append(b)
@@ -208,7 +208,7 @@ public struct JSONParser {
     }
 
     private mutating func hex4(_ path: String) throws -> UInt32 {
-        guard pos + 4 <= bytes.count else { throw fail("\\u incompleto", path) }
+        guard pos + 4 <= bytes.count else { throw fail("incomplete \\u", path) }
         var v: UInt32 = 0
         for _ in 0..<4 {
             let c = bytes[pos]
@@ -217,7 +217,7 @@ public struct JSONParser {
             case 0x30...0x39: d = UInt32(c - 0x30)
             case 0x41...0x46: d = UInt32(c - 0x41 + 10)
             case 0x61...0x66: d = UInt32(c - 0x61 + 10)
-            default: throw fail("dígito hexadecimal inválido", path)
+            default: throw fail("invalid hexadecimal digit", path)
             }
             v = v << 4 | d
             pos += 1

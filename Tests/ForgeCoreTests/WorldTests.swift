@@ -27,7 +27,7 @@ struct Health: Component, Equatable { var hp: Int }
         #expect(new.index == old.index && new.generation != old.generation)
         #expect(w.get(Position.self, for: old) == nil)
         #expect(w.get(Position.self, for: new) == Position(x: 9, y: 9))
-        w.insert(Health(hp: 1), to: old)  // ignorado
+        w.insert(Health(hp: 1), to: old)  // ignored
         #expect(!w.has(Health.self, new))
     }
 

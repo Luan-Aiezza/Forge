@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// Uma amostra por quadro de um cenário: o formato que o `godot_oracle.gd` também grava.
+/// One per-frame sample of a scenario: the format `godot_oracle.gd` also writes.
 public struct FrameSample: Equatable {
     public var position: Vec2
     public var velocity: Vec2
@@ -12,11 +12,11 @@ public struct FrameSample: Equatable {
 
 public enum ScenarioError: Error { case invalid(String) }
 
-/// Executa os cenários de `Docs/oracle/scenarios.json` no Forge. O Godot executa os mesmos com `godot_oracle.gd`
-/// e a comparação (`PhysicsSpike compare`) mede a diferença quadro a quadro.
+/// Runs the scenarios in `Tests/ForgePhysicsTests/Oracle/scenarios.json` on Forge. Godot runs the same ones with `godot_oracle.gd`,
+/// and the comparison (`PhysicsSpike compare`) measures the frame-by-frame difference.
 public enum ScenarioRunner {
     public static func load(_ data: Data) throws -> [String: Any] {
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ScenarioError.invalid("raiz") }
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ScenarioError.invalid("root") }
         return root
     }
 
@@ -31,7 +31,7 @@ public enum ScenarioRunner {
         case "circle": return CircleShape(radius: (d["radius"] as? NSNumber)?.floatValue ?? 0)
         case "capsule":
             return CapsuleShape(radius: (d["radius"] as? NSNumber)?.floatValue ?? 0, height: (d["height"] as? NSNumber)?.floatValue ?? 0)
-        default: throw ScenarioError.invalid("forma \(d["type"] ?? "?")")
+        default: throw ScenarioError.invalid("shape \(d["type"] ?? "?")")
         }
     }
 
@@ -109,12 +109,12 @@ public enum ScenarioRunner {
         public var frames: Int
     }
 
-    /// Compara duas execuções gravadas por `json(_:)`: erro máximo de posição/velocidade e o primeiro quadro em que
-    /// `on_floor`/`on_wall`/`on_ceiling` diferem.
+    /// Compares two runs recorded by `json(_:)`: max position/velocity error and the first frame where
+    /// `on_floor`/`on_wall`/`on_ceiling` differ.
     public static func compare(_ a: Data, _ b: Data) throws -> [Comparison] {
         func parse(_ d: Data) throws -> [String: [[String: Any]]] {
             guard let r = try JSONSerialization.jsonObject(with: d) as? [String: Any],
-                  let f = r["frames"] as? [String: [[String: Any]]] else { throw ScenarioError.invalid("formato") }
+                  let f = r["frames"] as? [String: [[String: Any]]] else { throw ScenarioError.invalid("format") }
             return f
         }
         let fa = try parse(a), fb = try parse(b)

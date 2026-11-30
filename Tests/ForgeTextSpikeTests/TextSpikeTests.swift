@@ -21,11 +21,11 @@ import Testing
 
     @Test func shorterRectPrefersTheShelfWithLeastWasteAndTallerOpensANewOne() {
         var packer = ShelfPacker(width: 100, height: 100)
-        _ = packer.pack(width: 100, height: 20)    // prateleira 0 (h 20), cheia na largura
-        _ = packer.pack(width: 10, height: 12)     // prateleira 1 (h 12, y 20)
-        let p = packer.pack(width: 10, height: 11) // só a prateleira 1 tem largura livre; sobra 1 px de altura
+        _ = packer.pack(width: 100, height: 20)    // shelf 0 (h 20), full width
+        _ = packer.pack(width: 10, height: 12)     // shelf 1 (h 12, y 20)
+        let p = packer.pack(width: 10, height: 11) // only shelf 1 has free width; 1 px of height left over
         #expect(p?.y == 20)
-        let q = packer.pack(width: 10, height: 30) // mais alto que as existentes: nova prateleira abaixo
+        let q = packer.pack(width: 10, height: 30) // taller than the existing ones: new shelf below
         #expect(q?.y == 32)
     }
 
@@ -92,7 +92,7 @@ import Testing
         let base = centroidX(GlyphRaster.rasterize(font: font, glyph: g, subpixelX: 0))
         for fraction in [0.25, 0.5, 0.75] {
             let shifted = centroidX(GlyphRaster.rasterize(font: font, glyph: g, subpixelX: fraction))
-            #expect(abs((shifted - base) - fraction) < 0.08, "fração \(fraction): deslocou \(shifted - base)")
+            #expect(abs((shifted - base) - fraction) < 0.08, "fraction \(fraction): moved \(shifted - base)")
         }
     }
 
@@ -118,13 +118,13 @@ import Testing
     @Test func emojiComesOutAsPremultipliedRGBAWithColor() {
         let base = CTFontCreateWithName("Helvetica" as CFString, 32, nil)
         let line = TextShaper.shape("😀", font: base)
-        guard let g = line.glyphs.first else { Issue.record("sem glifo"); return }
+        guard let g = line.glyphs.first else { Issue.record("no glyph"); return }
         let bitmap = GlyphRaster.rasterize(font: g.font, glyph: g.glyph)
         #expect(GlyphRaster.isColor(g.font) && bitmap.bytesPerPixel == 4 && !bitmap.isEmpty)
         var coloured = false
         for i in stride(from: 0, to: bitmap.pixels.count, by: 4) {
             let r = bitmap.pixels[i], g = bitmap.pixels[i + 1], b = bitmap.pixels[i + 2], a = bitmap.pixels[i + 3]
-            #expect(r <= a && g <= a && b <= a)   // pré-multiplicado
+            #expect(r <= a && g <= a && b <= a)   // premultiplied
             if a > 200 && (Int(r) - Int(b)).magnitude > 60 { coloured = true }
         }
         #expect(coloured)
@@ -160,14 +160,14 @@ import Testing
     @Test func atlasPixelsEqualTheRasterizedBitmapAndGuttersStayEmpty() {
         let atlas = GlyphAtlas(pageSize: 256, gutter: 1)
         let g = glyph(0x57, in: font)
-        guard let e = atlas.entry(for: font, glyph: g) else { Issue.record("sem entrada"); return }
+        guard let e = atlas.entry(for: font, glyph: g) else { Issue.record("no entry"); return }
         let bitmap = GlyphRaster.rasterize(font: font.font, glyph: g)
         let page = atlas.pages[e.page]
         for j in 0..<e.height {
             let start = (e.y + j) * page.width + e.x
             #expect(Array(page.pixels[start..<(start + e.width)]) == Array(bitmap.pixels[(j * e.width)..<((j + 1) * e.width)]))
         }
-        // gutter: linha acima e coluna à esquerda sem tinta
+        // gutter: row above and column to the left have no ink
         #expect(page.pixels[((e.y - 1) * page.width + e.x)..<((e.y - 1) * page.width + e.x + e.width)].allSatisfy { $0 == 0 })
         #expect((0..<e.height).allSatisfy { page.pixels[(e.y + $0) * page.width + e.x - 1] == 0 })
     }
@@ -209,11 +209,11 @@ import Testing
         let font = CTFontCreateWithName("Helvetica" as CFString, 64, nil)
         let on = TextShaper.shape("AV", font: font, kerning: true)
         let off = TextShaper.shape("AV", font: font, kerning: false)
-        #expect(on.width < off.width - 1, "com kerning \(on.width), sem \(off.width)")
+        #expect(on.width < off.width - 1, "with kerning \(on.width), without \(off.width)")
     }
 
     @Test func stringIndicesAreMonotonicAndGlyphXIncreasesForLatin() {
-        let line = TextShaper.shape("Hello, mundo!", font: CTFontCreateWithName("Helvetica" as CFString, 20, nil))
+        let line = TextShaper.shape("Hello, world!", font: CTFontCreateWithName("Helvetica" as CFString, 20, nil))
         #expect(line.glyphs.count == 13)
         #expect(zip(line.glyphs, line.glyphs.dropFirst()).allSatisfy { $0.x < $1.x && $0.stringIndex < $1.stringIndex })
     }
@@ -221,7 +221,7 @@ import Testing
     @Test func arabicIsShapedRightToLeftWithClusterIndices() {
         let line = TextShaper.shape("مرحبا", font: CTFontCreateWithName("Helvetica" as CFString, 24, nil))
         #expect(line.glyphs.count >= 3 && line.width > 20)
-        // Em RTL o primeiro glifo desenhado (menor X) pertence ao último caractere.
+        // In RTL the first drawn glyph (smallest X) belongs to the last character.
         let sorted = line.glyphs.sorted { $0.x < $1.x }
         #expect(sorted.first!.stringIndex > sorted.last!.stringIndex)
     }
@@ -230,7 +230,7 @@ import Testing
         let base = CTFontCreateWithName("Helvetica" as CFString, 24, nil)
         let line = TextShaper.shape("a日b", font: base)
         let names = Set(line.glyphs.map { CTFontCopyPostScriptName($0.font) as String })
-        #expect(names.count >= 2, "esperava fonte de reserva para CJK: \(names)")
+        #expect(names.count >= 2, "expected a fallback font for CJK: \(names)")
     }
 }
 
@@ -251,11 +251,11 @@ import Testing
         let spread = 8.0
         let sdf = ScaledGlyph.signedDistanceField(from: disc(radius: 16, size: 64), spread: spread)
         func v(_ i: Int, _ j: Int) -> UInt8 { sdf.pixels[j * 64 + i] }
-        #expect(v(32, 32) == 255)                      // centro: muito dentro (saturado)
-        #expect(v(1, 1) == 0)                          // canto: muito fora (saturado)
-        // Centro do pixel i=52 está a 20,5 do centro: 4,5 px fora da borda (raio 16) → d = -4,5 → v ≈ 56.
+        #expect(v(32, 32) == 255)                      // center: far inside (saturated)
+        #expect(v(1, 1) == 0)                          // corner: far outside (saturated)
+        // Center of pixel i=52 is 20.5 from the disc center: 4.5 px outside the edge (radius 16) → d = -4.5 → v ≈ 56.
         #expect(abs(Int(v(32 + 20, 32)) - 56) <= 3)
-        // i=44: 12,5 do centro → 3,5 px dentro → d = +3,5 → v ≈ 183.
+        // i=44: 12.5 from the center → 3.5 px inside → d = +3.5 → v ≈ 183.
         #expect(abs(Int(v(32 + 12, 32)) - 183) <= 3)
     }
 

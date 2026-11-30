@@ -8,7 +8,7 @@ private struct Position: Component { var x: Float; var y: Float }
 private struct Velocity: Component { var dx: Float; var dy: Float }
 private struct Health: Component { var hp: Int }
 
-/// Um benchmark nomeado. `run` devolve o resultado já medido.
+/// A named benchmark. `run` returns the already-measured result.
 struct BenchmarkCase {
     var name: String
     var requiresGPU = false
@@ -40,7 +40,7 @@ private struct CountSystem: System {
     mutating func update(_ world: inout World, _ context: inout SystemContext) {
         var total = 0
         world.forEach(Health.self) { _, h in total &+= h.hp }
-        if total == .min { context.commands.spawn(Health(hp: 0)) }   // impede o compilador de descartar
+        if total == .min { context.commands.spawn(Health(hp: 0)) }   // keeps the compiler from discarding the loop
     }
 }
 
@@ -137,7 +137,7 @@ enum Suite {
                 }
                 let probe = ids[5_000]
                 return Benchmark.measure("hierarchy.treeOrder.rebuild.10k", iterations: 20) {
-                    world.insert(ChildOrder(index: 0), to: probe)   // invalida o cache: força a reconstrução
+                    world.insert(ChildOrder(index: 0), to: probe)   // invalidates the cache, forcing a rebuild
                     _ = world.treeOrder()
                 }
             },

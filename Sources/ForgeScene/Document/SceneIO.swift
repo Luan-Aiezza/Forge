@@ -3,7 +3,7 @@
 import Foundation
 import ForgeJSON
 
-/// Migrações do envelope `v(n) → v(n+1)` sobre o JSON cru (1.7). Versão futura é erro claro.
+/// Envelope migrations `v(n) -> v(n+1)` applied to the raw JSON. A newer version is a clear error.
 public struct SceneMigrations: Sendable {
     public typealias Step = @Sendable (JSONValue) throws -> JSONValue
     private var steps: [Int: Step] = [:]
@@ -16,11 +16,11 @@ public struct SceneMigrations: Sendable {
         var value = json, v = version
         while v < target {
             guard let step = steps[v] else {
-                throw SceneError(path: "$.version", message: "não há migração da versão \(v) para \(v + 1)")
+                throw SceneError(path: "$.version", message: "no migration from version \(v) to \(v + 1)")
             }
             value = try step(value)
             v += 1
-            guard case .object(var o) = value else { throw SceneError(path: "$", message: "a migração \(v - 1)→\(v) devolveu algo que não é objeto") }
+            guard case .object(var o) = value else { throw SceneError(path: "$", message: "migration \(v - 1)→\(v) returned a non-object") }
             o["version"] = .int(Int64(v))
             value = .object(o)
         }
@@ -29,12 +29,12 @@ public struct SceneMigrations: Sendable {
 }
 
 extension SceneFile {
-    // MARK: leitura
+    // MARK: Reading
 
     public static func read(_ bytes: [UInt8], limits: SceneLimits = .default, migrations: SceneMigrations = .standard,
                             currentVersion: Int = SceneFormat.currentVersion) throws -> SceneFile {
         guard bytes.count <= limits.maxBytes else {
-            throw SceneError(path: "$", message: "arquivo de \(bytes.count) bytes passa do limite de \(limits.maxBytes)")
+            throw SceneError(path: "$", message: "file of \(bytes.count) bytes exceeds the limit of \(limits.maxBytes)")
         }
         let json: JSONValue
         do { json = try JSONParser.parse(bytes) } catch let e as JSONError { throw SceneError(path: e.path, message: e.message, line: e.line, column: e.column) }
@@ -43,34 +43,34 @@ extension SceneFile {
 
     public static func read(contentsOf url: URL, limits: SceneLimits = .default) throws -> SceneFile {
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        guard size <= limits.maxBytes else { throw SceneError(path: "$", message: "arquivo de \(size) bytes passa do limite de \(limits.maxBytes)") }
+        guard size <= limits.maxBytes else { throw SceneError(path: "$", message: "file of \(size) bytes exceeds the limit of \(limits.maxBytes)") }
         return try read(Array(try Data(contentsOf: url)), limits: limits)
     }
 
     static func decode(_ json: JSONValue, limits: SceneLimits, migrations: SceneMigrations, currentVersion: Int) throws -> SceneFile {
-        guard case .object(var root) = json else { throw SceneError(path: "$", message: "o arquivo precisa ser um objeto") }
-        guard case .string(let kind)? = root["kind"] else { throw SceneError(path: "$.kind", message: "falta `kind` (texto)") }
-        guard knownKinds.contains(kind) else { throw SceneError(path: "$.kind", message: "`kind` desconhecido: \"\(kind)\"") }
+        guard case .object(var root) = json else { throw SceneError(path: "$", message: "the file must be an object") }
+        guard case .string(let kind)? = root["kind"] else { throw SceneError(path: "$.kind", message: "missing `kind` (string)") }
+        guard knownKinds.contains(kind) else { throw SceneError(path: "$.kind", message: "unknown `kind`: \"\(kind)\"") }
         guard case .number(let vn)? = root["version"], let version = vn.int64.flatMap({ Int(exactly: $0) }), version >= 1 else {
-            throw SceneError(path: "$.version", message: "falta `version` (inteiro ≥ 1)")
+            throw SceneError(path: "$.version", message: "missing `version` (integer ≥ 1)")
         }
         if version > currentVersion {
-            throw SceneError(path: "$.version", message: "o arquivo é da versão \(version); esta versão do Forge entende até a \(currentVersion). Atualize o Forge")
+            throw SceneError(path: "$.version", message: "the file is version \(version); this version of Forge understands up to \(currentVersion). Update Forge")
         }
         if version < currentVersion {
-            guard case .object(let m) = try migrations.migrate(json, from: version, to: currentVersion) else { throw SceneError(path: "$", message: "migração inválida") }
+            guard case .object(let m) = try migrations.migrate(json, from: version, to: currentVersion) else { throw SceneError(path: "$", message: "invalid migration") }
             root = m
         }
 
         var uid: String?, name: String?
-        if let v = root["uid"] { guard case .string(let s) = v else { throw SceneError(path: "$.uid", message: "`uid` precisa ser texto") }; uid = s }
-        if let v = root["name"] { guard case .string(let s) = v else { throw SceneError(path: "$.name", message: "`name` precisa ser texto") }; name = s }
+        if let v = root["uid"] { guard case .string(let s) = v else { throw SceneError(path: "$.uid", message: "`uid` must be a string") }; uid = s }
+        if let v = root["name"] { guard case .string(let s) = v else { throw SceneError(path: "$.name", message: "`name` must be a string") }; name = s }
 
         var deps: [AssetRef] = []
         if let d = root["dependencies"] {
-            guard case .array(let list) = d else { throw SceneError(path: "$.dependencies", message: "precisa ser uma lista") }
+            guard case .array(let list) = d else { throw SceneError(path: "$.dependencies", message: "must be an array") }
             for (i, item) in list.enumerated() {
-                guard let a = AssetRef(json: item) else { throw SceneError(path: "$.dependencies[\(i)]", message: "esperado { \"uid\": …, \"path\": … }") }
+                guard let a = AssetRef(json: item) else { throw SceneError(path: "$.dependencies[\(i)]", message: "expected { \"uid\": …, \"path\": … }") }
                 deps.append(a)
             }
         }
@@ -78,13 +78,13 @@ extension SceneFile {
         var extra = JSONObject()
         let header: Set<String> = ["kind", "version", "uid", "name", "dependencies", "entities"]
         for (k, v) in root.members where !header.contains(k) { extra[k] = v }
-        if kind != "scene", let e = root["entities"] { extra["entities"] = e }   // só cena tem entidades
+        if kind != "scene", let e = root["entities"] { extra["entities"] = e }   // only scenes have entities
 
         var entities: [EntityRecord] = []
         if kind == "scene", let list = root["entities"] {
-            guard case .array(let items) = list else { throw SceneError(path: "$.entities", message: "precisa ser uma lista") }
+            guard case .array(let items) = list else { throw SceneError(path: "$.entities", message: "must be an array") }
             guard items.count <= limits.maxEntities else {
-                throw SceneError(path: "$.entities", message: "\(items.count) entidades passam do limite de \(limits.maxEntities)")
+                throw SceneError(path: "$.entities", message: "\(items.count) entities exceed the limit of \(limits.maxEntities)")
             }
             entities.reserveCapacity(items.count)
             for (i, item) in items.enumerated() { entities.append(try decodeEntity(item, at: i, limits: limits)) }
@@ -94,25 +94,25 @@ extension SceneFile {
 
     private static func decodeEntity(_ json: JSONValue, at i: Int, limits: SceneLimits) throws -> EntityRecord {
         let here = "$.entities[\(i)]"
-        guard case .object(let o) = json else { throw SceneError(path: here, message: "a entidade precisa ser um objeto") }
-        guard case .string(let id)? = o["id"], !id.isEmpty else { throw SceneError(path: here + ".id", message: "falta `id` (texto não vazio)") }
-        guard id.count <= limits.maxIDLength else { throw SceneError(path: here + ".id", message: "`id` com \(id.count) caracteres passa do limite de \(limits.maxIDLength)") }
+        guard case .object(let o) = json else { throw SceneError(path: here, message: "the entity must be an object") }
+        guard case .string(let id)? = o["id"], !id.isEmpty else { throw SceneError(path: here + ".id", message: "missing `id` (non-empty string)") }
+        guard id.count <= limits.maxIDLength else { throw SceneError(path: here + ".id", message: "`id` of \(id.count) characters exceeds the limit of \(limits.maxIDLength)") }
         var rec = EntityRecord(id: id)
-        if let v = o["name"] { guard case .string(let s) = v else { throw SceneError(path: "\(id)/name", message: "`name` precisa ser texto") }; rec.name = s }
+        if let v = o["name"] { guard case .string(let s) = v else { throw SceneError(path: "\(id)/name", message: "`name` must be a string") }; rec.name = s }
         if let v = o["parent"] {
             switch v {
             case .string(let s): rec.parent = s
             case .null: rec.parent = nil
-            default: throw SceneError(path: "\(id)/parent", message: "`parent` precisa ser o id do pai (texto)")
+            default: throw SceneError(path: "\(id)/parent", message: "`parent` must be the parent id (string)")
             }
         }
         if let c = o["components"] {
-            guard case .object(let comps) = c else { throw SceneError(path: "\(id)/components", message: "precisa ser um objeto") }
+            guard case .object(let comps) = c else { throw SceneError(path: "\(id)/components", message: "must be an object") }
             guard comps.count <= limits.maxComponentsPerEntity else {
-                throw SceneError(path: "\(id)/components", message: "\(comps.count) componentes passam do limite de \(limits.maxComponentsPerEntity)")
+                throw SceneError(path: "\(id)/components", message: "\(comps.count) components exceed the limit of \(limits.maxComponentsPerEntity)")
             }
             for (k, v) in comps.members {
-                guard case .object = v else { throw SceneError(path: "\(id)/\(k)", message: "o componente precisa ser um objeto de campos") }
+                guard case .object = v else { throw SceneError(path: "\(id)/\(k)", message: "the component must be an object of fields") }
             }
             rec.components = comps
         }
@@ -120,10 +120,10 @@ extension SceneFile {
         return rec
     }
 
-    // MARK: escrita
+    // MARK: Writing
 
-    /// Escrita canônica (ADR 0009): chaves na ordem de declaração do registro, **padrões omitidos**,
-    /// números na menor forma exata, folhas em uma linha. Desconhecidos são preservados.
+    /// Canonical output: keys in registry declaration order, default values omitted,
+    /// numbers in their shortest exact form, leaf objects on one line. Unknown data is preserved.
     public func write(registry: ComponentRegistry) -> [UInt8] {
         Array(text(registry: registry).utf8)
     }
@@ -132,7 +132,7 @@ extension SceneFile {
         JSONWriter(policy: .hybridCount(registry.leafFieldNames.union(Self.leafKeys), maxScalars: 4)).text(json(registry: registry))
     }
 
-    /// Chaves fixas do formato que são folhas.
+    /// Fixed format keys that are written as one-line leaves.
     static let leafKeys: Set<String> = ["uid", "path"]
 
     public func json(registry: ComponentRegistry) -> JSONValue {
@@ -161,7 +161,7 @@ extension SceneFile {
             var c = JSONObject()
             for (name, data) in e.components.members {
                 if let d = registry.descriptor(named: name), case .object(let fields) = data {
-                    c[d.name] = .object(Self.canonical(fields, for: d))   // alias vira o nome canônico
+                    c[d.name] = .object(Self.canonical(fields, for: d))   // an alias becomes the canonical name
                 } else {
                     c[name] = data
                 }
@@ -171,8 +171,8 @@ extension SceneFile {
         return .object(o)
     }
 
-    /// Campos do componente **com os padrões preenchidos** (o inverso de omitir): serve a quem lê o arquivo
-    /// e precisa de todos os valores (exportadores, inspetor).
+    /// Component fields with defaults filled in (the inverse of omitting them), for readers
+    /// that need every value (exporters, inspector).
     public static func canonicalFields(_ fields: JSONObject, for d: ComponentDescriptor) -> JSONObject {
         var out = JSONObject()
         for f in d.fields { out[f.name] = fields[f.name] ?? f.defaultValue.json }
@@ -187,22 +187,22 @@ extension SceneFile {
             if let parsed = f.parse(raw) {
                 if parsed != f.defaultValue { out[f.name] = f.canonicalJSON(parsed, raw: raw) }
             } else {
-                out[f.name] = raw   // inválido: preserva (o validador reclama)
+                out[f.name] = raw   // invalid: preserved (the validator reports it)
             }
         }
-        for (k, v) in fields.members where d.fieldIndex(k) == nil { out[k] = v }   // campos desconhecidos
+        for (k, v) in fields.members where d.fieldIndex(k) == nil { out[k] = v }   // unknown fields
         return out
     }
 }
 
 extension FieldDescriptor {
-    /// Interpreta o JSON do arquivo conforme o tipo. `entityRef` no arquivo é o **ID** (texto), não um `Entity`.
+    /// Interprets file JSON according to the field type. In the file an `entityRef` is an ID string, not an `Entity`.
     public func parse(_ raw: JSONValue) -> FieldValue? {
         switch type {
         case .entityRef:
             switch raw {
             case .null: return .entityRef(nil)
-            case .string, .object: return .string("\(raw)")   // forma válida; a resolução é a 2ª passada
+            case .string, .object: return .string("\(raw)")   // valid shape; resolution happens in the second pass
             default: return nil
             }
         case .enumeration:
@@ -219,7 +219,7 @@ extension FieldDescriptor {
 }
 
 extension ComponentRegistry {
-    /// Nomes de campo que ficam sempre em uma linha (vetores, cores, referências).
+    /// Field names always written on one line (vectors, colors, references).
     public var leafFieldNames: Set<String> {
         var s: Set<String> = []
         for d in descriptors { for f in d.fields where [.vec2, .color, .entityRef, .assetRef].contains(f.type) { s.insert(f.name) } }

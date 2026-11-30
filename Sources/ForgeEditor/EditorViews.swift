@@ -15,9 +15,9 @@ struct HierarchyView: View {
         }
         .toolbar {
             ToolbarItemGroup {
-                Button("Adicionar nó", systemImage: "plus") { model.showAddNode = true }.keyboardShortcut("a", modifiers: [.command, .shift])
-                Button("Duplicar", systemImage: "plus.square.on.square") { model.duplicateSelection() }.disabled(model.document.selection.isEmpty)
-                Button("Apagar", systemImage: "trash") { model.deleteSelection() }.disabled(model.document.selection.isEmpty)
+                Button("Add Node", systemImage: "plus") { model.showAddNode = true }.keyboardShortcut("a", modifiers: [.command, .shift])
+                Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateSelection() }.disabled(model.document.selection.isEmpty)
+                Button("Delete", systemImage: "trash") { model.deleteSelection() }.disabled(model.document.selection.isEmpty)
             }
         }
     }
@@ -26,8 +26,8 @@ struct HierarchyView: View {
         let kids = model.document.scene.children(of: id)
         let name = model.document.scene.entity(id)?.name ?? id
         let kind = model.document.nodeKind(of: id)
-        let label = name   // o tipo aparece no ícone e na dica
-        // arrastar e soltar: solta DENTRO da linha (a regra está em `EditorDocument.drop`, que impede ciclos)
+        let label = name   // the type shows in the icon and the tooltip
+        // Drag and drop: drops INSIDE the row (`EditorDocument.drop` holds the rule and prevents cycles).
         let row = Label(label, systemImage: kind?.icon ?? "circle.dashed")
             .help(kind.map { "\($0.name) — \($0.godotName ?? $0.category)" } ?? "")
             .draggable(id)
@@ -51,36 +51,36 @@ struct InspectorView: View {
                     HStack {
                         Label(kind.name, systemImage: kind.icon)
                         Spacer()
-                        Menu("Mudar tipo") {
+                        Menu("Change Type") {
                             ForEach(model.document.catalog.templates) { t in
                                 Button(t.name, systemImage: t.icon) { model.attempt { _ = try model.document.applyTemplate(t, to: id) } }
                             }
                         }.fixedSize()
                     }
                 }
-                TextField("Nome", text: Binding(get: { model.document.scene.entity(id)?.name ?? "" }, set: { n in model.attempt { try model.document.rename(id, to: n) } }))
+                TextField("Name", text: Binding(get: { model.document.scene.entity(id)?.name ?? "" }, set: { n in model.attempt { try model.document.rename(id, to: n) } }))
                 ForEach(model.document.inspector(for: id), id: \.component) { section in
                     Section(section.component) {
                         if section.isKnown {
                             ForEach(section.fields, id: \.name) { FieldRow(model: model, entity: id, component: section.component, field: $0) }
                         } else {
-                            Text("Componente desconhecido (somente leitura)").foregroundStyle(.secondary)
+                            Text("Unknown component (read-only)").foregroundStyle(.secondary)
                             Text(String(decoding: JSONWriter.write(section.raw ?? .null), as: UTF8.self)).font(.caption.monospaced())
                         }
                     }
                 }
-                Menu("Adicionar componente") {
+                Menu("Add Component") {
                     ForEach(model.document.availableComponents(for: id), id: \.self) { name in Button(name) { model.attempt { try model.document.addComponent(id, name) } } }
                 }
             }
             .formStyle(.grouped)
         } else {
-            ContentUnavailableView("Nada selecionado", systemImage: "cursorarrow.click")
+            ContentUnavailableView("Nothing selected", systemImage: "cursorarrow.click")
         }
     }
 }
 
-/// Uma linha do inspetor, gerada do tipo do campo (E.4): o editor não conhece componente nenhum de antemão.
+/// An inspector row generated from the field type; the editor knows no component in advance.
 struct FieldRow: View {
     @Bindable var model: EditorModel
     let entity: String
@@ -96,7 +96,7 @@ struct FieldRow: View {
             if field.readOnly { Text(display).foregroundStyle(.secondary) } else { editor }
             if field.isOverridden && !field.readOnly {
                 Button { model.attempt { try model.document.resetField(entity, component: component, field: field.name) } } label: { Image(systemName: "arrow.uturn.backward") }
-                    .buttonStyle(.borderless).help("Restaurar o padrão")
+                    .buttonStyle(.borderless).help("Reset to default")
             }
         }
     }
@@ -126,9 +126,9 @@ struct FieldRow: View {
         case .string:
             TextField("", text: Binding(get: { if case .string(let s) = field.value { s } else { "" } }, set: { set(.string($0)) })).multilineTextAlignment(.trailing)
         case .assetRef:
-            TextField("caminho", text: Binding(get: { AssetRef(json: field.value)?.path ?? "" }, set: { set($0.isEmpty ? .null : AssetRef(path: $0).json) }))
+            TextField("path", text: Binding(get: { AssetRef(json: field.value)?.path ?? "" }, set: { set($0.isEmpty ? .null : AssetRef(path: $0).json) }))
         case .entityRef:
-            TextField("id da entidade", text: Binding(get: { if case .string(let s) = field.value { s } else { "" } }, set: { set($0.isEmpty ? .null : .string($0)) }))
+            TextField("entity id", text: Binding(get: { if case .string(let s) = field.value { s } else { "" } }, set: { set($0.isEmpty ? .null : .string($0)) }))
         }
     }
 
@@ -161,7 +161,7 @@ extension EditorModel {
     func reloadRuntimeIfIdle() { if !playing { reloadRuntime() } }
 }
 
-/// Diálogo "Adicionar nó" (como o "Create New Node" do Godot): busca, categorias, descrição e criar.
+/// The "Add Node" dialog (like Godot's "Create New Node"): search, categories, description and create.
 struct AddNodeView: View {
     @Bindable var model: EditorModel
     @State private var query = ""
@@ -171,7 +171,7 @@ struct AddNodeView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            TextField("Buscar nó (nome, Godot, etiqueta)…", text: $query).textFieldStyle(.roundedBorder)
+            TextField("Search nodes (name, Godot, tag)…", text: $query).textFieldStyle(.roundedBorder)
             HSplitView {
                 List(selection: $selected) {
                     if query.isEmpty {
@@ -187,8 +187,8 @@ struct AddNodeView: View {
             }
             HStack {
                 Spacer()
-                Button("Cancelar") { model.showAddNode = false }.keyboardShortcut(.cancelAction)
-                Button("Criar") { if let t = chosen { model.addNode(t) } }.keyboardShortcut(.defaultAction).disabled(chosen == nil)
+                Button("Cancel") { model.showAddNode = false }.keyboardShortcut(.cancelAction)
+                Button("Create") { if let t = chosen { model.addNode(t) } }.keyboardShortcut(.defaultAction).disabled(chosen == nil)
             }
         }
         .padding()
@@ -208,14 +208,14 @@ struct AddNodeView: View {
         if let t = chosen {
             VStack(alignment: .leading, spacing: 8) {
                 Label(t.name, systemImage: t.icon).font(.headline)
-                if let g = t.godotName { Text("Equivalente no Godot: \(g)").font(.caption).foregroundStyle(.secondary) }
+                if let g = t.godotName { Text("Godot equivalent: \(g)").font(.caption).foregroundStyle(.secondary) }
                 Text(t.summary)
-                let extra = t.children.isEmpty ? [] : ["+ \(t.children.count) filho(s)"]
-                Text("Componentes: " + (t.components.map(\.0) + extra).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                let extra = t.children.isEmpty ? [] : ["+ \(t.children.count) child(ren)"]
+                Text("Components: " + (t.components.map(\.0) + extra).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
                 Spacer()
             }.frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            ContentUnavailableView("Escolha um nó", systemImage: "cursorarrow.click")
+            ContentUnavailableView("Choose a node", systemImage: "cursorarrow.click")
         }
     }
 }

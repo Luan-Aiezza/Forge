@@ -20,7 +20,7 @@ public enum AnimationTreeSystem {
             }
         }
 
-        /// Primeiro passo de um caminho mais curto (busca em largura) de `from` até `to`; `nil` se não há caminho.
+        /// First step of a shortest path (breadth-first search) from `from` to `to`; `nil` if there is none.
         func nextStep(from: String, to: String) -> String? {
             if from == to { return to }
             var queue = [(from, nil as String?)], seen: Set<String> = [from], i = 0
@@ -36,8 +36,8 @@ public enum AnimationTreeSystem {
         }
     }
 
-    /// Aplica `travel` e as transições `:auto`; troca a animação do `animationPlayer` apontado (reinicia em 0 e toca).
-    /// Chamar antes do `AnimationPlayerSystem`.
+    /// Applies `travel` and `:auto` transitions; switches the target `animationPlayer`'s animation (restarts at 0 and plays).
+    /// Call before `AnimationPlayerSystem`.
     public static func update(_ world: inout World) {
         var trees: [(Entity, AnimationTree)] = []
         world.forEach(AnimationTree.self) { e, t in trees.append((e, t)) }
@@ -50,12 +50,12 @@ public enum AnimationTreeSystem {
                 p.animation = anim; p.time = 0; p.playing = true; p.finished = false
                 world.insert(p, to: pe)
             }
-            if t.current.isEmpty, let first = t.states.split(separator: "\n").first?.split(separator: "=").first {   // estado inicial
+            if t.current.isEmpty, let first = t.states.split(separator: "\n").first?.split(separator: "=").first {   // initial state
                 t.current = first.trimmingCharacters(in: .whitespaces); enter(t.current); t.changed = true
             }
             if !t.travel.isEmpty {
                 if t.travel == t.current { t.travel = "" } else if machine.animation[t.travel] != nil {
-                    // sem transições declaradas, qualquer estado pode ser pedido; com elas, só por um caminho
+                    // with no declared transitions any state may be requested; otherwise only via a path
                     let step = machine.edges.isEmpty ? t.travel : machine.nextStep(from: t.current, to: t.travel)
                     if let step { t.current = step; enter(step); t.changed = true; if step == t.travel { t.travel = "" } } else { t.travel = "" }
                 } else { t.travel = "" }

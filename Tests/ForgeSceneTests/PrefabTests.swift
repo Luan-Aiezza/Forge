@@ -20,7 +20,7 @@ private func resolver(_ files: [String: String], strict: Bool = false) throws ->
     try r.register(Follow.self)
     let parsed = try files.mapValues { try SceneFile.read(Array($0.utf8)) }
     return PrefabResolver(registry: r, strict: strict) { a in
-        guard let s = parsed[a.path] else { throw SceneError(path: a.path, message: "não existe") }
+        guard let s = parsed[a.path] else { throw SceneError(path: a.path, message: "does not exist") }
         return s
     }
 }
@@ -53,22 +53,22 @@ private func scene(_ text: String) throws -> SceneFile { try SceneFile.read(Arra
         #expect(f.entities.map(\.id) == ["level", "enemy1", "enemy1/weapon", "enemy1/body", "enemy1/hat", "enemy2", "enemy2/body", "enemy2/weapon", "enemy2/shield"])
         #expect(f.entity("enemy1")?.parent == "level" && f.entity("enemy1/body")?.parent == "enemy1" && f.entity("enemy1/hat")?.parent == "enemy1/body")
         #expect(f.entity("enemy1")?.name == "Slime")
-        // a raiz mescla: posição da instância, raio do prefab
+        // The root merges: instance position, prefab radius
         #expect(f.entity("enemy1")?.components["transform"] == .object(JSONObject([("position", .array([.int(50), .int(60)]))])))
         #expect(f.entity("enemy1")?.components["collider"] != nil)
         #expect(f.entity("enemy1/body")?.components["sprite"] == .object(JSONObject([("tint", .array([.int(1), .float(0.4), .float(0.4), .float(0.5)])), ("z", .int(1))])))
         #expect(f.entity("enemy1/body")?.components["camera"] != nil && f.entity("enemy1/weapon")?.components["follow"] == nil)
         #expect(f.entity("enemy1/body")?.extra["tags"] == .array([.string("enemy")]))
-        // a 2ª instância não recebe nada da 1ª; referência interna acompanha a instância
+        // The second instance gets nothing from the first; the internal reference follows the instance
         #expect(f.entity("enemy2/body")?.components["camera"] == nil)
         #expect(f.entity("enemy2/weapon")?.components["follow"] == .object(JSONObject([("target", .string("enemy2/body"))])))
         #expect(f.entity("enemy1/shield") == nil)
-        // a saída é um documento válido
+        // The output is a valid document
         #expect(SceneValidator(registry: r.registry).validate(f).filter { $0.severity == .error }.isEmpty)
     }
 
     @Test func renamingABaseEntityKeepsOverrides() throws {
-        let renamed = slimeText.replacingOccurrences(of: "\"name\":\"Body\"", with: "\"name\":\"Corpo Novo\"")
+        let renamed = slimeText.replacingOccurrences(of: "\"name\":\"Body\"", with: "\"name\":\"New Body\"")
         let inst = #"{"kind":"scene","version":1,"entities":[{"id":"e","prefab":{"path":"p"},"overrides":[{"op":"set","target":{"entity":"body"},"path":"sprite.z","value":7}]}]}"#
         for text in [slimeText, renamed] {
             let f = try resolver(["p": text]).flatten(try scene(inst)).scene
@@ -89,24 +89,24 @@ private func scene(_ text: String) throws -> SceneFile { try SceneFile.read(Arra
     }
 
     @Test func cyclesDepthMissingPrefabAndMissingTargetsAreErrorsWithPathsAndPreserveData() throws {
-        // ciclo A → B → A
+        // Cycle A -> B -> A
         let a = #"{"kind":"scene","version":1,"entities":[{"id":"x","prefab":{"path":"b"}}]}"#
         let b = #"{"kind":"scene","version":1,"entities":[{"id":"y","prefab":{"path":"a"}}]}"#
         let cyc = try resolver(["a": a, "b": b]).flatten(try scene(#"{"kind":"scene","version":1,"entities":[{"id":"r","prefab":{"path":"a"}}]}"#))
-        #expect(cyc.diagnostics.contains { $0.severity == .error && $0.message.contains("ciclo de prefabs: a → b → a") })
-        // profundidade
+        #expect(cyc.diagnostics.contains { $0.severity == .error && $0.message.contains("prefab cycle: a → b → a") })
+        // Depth
         var files: [String: String] = [:]
         for i in 0..<12 { files["p\(i)"] = #"{"kind":"scene","version":1,"entities":[{"id":"n","prefab":{"path":"p\#(i + 1)"}}]}"# }
         files["p12"] = #"{"kind":"scene","version":1,"entities":[{"id":"leaf"}]}"#
         let deep = try resolver(files).flatten(try scene(#"{"kind":"scene","version":1,"entities":[{"id":"r","prefab":{"path":"p0"}}]}"#))
-        #expect(deep.diagnostics.contains { $0.message.contains("limite") })
-        // prefab ausente: tolerante guarda `prefab` e `overrides`; estrito é erro
+        #expect(deep.diagnostics.contains { $0.message.contains("limit") })
+        // Missing prefab: tolerant mode keeps `prefab` and `overrides`; strict mode reports an error
         let missing = #"{"kind":"scene","version":1,"entities":[{"id":"m","prefab":{"path":"nope"},"overrides":[{"op":"removeEntity","target":{"entity":"q"}}]}]}"#
         let tol = try resolver([:]).flatten(try scene(missing))
         #expect(tol.diagnostics.first?.severity == .warning && tol.diagnostics.first?.message.contains("MissingPrefab") == true)
         #expect(tol.scene.entity("m")?.extra["prefab"] != nil && tol.scene.entity("m")?.extra["overrides"] != nil)
         #expect(try resolver([:], strict: true).flatten(try scene(missing)).diagnostics.first?.severity == .error)
-        // alvo ausente
+        // Missing target
         let overrides = [
             #"{"op":"set","target":{"entity":"ghost"},"path":"sprite.z","value":1}"#,
             #"{"op":"set","target":{"entity":"body"},"path":"sprite.z","value":5}"#,
@@ -115,7 +115,7 @@ private func scene(_ text: String) throws -> SceneFile { try SceneFile.read(Arra
         let missText = #"{"kind":"scene","version":1,"entities":[{"id":"e","prefab":{"path":"p"},"overrides":["# + overrides + "]}]}"
         let miss = try resolver(["p": slimeText]).flatten(try scene(missText))
         #expect(miss.diagnostics.count == 2 && miss.diagnostics[0].path == "e/ghost" && miss.diagnostics[0].severity == .warning)
-        #expect(miss.scene.entity("e/body")?.components["sprite"] != nil, "um override ruim não impede os seguintes")
+        #expect(miss.scene.entity("e/body")?.components["sprite"] != nil, "a bad override does not block the following ones")
     }
 
     @Test func sceneInheritanceUsesTheSameMachinery() throws {
@@ -133,7 +133,7 @@ private func scene(_ text: String) throws -> SceneFile { try SceneFile.read(Arra
         #expect(g.scene.entity("tree")?.components["sprite"] == .object(JSONObject([("z", .int(8))])))
     }
 
-    /// Ao salvar o editor grava só o delta; reaplicar o delta à base reproduz a edição.
+    /// On save the editor writes only the delta; reapplying the delta to the base reproduces the edit.
     @Test func makeOverridesThenApplyReproducesTheEditedPrefab() throws {
         let res = try resolver(["p": slimeText])
         let base = try scene(slimeText)
@@ -153,13 +153,13 @@ private func scene(_ text: String) throws -> SceneFile { try SceneFile.read(Arra
             var counter = 0
             for _ in 0..<(1 + rng.next(8)) {
                 guard let c = DiffFuzzTests.randomEdit(edited, &rng, counter: &counter) else { continue }
-                // a raiz do prefab não pode ser removida nem trocar de pai; renomear mudaria a identidade
+                // The prefab root cannot be removed or reparented; renaming would change its identity
                 switch c {
                 case .destroy(let e) where e == "root": continue
                 case .reparent(let e, _, _) where e == "root": continue
                 case .rename: continue
-                case .setMeta: continue   // o nome da raiz pertence à instância; não há override de nome na ADR
-                case .spawn(let r, _) where r.parent == nil: continue   // outras raízes do prefab viram filhas da instância
+                case .setMeta: continue   // the root name belongs to the instance; there is no name override
+                case .spawn(let r, _) where r.parent == nil: continue   // other prefab roots become children of the instance
                 case .reparent(_, nil, _): continue
                 default: break
                 }
@@ -170,7 +170,7 @@ private func scene(_ text: String) throws -> SceneFile { try SceneFile.read(Arra
             let inst = try scene(#"{"kind":"scene","version":1,"entities":[{"id":"i","prefab":{"path":"p"},"overrides":"# + opsText + "}]}")
             let flat = res.flatten(inst)
             #expect(flat.diagnostics.filter { $0.severity >= .error }.isEmpty, "seed \(seed): \(flat.diagnostics)")
-            // volta aos ids locais para comparar com `edited`
+            // Map back to local ids to compare with `edited`
             func local(_ id: String) -> String { id == "i" ? "root" : String(id.dropFirst(2)) }
             let back = flat.scene.entities.map { e -> EntityRecord in var n = e; n.id = local(e.id); n.parent = e.parent.map(local); return n }
             #expect(norm(SceneFile(entities: back)) == norm(edited), "seed \(seed)")

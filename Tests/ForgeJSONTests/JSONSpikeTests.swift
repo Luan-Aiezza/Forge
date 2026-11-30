@@ -32,7 +32,7 @@ private struct RNG {
         #expect(NumberFormat.canonical(Float(0.1)) != NumberFormat.canonical(Double(Float(0.1))))
         #expect(NumberFormat.canonical(Double(Float(0.1))) == "0.10000000149011612")
         #expect(NumberFormat.canonical(Float(16777216)) == "16777216")
-        #expect(NumberFormat.canonical(Float(3.1415927)) == "3.1415927")   // Float.pi do Swift é o float abaixo: 3.1415925
+        #expect(NumberFormat.canonical(Float(3.1415927)) == "3.1415927")   // Swift's Float.pi is the float below: 3.1415925
         #expect(NumberFormat.canonical(Float.leastNonzeroMagnitude) == "1e-45")
         #expect(NumberFormat.canonical(Float.greatestFiniteMagnitude) == "3.4028235e38")
         #expect(NumberFormat.canonical(Float(-0.0)) == "0")
@@ -52,7 +52,7 @@ private struct RNG {
             let value = Float(bitPattern: UInt32(truncatingIfNeeded: rng.next()))
             guard value.isFinite, value != 0 else { continue }
             let text = NumberFormat.canonical(value)
-            #expect(Float(text) == value, "\(value) → \(text)")
+            #expect(Float(text) == value, "\(value) -> \(text)")
             let ours = NumberFormat.decompose("\(value.magnitude)")
             let oracle = NumberFormat.shortestByBruteForce(value)
             #expect(ours.digits == oracle.digits && ours.point == oracle.point, "\(value): \(ours) × \(oracle)")
@@ -68,7 +68,7 @@ private struct RNG {
             let value = Double(bitPattern: rng.next())
             guard value.isFinite, value != 0 else { continue }
             let text = NumberFormat.canonical(value)
-            #expect(Double(text) == value, "\(value) → \(text)")
+            #expect(Double(text) == value, "\(value) -> \(text)")
             let ours = NumberFormat.decompose("\(value.magnitude)")
             let oracle = NumberFormat.shortestByBruteForce(value)
             #expect(ours.digits == oracle.digits && ours.point == oracle.point, "\(value): \(ours) × \(oracle)")
@@ -88,7 +88,7 @@ private struct RNG {
     }
 
     @Test func floatTextPassesThroughADoubleParserUnchanged() {
-        // Componentes desconhecidos são preservados como texto de double; o texto de um Float não pode mudar.
+        // Unknown components are preserved as double text; a Float's text must not change.
         var rng = RNG(14)
         for _ in 0..<50_000 {
             let value = Float(bitPattern: UInt32(truncatingIfNeeded: rng.next()))
@@ -99,13 +99,13 @@ private struct RNG {
     }
 
     @Test func readingAFloatFromTextDiffersFromRoundingThroughDoubleSometimes() {
-        // Justifica guardar o texto: Float(texto) ≠ Float(Double(texto)) em casos reais de dupla arredondagem.
+        // Justifies storing the text: Float(text) != Float(Double(text)) in real double-rounding cases.
         var rng = RNG(15)
         var found: String?
         for _ in 0..<2_000_000 where found == nil {
             let base = Float(bitPattern: UInt32(truncatingIfNeeded: rng.next()))
             guard base.isFinite, base.magnitude > 1e-3, base.magnitude < 1e6 else { continue }
-            // Ponto médio entre dois floats vizinhos, com 17 dígitos: o caso clássico de dupla arredondagem.
+            // Midpoint between two neighboring floats, with 17 digits: the classic double-rounding case.
             let mid = (Double(base) + Double(base.nextUp)) / 2
             let text = String(format: "%.17g", mid)
             if let direct = Float(text), direct != Float(Double(text)!) { found = text }
@@ -121,7 +121,7 @@ private struct RNG {
 
     @Test func parsesAllValueKinds() throws {
         let v = try JSONParser.parse(#"{"a": [1, 2.5, "x", true, false, null, {}], "b": {"c": -3}}"#)
-        guard case .object(let o) = v, case .array(let a)? = o["a"] else { Issue.record("estrutura"); return }
+        guard case .object(let o) = v, case .array(let a)? = o["a"] else { Issue.record("structure"); return }
         #expect(a.count == 7 && a[0] == .number(JSONNumber(text: "1")) && a[1] == .number(JSONNumber(text: "2.5")))
         #expect(o.keys == ["a", "b"])
     }
@@ -140,7 +140,7 @@ private struct RNG {
         #expect(error("[1, 9223372036854775807]")?.path == "$[1]")
         #expect(error("99999999999999999999") != nil)
         #expect(try JSONParser.parse(#""9223372036854775807""#) == .string("9223372036854775807"))
-        // Com ponto ou expoente é double: sem a regra do inteiro.
+        // With a point or exponent it is a double: no integer rule.
         #expect(error("1e30") == nil && error("12345678901234567890.0") == nil)
     }
 
@@ -155,13 +155,13 @@ private struct RNG {
     }
 
     @Test(arguments: [
-        ("", "fim inesperado"), ("[1,]", "caractere inesperado"), ("{\"a\":1,}", "esperava chave"), ("[1 2]", "esperava ','"),
-        ("01", "zero à esquerda"), ("1.", "faltam dígitos"), ("1e", "faltam dígitos"), (".5", "caractere inesperado"),
-        ("+1", "caractere inesperado"), ("\"abc", "string sem fechar"), ("[1] x", "conteúdo depois"),
-        ("// c\n1", "caractere inesperado"), ("{'a':1}", "esperava chave"), ("\"\\x\"", "escape inválido"),
-        ("\"\\ud800\"", "substituto alto"), ("\"\\udc00\"", "substituto baixo"),
-        ("\"\\u12\"", "incompleto"), ("\"\\u12zz\"", "hexadecimal"),
-        ("tru", "esperava true"), ("{\"a\" 1}", "esperava ':'"), ("\"a\nb\"", "controle"), ("\"a\tb\"", "controle"),
+        ("", "unexpected end"), ("[1,]", "unexpected character"), ("{\"a\":1,}", "expected quoted key"), ("[1 2]", "expected ','"),
+        ("01", "leading zero"), ("1.", "missing digits"), ("1e", "missing digits"), (".5", "unexpected character"),
+        ("+1", "unexpected character"), ("\"abc", "unterminated string"), ("[1] x", "content after"),
+        ("// c\n1", "unexpected character"), ("{'a':1}", "expected quoted key"), ("\"\\x\"", "invalid escape"),
+        ("\"\\ud800\"", "high surrogate"), ("\"\\udc00\"", "low surrogate"),
+        ("\"\\u12\"", "incomplete"), ("\"\\u12zz\"", "hexadecimal"),
+        ("tru", "expected true"), ("{\"a\" 1}", "expected ':'"), ("\"a\nb\"", "control"), ("\"a\tb\"", "control"),
     ])
     func rejectsMalformedInput(input: String, fragment: String) {
         let e = error(input)
@@ -172,29 +172,29 @@ private struct RNG {
         #expect((try? JSONParser.parse([0xEF, 0xBB, 0xBF, 0x31])) == nil)
         #expect((try? JSONParser.parse([0x22, 0xFF, 0xFE, 0x22])) == nil)
         #expect((try? JSONParser.parse([0x22, 0xC0, 0x80, 0x22])) == nil)          // overlong
-        #expect((try? JSONParser.parse([0x22, 0xED, 0xA0, 0x80, 0x22])) == nil)    // substituto em UTF-8
+        #expect((try? JSONParser.parse([0x22, 0xED, 0xA0, 0x80, 0x22])) == nil)    // surrogate in UTF-8
     }
 
     @Test func duplicateKeysAreErrorsIncludingCanonicallyEquivalentOnes() {
         let e = error(#"{"a": 1, "b": 2, "a": 3}"#)
-        #expect(e?.message.contains("repetida") == true && e?.column == 18)
-        #expect(error("{\"\u{00E9}\": 1, \"e\u{0301}\": 2}")?.message.contains("repetida") == true)   // NFC × NFD
-        #expect(error(#"{"a": {"x": 1}, "b": {"x": 2}}"#) == nil)                                      // mesmas chaves em níveis diferentes
+        #expect(e?.message.contains("duplicate") == true && e?.column == 18)
+        #expect(error("{\"\u{00E9}\": 1, \"e\u{0301}\": 2}")?.message.contains("duplicate") == true)   // NFC × NFD
+        #expect(error(#"{"a": {"x": 1}, "b": {"x": 2}}"#) == nil)                                      // same keys at different levels
     }
 
     @Test func errorsCarryPathLineAndColumn() {
         let e = error("{\n  \"entities\": [\n    {\"pos\": [1, 2, x]}\n  ]\n}")
         #expect(e?.path == "$.entities[0].pos[2]" && e?.line == 3 && e?.column == 20, "\(String(describing: e))")
         let multibyte = error("{\"é\": [1, @]}")
-        #expect(multibyte?.column == 11, "colunas contam caracteres, não bytes: \(String(describing: multibyte))")
+        #expect(multibyte?.column == 11, "columns count characters, not bytes: \(String(describing: multibyte))")
     }
 
     @Test func depthLimit() {
         let ok = String(repeating: "[", count: 256) + String(repeating: "]", count: 256)
         #expect(error(ok) == nil)
         let tooDeep = String(repeating: "[", count: 257) + String(repeating: "]", count: 257)
-        #expect(error(tooDeep)?.message.contains("aninhamento") == true)
-        #expect(error(String(repeating: "[", count: 100_000)) != nil)     // não estoura a pilha
+        #expect(error(tooDeep)?.message.contains("nesting") == true)
+        #expect(error(String(repeating: "[", count: 100_000)) != nil)     // does not overflow the stack
     }
 
     @Test func stringEscapesDecode() throws {
@@ -218,7 +218,7 @@ private struct RNG {
     }
 
     @Test func widthPolicyInlinesAtExactlyTheLimit() throws {
-        // `{"k": "…"}` tem 9 caracteres além do conteúdo: 71 → 80 cabe, 72 → 81 não cabe.
+        // `{"k": "..."}` adds 9 characters beyond the content: 71 -> 80 fits, 72 -> 81 does not.
         let fits = String(repeating: "x", count: 71), over = String(repeating: "x", count: 72)
         #expect(try write(#"{"k": "\#(fits)"}"#) == "{\"k\": \"\(fits)\"}\n")
         #expect(try write(#"{"k": "\#(over)"}"#) == "{\n  \"k\": \"\(over)\"\n}\n")
@@ -306,7 +306,7 @@ private struct RNG {
             guard d.isFinite else { continue }
             let doc = JSONValue.array([.float(f), .double(d)])
             guard case .array(let items) = try JSONParser.parse(JSONWriter.write(doc)),
-                  case .number(let nf) = items[0], case .number(let nd) = items[1] else { Issue.record("forma"); return }
+                  case .number(let nf) = items[0], case .number(let nd) = items[1] else { Issue.record("shape"); return }
             #expect(nf.float == f || f == 0, "\(f)")
             #expect(nd.double == d || d == 0, "\(d)")
         }
@@ -320,7 +320,7 @@ private struct RNG {
     }
 
     @Test func stringsSurviveEveryScalarValue() throws {
-        // Todos os escalares Unicode (exceto substitutos) fazem ida e volta, módulo NFC.
+        // Every Unicode scalar (except surrogates) round-trips, modulo NFC.
         var scalars = String.UnicodeScalarView()
         for v in 0..<0x110000 where !(0xD800..<0xE000).contains(v) { scalars.append(UnicodeScalar(UInt32(v))!) }
         var index = scalars.startIndex
@@ -328,7 +328,7 @@ private struct RNG {
             let end = scalars.index(index, offsetBy: 5_000, limitedBy: scalars.endIndex) ?? scalars.endIndex
             let s = String(scalars[index..<end])
             let bytes = JSONWriter.write(.string(s))
-            guard case .string(let back) = try JSONParser.parse(bytes) else { Issue.record("forma"); return }
+            guard case .string(let back) = try JSONParser.parse(bytes) else { Issue.record("shape"); return }
             #expect(back.unicodeScalars.elementsEqual(s.precomposedStringWithCanonicalMapping.unicodeScalars))
             index = end
         }
@@ -355,7 +355,7 @@ private struct RNG {
     @Test func longerTextsStillGoThroughDouble() {
         #expect(NumberFormat.canonical(text: "0.10000000149011612") == "0.10000000149011612")
         #expect(NumberFormat.canonical(text: "0.30000000000000004") == "0.30000000000000004")
-        #expect(NumberFormat.canonical(text: "0.299999999999999999") == "0.3")        // 18 dígitos: o double é 0.3
+        #expect(NumberFormat.canonical(text: "0.299999999999999999") == "0.3")        // 18 digits: the double is 0.3
     }
 
     @Test func countBasedInlineDoesNotDependOnStringLength() throws {

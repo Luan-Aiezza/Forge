@@ -36,11 +36,11 @@ private let text = """
         #expect(sprite.tint == SIMD4(1, 0, 0, 0.5) && sprite.blend == .add && sprite.z == 3)
         #expect(w.get(Transform.self, for: b)?.rotation == 1.5 && w.get(Transform.self, for: b)?.scale == .one)
         #expect(w.parent(of: b) == root)
-        #expect(w.children(of: root) == [b, a], "ordem dos irmãos do arquivo")
+        #expect(w.children(of: root) == [b, a], "sibling order from the file")
         #expect(w.get(Follow.self, for: a)?.target == b && w.get(Follow.self, for: a)?.speed == 2.5)
         #expect(w.get(SceneIdentity.self, for: a) == SceneIdentity(id: "a", name: "A"))
         #expect(loaded.idByEntity[a] == "a")
-        // diagnósticos: componente desconhecido (aviso) e referência ausente (aviso); nada quebra
+        // Diagnostics: unknown component (warning) and missing reference (warning); nothing breaks
         #expect(loaded.diagnostics.contains { $0.path == "a/mystery" && $0.severity == .warning })
         let c = try #require(loaded.entityByID["c"])
         #expect(w.get(Follow.self, for: c)?.target == nil)
@@ -53,7 +53,7 @@ private let text = """
         var w = World()
         let l = SceneInstantiator.instantiate(s, registry: r, into: &w)
         #expect(w.get(Sprite.self, for: l.entityByID["a"]!) == Sprite())
-        #expect(l.diagnostics.count == 4)   // z, bogus, blend, id duplicado
+        #expect(l.diagnostics.count == 4)   // z, bogus, blend, duplicate id
         #expect(w.entityCount == 1)
     }
 
@@ -63,7 +63,7 @@ private let text = """
         var w = World()
         _ = SceneInstantiator.instantiate(scene, registry: r, into: &w)
         let snap = SceneSnapshot.capture(w, registry: r)
-        // o snapshot perde só o desconhecido ("mystery") e a referência ausente
+        // The snapshot loses only the unknown component ("mystery") and the missing reference
         #expect(snap.entities.map(\.id) == ["root", "b", "a", "c"])
         #expect(snap.entity("a")?.components["mystery"] == nil)
         let bytes = snap.write(registry: r)
@@ -71,7 +71,7 @@ private let text = """
         var w2 = World()
         let l2 = SceneInstantiator.instantiate(again, registry: r, into: &w2)
         #expect(l2.diagnostics.isEmpty)
-        #expect(SceneSnapshot.capture(w2, registry: r).write(registry: r) == bytes, "snapshot é ponto fixo")
+        #expect(SceneSnapshot.capture(w2, registry: r).write(registry: r) == bytes, "snapshot is a fixed point")
         #expect(w2.get(Follow.self, for: l2.entityByID["a"]!)?.target == l2.entityByID["b"])
     }
 
@@ -92,17 +92,17 @@ private let text = """
     @Test func childrenInheritParentsAndTransparentGapsAreSkipped() throws {
         var w = World()
         let root = w.spawn(Transform(position: SIMD2(100, 0), rotation: .pi / 2, scale: SIMD2(2, 2)))
-        let gap = w.spawn()                                  // sem Transform: transparente
+        let gap = w.spawn()                                  // no Transform: transparent
         let leaf = w.spawn(Transform(position: SIMD2(10, 0)))
         w.setParent(gap, to: root); w.setParent(leaf, to: gap)
         #expect(TransformSystem.propagate(&w) == 2)
-        // folha: gira 90° e escala 2 → (10,0) vira (0,20), mais a origem do pai (100,0)
+        // Leaf: rotates 90° and scales 2, so (10,0) becomes (0,20), plus the parent origin (100,0)
         let g = try #require(w.get(GlobalTransform.self, for: leaf)).matrix
         #expect(g.origin.isEqualApprox(SIMD2(100, 20)), "\(g.origin)")
         #expect(w.get(GlobalTransform.self, for: gap) == nil)
-        #expect(TransformSystem.propagate(&w) == 0, "nada mudou: nada é regravado")
-        w.insert(Transform(position: SIMD2(0, 0)), to: root)   // substitui o componente: rotação e escala voltam ao padrão
-        #expect(TransformSystem.propagate(&w) == 2, "mudar o pai atualiza os dois")
+        #expect(TransformSystem.propagate(&w) == 0, "nothing changed: nothing is rewritten")
+        w.insert(Transform(position: SIMD2(0, 0)), to: root)   // replaces the component: rotation and scale go back to defaults
+        #expect(TransformSystem.propagate(&w) == 2, "changing the parent updates both")
         #expect(try #require(w.get(GlobalTransform.self, for: leaf)).matrix.origin.isEqualApprox(SIMD2(10, 0)))
     }
 

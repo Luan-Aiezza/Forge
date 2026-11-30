@@ -12,22 +12,22 @@ import ForgeTesting
         let one = TextLayout.make(text: "Hello world", fontName: "Helvetica", size: 20, maxWidth: 0, align: .left)
         #expect(one.lines.count == 1 && one.width > 80 && one.height >= 20 && one.lines[0].glyphs.count == 11)
         let wrapped = TextLayout.make(text: "Hello world again and again", fontName: "Helvetica", size: 20, maxWidth: 110, align: .left)
-        #expect(wrapped.lines.count >= 3 && wrapped.lines.allSatisfy { $0.width <= 110.5 }, "nenhuma linha passa da largura")
+        #expect(wrapped.lines.count >= 3 && wrapped.lines.allSatisfy { $0.width <= 110.5 }, "no line exceeds the width")
         #expect(wrapped.height > one.height * 2.5)
         let hard = TextLayout.make(text: "a\n\nb", fontName: "Helvetica", size: 20, maxWidth: 0, align: .left)
-        #expect(hard.lines.count == 3 && hard.lines[1].glyphs.isEmpty, "linha em branco existe")
+        #expect(hard.lines.count == 3 && hard.lines[1].glyphs.isEmpty, "blank line exists")
         let centered = TextLayout.make(text: "ab", fontName: "Helvetica", size: 20, maxWidth: 200, align: .center)
         let right = TextLayout.make(text: "ab", fontName: "Helvetica", size: 20, maxWidth: 200, align: .right)
         let left = TextLayout.make(text: "ab", fontName: "Helvetica", size: 20, maxWidth: 200, align: .left)
         let w = left.lines[0].width
         #expect(abs(centered.lines[0].glyphs[0].x - (200 - w) / 2) < 1e-6 && abs(right.lines[0].glyphs[0].x - (200 - w)) < 1e-6 && left.lines[0].glyphs[0].x == 0)
-        #expect(TextLayout.make(text: "", fontName: "", size: 16, maxWidth: 0, align: .left).lines.count == 1, "texto vazio = uma linha vazia")
-        // tamanhos absurdos e fonte inexistente não quebram
-        _ = TextLayout.make(text: "x", fontName: "FonteQueNaoExiste", size: 1e9, maxWidth: 0, align: .left)
+        #expect(TextLayout.make(text: "", fontName: "", size: 16, maxWidth: 0, align: .left).lines.count == 1, "empty text = one empty line")
+        // absurd sizes and a nonexistent font do not break
+        _ = TextLayout.make(text: "x", fontName: "NonexistentFont", size: 1e9, maxWidth: 0, align: .left)
     }
 }
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct TextRenderTests {
     private func render(_ world: inout World, width: Int = 96, height: Int = 48) throws -> RGBAImage {
         let ctx = try #require(OffscreenContext())
@@ -52,8 +52,8 @@ struct TextRenderTests {
         _ = w.spawn(Transform(position: SIMD2(4, 4)), text("HI", color: SIMD4(1, 0, 0, 1)))
         let img = try render(&w)
         let b = try #require(bounds(img))
-        #expect(b.minX >= 4 && b.maxX < 40 && b.lit > 30, "texto perto da origem, com cobertura real")
-        for y in 0..<img.height { for x in 0..<img.width { #expect(img[x, y].g == 0 && img[x, y].b == 0, "só vermelho") } }
+        #expect(b.minX >= 4 && b.maxX < 40 && b.lit > 30, "text near the origin, with real coverage")
+        for y in 0..<img.height { for x in 0..<img.width { #expect(img[x, y].g == 0 && img[x, y].b == 0, "red only") } }
         var empty = World()
         _ = empty.spawn(Transform(), text(""))
         #expect(bounds(try render(&empty)) == nil)
@@ -67,8 +67,8 @@ struct TextRenderTests {
         let left = try inkLeft(text("HI", align: .left, maxWidth: 90), at: 2)
         let center = try inkLeft(text("HI", align: .center, maxWidth: 90), at: 2)
         let right = try inkLeft(text("HI", align: .right, maxWidth: 90), at: 2)
-        #expect(left < center && center < right && right > 60, "esquerda < centro < direita (\(left), \(center), \(right))")
-        #expect(try inkLeft(text("HI"), at: 20) - (try inkLeft(text("HI"), at: 2)) == 18, "mover a entidade move o texto, pixel a pixel")
+        #expect(left < center && center < right && right > 60, "left < center < right (\(left), \(center), \(right))")
+        #expect(try inkLeft(text("HI"), at: 20) - (try inkLeft(text("HI"), at: 2)) == 18, "moving the entity moves the text, pixel by pixel")
     }
 
     @Test func glyphAtlasIsReusedAcrossFrames() throws {
@@ -79,6 +79,6 @@ struct TextRenderTests {
         var first = RGBAImage(width: 1, height: 1), second = RGBAImage(width: 1, height: 1)
         first = try ctx.render(width: 96, height: 48) { _ = r.encode(world: &w, viewport: (96, 48), into: $0) }.image!
         second = try ctx.render(width: 96, height: 48) { _ = r.encode(world: &w, viewport: (96, 48), into: $0) }.image!
-        #expect(first == second, "segundo quadro idêntico: as páginas não foram corrompidas na reutilização")
+        #expect(first == second, "identical second frame: the pages were not corrupted on reuse")
     }
 }

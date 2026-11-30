@@ -2,21 +2,21 @@
 
 import Foundation
 
-/// `res://` (recursos do jogo, somente leitura: o pacote ou a raiz do projeto) e `user://` (dados do jogador:
-/// Application Support), como no Godot. Qualquer caminho que escape da raiz (`..`, absoluto) é recusado.
+/// `res://` (read-only game resources: the bundle or project root) and `user://` (player data:
+/// Application Support), as in Godot. Any path that escapes the root (`..`, absolute) is rejected.
 public struct AssetPaths: Sendable {
     public var resRoot: URL
     public var userRoot: URL
 
     public init(resRoot: URL, userRoot: URL) { self.resRoot = resRoot; self.userRoot = userRoot }
 
-    /// `user://` em `~/Library/Application Support/<appName>`.
+    /// `user://` maps to `~/Library/Application Support/<appName>`.
     public static func standard(resRoot: URL, appName: String) -> AssetPaths {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return AssetPaths(resRoot: resRoot, userRoot: support.appendingPathComponent(appName))
     }
 
-    /// `res://a/b.png`, `user://save.json` ou caminho relativo à raiz do projeto (= `res://`). `nil` se inválido.
+    /// Accepts `res://a/b.png`, `user://save.json` or a project-root-relative path (same as `res://`). `nil` if invalid.
     public func resolve(_ path: String) -> URL? {
         var root = resRoot, rest = Substring(path)
         if rest.hasPrefix("res://") {
@@ -32,9 +32,9 @@ public struct AssetPaths: Sendable {
     }
 }
 
-/// Cache **fraco** de assets (3.4a): enquanto alguém segura o objeto ele é compartilhado; quando o último dono o solta, o
-/// próximo `load` carrega de novo (como o `ResourceCache` do Godot). Carregas simultâneas do mesmo caminho rodam o
-/// carregador **uma vez**.
+/// Weak asset cache: while anyone holds the object it is shared; once the last owner releases it, the
+/// next `load` loads it again (like Godot's `ResourceCache`). Concurrent loads of the same path run the
+/// loader once.
 public final class AssetStore<Asset: AnyObject & Sendable>: @unchecked Sendable {
     private final class Weak { weak var value: Asset?; init(_ v: Asset) { value = v } }
     private let lock = NSLock()
@@ -45,7 +45,7 @@ public final class AssetStore<Asset: AnyObject & Sendable>: @unchecked Sendable 
 
     public init(loader: @escaping @Sendable (String) -> Asset?) { self.loader = loader }
 
-    /// Quantos assets ainda estão vivos no cache.
+    /// Number of assets still alive in the cache.
     public var aliveCount: Int { lock.lock(); defer { lock.unlock() }; return cache.values.filter { $0.value != nil }.count }
 
     public func cached(_ path: String) -> Asset? { lock.lock(); defer { lock.unlock() }; return cache[path]?.value }
@@ -56,13 +56,13 @@ public final class AssetStore<Asset: AnyObject & Sendable>: @unchecked Sendable 
         lock.unlock()
         guard let loaded = loader(path) else { return nil }
         lock.lock(); defer { lock.unlock() }
-        if let raced = cache[path]?.value { return raced }   // outra thread terminou antes: fica com a dela
+        if let raced = cache[path]?.value { return raced }   // another thread finished first: keep its result
         loads += 1
         cache[path] = Weak(loaded)
         return loaded
     }
 
-    /// Carga fora da thread de quem chama; vários pedidos do mesmo caminho compartilham a mesma tarefa.
+    /// Loads off the caller's thread; concurrent requests for the same path share one task.
     public func loadAsync(_ path: String) async -> Asset? {
         if let hit = cached(path) { return hit }
         let task = sharedTask(for: path)

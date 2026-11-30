@@ -3,7 +3,7 @@
 import Testing
 @testable import ForgeCore
 
-/// Gera uma sequência pseudoaleatória reproduzível (SplitMix64).
+/// Reproducible pseudo-random sequence (SplitMix64).
 struct SplitMix64: RandomNumberGenerator {
     var state: UInt64
     init(seed: UInt64) { state = seed }
@@ -29,7 +29,7 @@ struct SplitMix64: RandomNumberGenerator {
     }
 
     @Test func fastDisplayDoesNotAlternateMoreThanOneStep() {
-        // 144 Hz de tela com física a 60 Hz: o regularizador mantém 0 ou 1 passo por quadro.
+        // 144 Hz display with 60 Hz physics: the regularizer keeps 0 or 1 step per frame.
         var clock = FixedStepClock()
         let frames = run(&clock, deltas: Array(repeating: 1.0 / 144, count: 1440))
         #expect(frames.allSatisfy { $0.physicsSteps <= 1 })
@@ -38,16 +38,16 @@ struct SplitMix64: RandomNumberGenerator {
     }
 
     @Test func slowDisplayRunsAStableNumberOfSteps() {
-        // 30 Hz de tela: 2 passos por quadro, sem oscilar entre 1 e 3.
+        // 30 Hz display: 2 steps per frame, without oscillating between 1 and 3.
         var clock = FixedStepClock()
         let frames = run(&clock, deltas: Array(repeating: 1.0 / 30, count: 300))
         #expect(frames.dropFirst(12).allSatisfy { $0.physicsSteps == 2 })
     }
 
     @Test func jitterRarelyChangesStepCountAndNeverDriftsFarFromRealTime() {
-        // 60 Hz com ±15% de variação por quadro, não correlacionada: o tempo acumulado anda como um
-        // passeio aleatório. O regularizador mantém 1 passo na imensa maioria dos quadros e só
-        // corrige (0 ou 2 passos) quando o desvio passa de meio passo (`jitterFix`).
+        // 60 Hz with +/-15% uncorrelated variation per frame: accumulated time behaves like a
+        // random walk. The regularizer keeps 1 step on the vast majority of frames and only
+        // corrects (0 or 2 steps) when the deviation exceeds half a step (`jitterFix`).
         var rng = SplitMix64(seed: 42)
         var clock = FixedStepClock()
         var real = 0.0
@@ -63,8 +63,8 @@ struct SplitMix64: RandomNumberGenerator {
             #expect(f.physicsSteps <= 2)
             worstDrift = max(worstDrift, abs(real - Double(steps) / 60) * 60)
         }
-        #expect(offFrames < 60)       // < 3% dos quadros
-        #expect(worstDrift < 1.5)     // o tempo simulado nunca se afasta mais que 1,5 passo do real
+        #expect(offFrames < 60)       // < 3% of frames
+        #expect(worstDrift < 1.5)     // simulated time never strays more than 1.5 steps from real time
     }
 
     @Test func fractionStaysInRangeAndStepsAreConserved() {
@@ -80,7 +80,7 @@ struct SplitMix64: RandomNumberGenerator {
             #expect(f.interpolationFraction >= 0 && f.interpolationFraction < 1 + 1e-9)
             #expect(f.processStep > 0)
         }
-        // O tempo simulado acompanha o tempo real a menos de um passo (sem descartes neste regime).
+        // Simulated time tracks real time to within a step (no discards in this regime).
         #expect(abs(Double(steps) / 60 - real) < 1.0 / 60 * 2)
     }
 
@@ -91,7 +91,7 @@ struct SplitMix64: RandomNumberGenerator {
         #expect(hitch.physicsSteps == 8)
         #expect(hitch.discardedSteps > 0)
         #expect(hitch.processStep < hitch.rawProcessStep)
-        // O quadro seguinte volta ao normal: não há espiral de recuperação.
+        // The next frame goes back to normal: no catch-up spiral.
         let next = clock.advance(realDelta: 1.0 / 60)
         #expect(next.physicsSteps <= 2)
         #expect(next.discardedSteps == 0)

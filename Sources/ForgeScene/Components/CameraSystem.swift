@@ -5,8 +5,8 @@ import ForgeCore
 import ForgeMath
 
 public enum CameraSystem {
-    /// Suaviza as câmeras com `smoothing > 0`: `smoothed` persegue a posição global com `1 − e^(−velocidade · dt)` por passo.
-    /// Chamar a cada passo fixo, depois de `TransformSystem.propagate`.
+    /// Smooths cameras with `smoothing > 0`: `smoothed` chases the global position by `1 − e^(−speed · dt)` per step.
+    /// Call every fixed step, after `TransformSystem.propagate`.
     public static func update(_ world: inout World, dt: Double) {
         var work: [(Entity, Camera)] = []
         world.forEach(Camera.self) { e, c in if c.current { work.append((e, c)) } }
@@ -23,7 +23,7 @@ public enum CameraSystem {
         }
     }
 
-    /// Centro efetivo da vista: posição (suavizada) + `offset`, presa aos limites quando `limitEnabled`.
+    /// Effective view center: (smoothed) position + `offset`, clamped to the limits when `limitEnabled`.
     public static func center(of c: Camera, position: SIMD2<Float>, viewport: SIMD2<Float>) -> SIMD2<Float> {
         var center = (c.smoothing > 0 && c.smoothedValid ? c.smoothed : position) + c.offset
         guard c.limitEnabled else { return center }

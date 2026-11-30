@@ -1,6 +1,6 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Retângulo alinhado aos eixos (porta de `Rect2`). Tamanho negativo é "invertido": use `abs`.
+/// Axis-aligned rectangle (port of `Rect2`). A negative size is "flipped": use `absolute`.
 public struct Rect2: Equatable, Sendable {
     public var position: Vector2
     public var size: Vector2
@@ -13,7 +13,7 @@ public struct Rect2: Equatable, Sendable {
     public var hasArea: Bool { size.x > 0 && size.y > 0 }
 
     public func contains(_ p: Vector2) -> Bool {
-        p.x >= position.x && p.y >= position.y && p.x < position.x + size.x && p.y < position.y + size.y   // fim exclusivo, como no Godot
+        p.x >= position.x && p.y >= position.y && p.x < position.x + size.x && p.y < position.y + size.y   // end is exclusive, like Godot
     }
     public func intersects(_ r: Rect2, includeBorders: Bool = false) -> Bool {
         if includeBorders {
@@ -28,7 +28,7 @@ public struct Rect2: Equatable, Sendable {
     public func encloses(_ r: Rect2) -> Bool {
         r.position.x >= position.x && r.position.y >= position.y && r.position.x + r.size.x <= position.x + size.x && r.position.y + r.size.y <= position.y + size.y
     }
-    /// Interseção; vazia (tamanho zero) se não se tocam.
+    /// Intersection; empty (zero size) if the rectangles do not touch.
     public func intersection(_ r: Rect2) -> Rect2 {
         guard intersects(r) else { return Rect2() }
         let p = Vector2(max(position.x, r.position.x), max(position.y, r.position.y))

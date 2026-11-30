@@ -1,13 +1,13 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Armazenamento type-erased de um tipo de componente (conjunto esparso).
+/// Type-erased storage for one component type.
 class StorageBase {
     func clone() -> StorageBase { fatalError("abstract") }
     func remove(_ entity: Entity) { fatalError("abstract") }
 }
 
-/// Conjunto esparso: `dense`/`owners` são arrays contíguos (iteração rápida, sem buracos);
-/// `sparse[entity.index]` aponta para o slot denso ou -1. Remoção por swap-with-last, O(1).
+/// Sparse set: `dense`/`owners` are contiguous arrays (fast iteration, no holes);
+/// `sparse[entity.index]` points to the dense slot or -1. Removal is O(1) swap-with-last.
 final class ComponentStorage<C: Component>: StorageBase {
     var dense: [C] = []
     var owners: [Entity] = []
@@ -20,7 +20,7 @@ final class ComponentStorage<C: Component>: StorageBase {
         let i = Int(entity.index)
         guard i < sparse.count else { return nil }
         let s = Int(sparse[i])
-        // Comparar o Entity inteiro rejeita handles de geração antiga.
+        // Comparing the whole Entity rejects stale-generation handles.
         guard s >= 0, owners[s] == entity else { return nil }
         return s
     }

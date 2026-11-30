@@ -1,11 +1,11 @@
-excluded: [.build, Fixtures, Sources/SKSProbe, Sources/MetalSpike, Sources/ECSSpike, Sources/SpriteSpike, Sources/ForgeRenderSpike, Sources/ForgeDisplaySpike, Sources/DisplaySpike, Sources/ForgeTextSpike, Sources/TextSpike, Sources/JSONSpike, Sources/ForgeLiveEditSpike, Sources/ForgeAudioSpike, Sources/sks-fixture-gen, Sources/InputSpike, Sources/ForgePhysics, Sources/PhysicsSpike]  # spikes descartáveis
-disabled_rules: [trailing_whitespace, trailing_comma, switch_case_alignment, optional_data_string_conversion]   # `switch` de uma linha em acessores; `String(decoding:)` sobre bytes que o leitor já validou
+excluded: [.build, Fixtures, Sources/SKSProbe, Sources/MetalSpike, Sources/ECSSpike, Sources/SpriteSpike, Sources/ForgeRenderSpike, Sources/ForgeDisplaySpike, Sources/DisplaySpike, Sources/ForgeTextSpike, Sources/TextSpike, Sources/JSONSpike, Sources/ForgeLiveEditSpike, Sources/ForgeAudioSpike, Sources/sks-fixture-gen, Sources/InputSpike, Sources/ForgePhysics, Sources/PhysicsSpike]  # experiments
+disabled_rules: [trailing_whitespace, trailing_comma, switch_case_alignment, optional_data_string_conversion]   # one-line `switch` in accessors; `String(decoding:)` on bytes the reader already validated
 line_length:
   warning: 200
   error: 260
   ignores_comments: true
   ignores_urls: true
-cyclomatic_complexity:   # leitores, importadores e validadores são tabelas de casos por natureza
+cyclomatic_complexity:   # readers, importers and validators are case tables by nature
   warning: 25
   error: 60
   ignores_case_statements: true
@@ -16,5 +16,5 @@ large_tuple:
   warning: 4
   error: 6
 identifier_name:
-  min_length: 1      # i, j, e, x, y são idiomáticos em matemática/ECS
+  min_length: 1      # i, j, e, x, y are idiomatic in math/ECS code
   excluded: [dt]

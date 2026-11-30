@@ -2,17 +2,17 @@
 
 import Foundation
 
-/// Uma fonte que aciona uma ação.
+/// A source that triggers an action.
 public enum ActionBinding: Hashable, Sendable {
     case key(PhysicalKey)
     case gamepadButton(GamepadButton)
-    /// `direction`: -1 ou +1; o eixo só conta quando inclinado nesse sentido.
+    /// `direction`: -1 or +1; the axis only counts when tilted in that direction.
     case gamepadAxis(GamepadAxis, direction: Int)
 }
 
 public struct ActionDefinition: Sendable {
     public var bindings: [ActionBinding]
-    /// Padrão 0,2 (`InputMap::DEFAULT_DEADZONE`, `core/input/input_map.h:55`).
+    /// Default 0.2 (`InputMap::DEFAULT_DEADZONE`, `core/input/input_map.h:55`).
     public var deadzone: Float
 
     public init(_ bindings: [ActionBinding], deadzone: Float = 0.2) {
@@ -21,17 +21,17 @@ public struct ActionDefinition: Sendable {
     }
 }
 
-/// Em que ponto do quadro o jogo consulta. Decide qual carimbo vale para `justPressed`/`justReleased`.
+/// At which point in the frame the game queries. Decides which stamp applies to `justPressed`/`justReleased`.
 public enum QueryPhase: Sendable {
     case fixedUpdate(frame: UInt64)
     case update(frame: UInt64)
 }
 
-/// De onde o `flush` é chamado, para calcular os carimbos de quadro (ver `InputState.flush`).
+/// Where `flush` is called from, used to compute frame stamps (see `InputState.flush`).
 public enum FlushPoint: Sendable {
-    /// Início de um passo fixo (`Simulation.onFixedPrepare`, **depois** de `physicsFrames += 1`): "agile flushing" do Godot.
+    /// Start of a fixed step (`Simulation.onFixedPrepare`, **after** `physicsFrames += 1`): Godot's "agile flushing".
     case beforeFixedStep(physicsFrame: UInt64, completedProcessFrames: UInt64)
-    /// Início do `update` (já com `processFrames += 1`), depois de todos os passos fixos do quadro.
+    /// Start of `update` (already with `processFrames += 1`), after all of the frame's fixed steps.
     case beforeUpdate(completedPhysicsFrames: UInt64, processFrame: UInt64)
 
     var stamps: (physics: UInt64, process: UInt64) {
@@ -42,16 +42,16 @@ public enum FlushPoint: Sendable {
     }
 }
 
-/// Estado de entrada consultado pelo jogo. Port do modelo de `Input` + `InputMap` do Godot
-/// (`core/input/input.cpp`): conjuntos de teclas físicas, estados de ação com **carimbo de quadro** de
-/// pressionada/solta separados para física e processo, força com zona morta e liberação ao perder o foco.
+/// Input state queried by the game. Port of Godot's `Input` + `InputMap` model (`core/input/input.cpp`):
+/// sets of physical keys, action states with separate pressed/released **frame stamps** for physics and
+/// process, strength with deadzone, and release on focus loss.
 ///
-/// "Só dá para reagir ao evento no **próximo** passo fixo" (comentário de `input.cpp:1114`): por isso o carimbo de
-/// física é o do passo seguinte ao momento do `flush`, e o de processo é o do `update` seguinte.
+/// "An event can only be reacted to on the **next** fixed step" (comment at `input.cpp:1114`): hence the physics
+/// stamp is that of the step after the `flush`, and the process stamp is that of the next `update`.
 public struct InputState: Sendable {
     private struct Action {
         var definition: ActionDefinition
-        /// Força bruta por fonte (tecla = 1; eixo = |valor| no sentido certo; botão analógico = valor).
+        /// Raw strength per source (key = 1; axis = |value| in the right direction; analog button = value).
         var sources: [ActionBinding: Float] = [:]
         var pressed = false
         var strength: Float = 0
@@ -66,12 +66,12 @@ public struct InputState: Sendable {
     public private(set) var connectedGamepads: [Int: String] = [:]
     public private(set) var hasFocus = true
     public private(set) var pendingText = ""
-    /// Rolagem vertical acumulada desde a última `takeScroll()` (positivo = conteúdo sobe).
+    /// Accumulated vertical scroll since the last `takeScroll()` (positive = content moves up).
     public private(set) var pendingScroll = 0.0
     public private(set) var markedText: String?
     public private(set) var mousePosition = (x: 0.0, y: 0.0)
     public private(set) var mouseButtonsDown: Set<UInt8> = []
-    /// Eventos que pediram para soltar tudo (perda de foco) e quantas ações foram soltas por isso.
+    /// Events that asked to release everything (focus loss), and how many actions were released by it.
     public private(set) var releasedByFocusLoss = 0
 
     private var actions: [String: Action] = [:]
@@ -82,15 +82,15 @@ public struct InputState: Sendable {
         actions[name] = Action(definition: definition)
     }
 
-    // MARK: consultas
+    // MARK: queries
 
     public func isKeyDown(_ key: PhysicalKey) -> Bool { physicalKeysDown.contains(key) }
     public func isPressed(_ action: String) -> Bool { actions[action]?.pressed ?? false }
     public func strength(_ action: String) -> Float { actions[action]?.strength ?? 0 }
     public func rawStrength(_ action: String) -> Float { actions[action]?.rawStrength ?? 0 }
 
-    /// Verdadeiro no (único) passo/quadro seguinte à pressão. Como no Godot, **não** exige que a ação ainda esteja
-    /// pressionada: um toque que subiu antes do passo continua contando (`legacy_just_pressed_behavior = false`).
+    /// True on the (single) step/frame after the press. As in Godot, it does **not** require the action to still be
+    /// pressed: a tap released before the step still counts (`legacy_just_pressed_behavior = false`).
     public func justPressed(_ action: String, _ phase: QueryPhase) -> Bool {
         guard let a = actions[action] else { return false }
         switch phase {
@@ -107,21 +107,21 @@ public struct InputState: Sendable {
         }
     }
 
-    /// Rolagem acumulada desde a última chamada.
+    /// Scroll accumulated since the last call.
     public mutating func takeScroll() -> Double {
         defer { pendingScroll = 0 }
         return pendingScroll
     }
 
-    /// Texto digitado desde a última chamada.
+    /// Text typed since the last call.
     public mutating func takeText() -> String {
         defer { pendingText = "" }
         return pendingText
     }
 
-    // MARK: entrega
+    // MARK: delivery
 
-    /// Aplica os eventos drenados da `InputBuffer`. Chamar em pontos fixos do quadro (ADR 0015).
+    /// Applies the events drained from `InputBuffer`. Call at fixed points in the frame.
     public mutating func flush(_ events: [InputEvent], at point: FlushPoint) {
         let stamps = point.stamps
         for event in events { apply(event, stamps) }
@@ -167,7 +167,7 @@ public struct InputState: Sendable {
         }
     }
 
-    /// Atualiza a força de uma fonte em todas as ações que a usam e recalcula `pressed`/`strength`.
+    /// Updates a source's strength in every action that uses it and recomputes `pressed`/`strength`.
     private mutating func setSource(_ binding: ActionBinding, _ raw: Float, _ stamps: (physics: UInt64, process: UInt64)) {
         for name in actions.keys where actions[name]!.definition.bindings.contains(binding) {
             actions[name]!.sources[binding] = raw
@@ -184,7 +184,7 @@ public struct InputState: Sendable {
             let value = a.sources[binding] ?? 0
             raw = max(raw, value)
             let isAxis: Bool = { if case .gamepadAxis = binding { return true } else { return false } }()
-            let dz = isAxis ? a.definition.deadzone : 0     // teclas e botões não têm zona morta
+            let dz = isAxis ? a.definition.deadzone : 0     // keys and buttons have no deadzone
             guard value > 0, value >= dz else { continue }
             pressed = true
             let s: Float = dz >= 1 ? 1 : min(max((value - dz) / (1 - dz), 0), 1)
@@ -209,7 +209,7 @@ public struct InputState: Sendable {
         for name in actions.keys { refresh(name, stamps) }
     }
 
-    /// Perda de foco: solta teclas, botões, eixos e ações (`Input::release_pressed_events`, `input.cpp:1705`).
+    /// Focus loss: releases keys, buttons, axes and actions (`Input::release_pressed_events`, `input.cpp:1705`).
     private mutating func releaseAll(_ stamps: (physics: UInt64, process: UInt64)) {
         physicalKeysDown.removeAll()
         mouseButtonsDown.removeAll()

@@ -25,13 +25,13 @@ import Testing
     }
 
     @Test func goesAroundWall() {
-        // 3×3: parede (id 1) no meio da coluna central, exceto embaixo
+        // 3x3: wall (id 1) in the middle of the center column, except at the bottom
         let csv = "0,1,0\n0,1,0\n0,0,0"
         var (w, a) = scene(csv: csv, agentAt: SIMD2(5, 5), target: SIMD2(25, 5))
         NavigationSystem.update(&w, dt: 0.1)
         let n = w.get(NavigationAgent.self, for: a)!
         #expect(n.reachable && !n.finished)
-        #expect(n.nextPosition == SIMD2(5, 15))   // desce, não atravessa a parede
+        #expect(n.nextPosition == SIMD2(5, 15))   // goes down, does not cross the wall
     }
 
     @Test func unreachableAndArrived() {
@@ -103,7 +103,7 @@ import Testing
     }
 
     @Test func linkConnectsRegionsSeparatedByAWall() throws {
-        var (w, reg) = world(csv: "0,1,0\n0,1,0\n0,1,0")   // parede de ponta a ponta
+        var (w, reg) = world(csv: "0,1,0\n0,1,0\n0,1,0")   // wall from end to end
         let a = agent(&w, region: reg, from: SIMD2(5, 5), to: SIMD2(25, 5))
         NavigationSystem.update(&w, dt: 0.1)
         #expect(w.get(NavigationAgent.self, for: a)?.reachable == false)
@@ -112,19 +112,19 @@ import Testing
         TransformSystem.propagate(&w)
         NavigationSystem.update(&w, dt: 0.1)
         let n = try #require(w.get(NavigationAgent.self, for: a))
-        #expect(n.reachable && n.nextPosition == SIMD2(25, 5), "o atalho leva direto ao outro lado")
+        #expect(n.reachable && n.nextPosition == SIMD2(25, 5), "the shortcut leads straight to the other side")
     }
 
     @Test func obstaclesBlockTheCellsAroundThem() throws {
         var (w, reg) = world(csv: "0,0,0\n0,0,0\n0,0,0")
         let a = agent(&w, region: reg, from: SIMD2(5, 15), to: SIMD2(25, 15))
         var o = NavigationObstacle(); o.radius = 6
-        let obstacle = w.spawn(Transform(position: SIMD2(15, 15)), o)   // bloqueia o centro
+        let obstacle = w.spawn(Transform(position: SIMD2(15, 15)), o)   // blocks the center
         TransformSystem.propagate(&w)
         NavigationSystem.update(&w, dt: 0.1)
         let n = try #require(w.get(NavigationAgent.self, for: a))
-        #expect(n.reachable && n.nextPosition != SIMD2(15, 15), "contorna o obstáculo (próximo ponto \(n.nextPosition))")
-        o.radius = 40   // cobre tudo
+        #expect(n.reachable && n.nextPosition != SIMD2(15, 15), "goes around the obstacle (next point \(n.nextPosition))")
+        o.radius = 40   // covers everything
         w.insert(o, to: obstacle)
         NavigationSystem.update(&w, dt: 0.1)
         #expect(w.get(NavigationAgent.self, for: a)?.reachable == false)

@@ -6,8 +6,8 @@ import ForgeMath
 import ForgeScene
 import Metal
 
-/// Converte `Text` em instâncias de sprite usando o atlas de glifos (S3): páginas `r8Unorm` com swizzle
-/// `(1,1,1,r)` para usar o **mesmo shader** do sprite (cor sólida × cobertura), e RGBA pré-multiplicado para emoji.
+/// Converts `Text` into sprite instances using the glyph atlas: `r8Unorm` pages with swizzle
+/// `(1,1,1,r)` so the same sprite shader works (solid color * coverage), and premultiplied RGBA for emoji.
 final class TextPainter {
     private struct LayoutKey: Hashable { var text: String; var font: String; var size: Float; var maxWidth: Float; var align: String }
     private let device: MTLDevice
@@ -31,13 +31,13 @@ final class TextPainter {
         let name = URL(fileURLWithPath: t.font.path).deletingPathExtension().lastPathComponent
         let key = LayoutKey(text: t.text, font: t.font.isNone ? "" : name, size: t.size, maxWidth: t.maxWidth, align: t.align.rawValue)
         if let l = layouts[key] { return l }
-        if layouts.count > 512 { layouts.removeAll() }   // limite simples do cache
+        if layouts.count > 512 { layouts.removeAll() }   // simple cache cap
         let l = TextLayout.make(text: t.text, fontName: key.font, size: Double(t.size), maxWidth: Double(t.maxWidth), align: t.align)
         layouts[key] = l
         return l
     }
 
-    /// Garante a textura da página e devolve seu id no `SpriteRenderer`.
+    /// Ensures the page texture exists and returns its id in the `SpriteRenderer`.
     private func texture(forPage index: Int, sprites: SpriteRenderer) -> Int {
         let page = atlas.pages[index]
         if pageBase[index] == nil {
@@ -58,7 +58,7 @@ final class TextPainter {
         return pageID[index]!
     }
 
-    /// Instâncias do texto na ordem de desenho; o `transform` leva o canto superior esquerdo do bloco ao mundo.
+    /// Instances of the text in draw order; `transform` maps the block's top-left corner to the world.
     func emit(_ t: Text, _ m: Transform2D, sprites: SpriteRenderer, into emit: (SpriteInstance, SpriteState) -> Void) {
         guard !t.text.isEmpty else { return }
         let l = layout(t)
@@ -76,7 +76,7 @@ final class TextPainter {
                 batch.append((inst, e.page, e.isColor))
             }
         }
-        // sobe as páginas alteradas antes de desenhar
+        // upload the changed pages before drawing
         for i in atlas.pages.indices where atlas.pages[i].dirty {
             _ = texture(forPage: i, sprites: sprites)
             let p = atlas.pages[i]

@@ -3,10 +3,10 @@
 import Foundation
 import ImageIO
 
-/// Imagem RGBA de 8 bits por canal, **alpha reto** (não pré-multiplicado).
+/// 8-bit-per-channel RGBA image with **straight** (non-premultiplied) alpha.
 ///
-/// Convenção (ADR 0014): `pixels` guarda as linhas **de cima para baixo**, então `(0, 0)` é o canto
-/// superior esquerdo e o eixo Y cresce para baixo, igual ao espaço de tela do Forge.
+/// `pixels` stores rows **top to bottom**, so `(0, 0)` is the top-left corner and Y grows downward,
+/// like Forge screen space.
 public struct RGBAImage: Equatable, Sendable {
     public struct Pixel: Equatable, Sendable {
         public var r: UInt8, g: UInt8, b: UInt8, a: UInt8
@@ -17,12 +17,12 @@ public struct RGBAImage: Equatable, Sendable {
 
     public let width: Int
     public let height: Int
-    /// `width · height · 4` bytes, ordem R, G, B, A.
+    /// `width * height * 4` bytes in R, G, B, A order.
     public private(set) var pixels: [UInt8]
 
     public init(width: Int, height: Int, pixels: [UInt8]) {
-        precondition(width > 0 && height > 0, "RGBAImage: dimensões devem ser positivas")
-        precondition(pixels.count == width * height * 4, "RGBAImage: \(pixels.count) bytes para \(width)x\(height)")
+        precondition(width > 0 && height > 0, "RGBAImage: dimensions must be positive")
+        precondition(pixels.count == width * height * 4, "RGBAImage: \(pixels.count) bytes for \(width)x\(height)")
         self.width = width
         self.height = height
         self.pixels = pixels
@@ -48,7 +48,7 @@ public struct RGBAImage: Equatable, Sendable {
     }
 
     private func offset(_ x: Int, _ y: Int) -> Int {
-        precondition(x >= 0 && x < width && y >= 0 && y < height, "RGBAImage: (\(x), \(y)) fora de \(width)x\(height)")
+        precondition(x >= 0 && x < width && y >= 0 && y < height, "RGBAImage: (\(x), \(y)) outside \(width)x\(height)")
         return (y * width + x) * 4
     }
 }
@@ -59,16 +59,14 @@ public enum ImageFileError: Error, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .encodingFailed: "falha ao codificar PNG"
-        case .decodingFailed(let why): "falha ao decodificar PNG: \(why)"
+        case .encodingFailed: "failed to encode PNG"
+        case .decodingFailed(let why): "failed to decode PNG: \(why)"
         }
     }
 }
 
-// MARK: - PNG
-
 extension RGBAImage {
-    /// Codifica em PNG de 8 bits, RGBA, alpha reto, marcado como sRGB (sem conversão de cor).
+    /// Encodes as 8-bit RGBA PNG with straight alpha, tagged sRGB (no color conversion).
     public func pngData() throws -> Data {
         guard let provider = CGDataProvider(data: Data(pixels) as CFData),
               let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -88,12 +86,12 @@ extension RGBAImage {
         return data as Data
     }
 
-    /// Decodifica um PNG. Quando o arquivo já está em RGBA8 com alpha reto os bytes são copiados
-    /// sem conversão; qualquer outro formato é redesenhado em sRGB (e desfaz a pré-multiplicação).
+    /// Decodes a PNG. RGBA8 with straight alpha is copied as-is; any other format is redrawn in
+    /// sRGB and un-premultiplied.
     public init(pngData: Data) throws {
         guard let source = CGImageSourceCreateWithData(pngData as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else { throw ImageFileError.decodingFailed("dados inválidos") }
+        else { throw ImageFileError.decodingFailed("invalid data") }
         let width = image.width, height = image.height
 
         if image.bitsPerComponent == 8, image.bitsPerPixel == 32, image.alphaInfo == .last,
@@ -107,14 +105,14 @@ extension RGBAImage {
             return
         }
 
-        // Caminho geral: desenhar em RGBA pré-multiplicado e desfazer.
+        // General path: draw into premultiplied RGBA, then undo the premultiplication.
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                 space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { throw ImageFileError.decodingFailed("sem contexto de desenho") }
+        else { throw ImageFileError.decodingFailed("no drawing context") }
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let base = context.data else { throw ImageFileError.decodingFailed("sem dados") }
+        guard let base = context.data else { throw ImageFileError.decodingFailed("no data") }
         let buffer = UnsafeBufferPointer(start: base.assumingMemoryBound(to: UInt8.self), count: width * height * 4)
         var bytes = Array(buffer)
         for i in stride(from: 0, to: bytes.count, by: 4) where bytes[i + 3] != 0 && bytes[i + 3] != 255 {

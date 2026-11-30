@@ -3,24 +3,24 @@
 import ForgeCore
 import ForgeMath
 
-/// Aparência/comportamento do `button`: botão comum, `CheckBox` (liga/desliga sozinho), `TextureButton` (desenha `texture` em vez da caixa)
-/// `OptionButton` (cada clique avança `selected` pelas linhas de `options`) e `MenuButton` (abre uma lista de `options` abaixo; escolher
-/// uma linha define `selected` e liga `pressed` por um passo).
+/// Look/behavior of `button`: plain button, `CheckBox` (toggles by itself), `TextureButton` (draws `texture` instead of the box),
+/// `OptionButton` (each click advances `selected` through the lines of `options`) and `MenuButton` (opens a list of `options` below; choosing
+/// a line sets `selected` and raises `pressed` for one step).
 public enum ButtonStyle: String, FieldEnum { case button, checkBox, textureButton, optionButton, menuButton, link }
 
 public enum ContainerLayout: String, FieldEnum { case vertical, horizontal, grid, center, flow }
 
-/// Botão (`Button`): caixa de `size` pixels **centrada** na entidade com `text`. `hover`/`down` são saídas; `pressed` vale `true`
-/// por um passo ao soltar sobre o botão (use `onFramePoint`/leitura do componente). Com `toggle`, `isOn` alterna a cada clique.
+/// Button (`Button`): box of `size` pixels **centered** on the entity with `text`. `hover`/`down` are outputs; `pressed` is `true`
+/// for one step when released over the button (read the component). With `toggle`, `isOn` flips on each click.
 @Component("button")
 public struct UIButton: Equatable {
-    @Prop(multiline: true) public var text: String = "Botão"
+    @Prop(multiline: true) public var text: String = "Button"
     @Prop(min: 1) public var size: SIMD2<Float> = SIMD2(120, 40)
     @Prop(min: 1, step: 1) public var fontSize: Float = 16
     @Prop(assetKind: "font") public var font: AssetRef = AssetRef(path: "")
     public var style: ButtonStyle = .button
     @Prop(assetKind: "texture") public var texture: AssetRef = AssetRef(path: "")
-    /// `optionButton`: uma opção por linha.
+    /// `optionButton`: one option per line.
     @Prop(multiline: true) public var options: String = ""
     public var selected: Int = 0
     public var disabled = false
@@ -35,9 +35,9 @@ public struct UIButton: Equatable {
     @Prop(usage: .readOnly) public var hover = false
     @Prop(usage: .readOnly) public var down = false
     @Prop(usage: .readOnly) public var pressed = false
-    /// Foco do teclado (Tab/Shift+Tab muda, Enter/Espaço aciona).
+    /// Keyboard focus (Tab/Shift+Tab moves, Enter/Space activates).
     @Prop(usage: .readOnly) public var focused = false
-    /// `menuButton`: a lista está aberta.
+    /// `menuButton`: the list is open.
     @Prop(usage: .readOnly) public var isOpen = false
     public var isOn = false
     public init() {}
@@ -45,7 +45,7 @@ public struct UIButton: Equatable {
 
 public enum ProgressFill: String, FieldEnum { case leftToRight, rightToLeft, topToBottom, bottomToTop }
 
-/// Barra de progresso (`ProgressBar`): `value` entre `minValue` e `maxValue`, preenchida da esquerda para a direita.
+/// Progress bar (`ProgressBar`): `value` between `minValue` and `maxValue`, filled left to right.
 @Component("progressBar")
 public struct ProgressBar: Equatable {
     @Prop(animatable: true) public var value: Float = 50
@@ -54,8 +54,8 @@ public struct ProgressBar: Equatable {
     @Prop(min: 1) public var size: SIMD2<Float> = SIMD2(160, 16)
     public var fillColor: SIMD4<Float> = SIMD4(0.3, 0.8, 0.4, 1)
     public var backColor: SIMD4<Float> = SIMD4(0.12, 0.12, 0.14, 1)
-    /// `TextureProgressBar`: com `progress`, as texturas substituem as cores — `under` é o fundo (opcional) e `progress` aparece recortada
-    /// conforme `value`, na direção de `fillMode`.
+    /// `TextureProgressBar`: with `progress`, textures replace the colors — `under` is the (optional) background and `progress` is shown cropped
+    /// according to `value`, in the direction of `fillMode`.
     @Prop(assetKind: "texture") public var under: AssetRef = AssetRef(path: "")
     @Prop(assetKind: "texture") public var progress: AssetRef = AssetRef(path: "")
     public var fillMode: ProgressFill = .leftToRight
@@ -67,26 +67,26 @@ public struct ProgressBar: Equatable {
     public var ratio: Float { maxValue > minValue ? min(max((value - minValue) / (maxValue - minValue), 0), 1) : 0 }
 }
 
-/// Contêiner de layout (`VBoxContainer`/`HBoxContainer`/`GridContainer`/`MarginContainer`): posiciona os **filhos diretos** que têm
-/// tamanho (`button`, `progressBar`, `sprite`, `text` não conta, outro `container`) em coluna, linha ou grade. A origem do contêiner é o
-/// canto superior esquerdo; cada filho fica **centrado** na sua célula. `padding` é a margem interna.
+/// Layout container (`VBoxContainer`/`HBoxContainer`/`GridContainer`/`MarginContainer`): positions the **direct children** that have a
+/// size (`button`, `progressBar`, `sprite`, another `container`; `text` does not count) in a column, row or grid. The container's origin is the
+/// top-left corner; each child is **centered** in its cell. `padding` is the inner margin.
 @Component("container")
 public struct UIContainer: Equatable {
     public var layout: ContainerLayout = .vertical
     @Prop(min: 0) public var separation: Float = 8
     @Prop(min: 1) public var columns: Int = 2
     @Prop(min: 0) public var padding: Float = 0
-    /// `PanelContainer`: cor de fundo atrás dos filhos (alfa 0 = sem fundo).
+    /// `PanelContainer`: background color behind the children (alpha 0 = no background).
     public var background: SIMD4<Float> = .zero
-    /// `flow` (`HFlowContainer`): largura em que a linha quebra.
+    /// `flow` (`HFlowContainer`): width at which the row wraps.
     @Prop(min: 1) public var wrapWidth: Float = 300
-    /// Tamanho resultante (saída).
+    /// Resulting size (output).
     @Prop(usage: .readOnly) public var size: SIMD2<Float> = .zero
     public init() {}
 }
 
-/// Campo de texto de uma linha (`LineEdit`): clicar nele dá foco; o texto digitado entra no fim; Backspace apaga; Enter dispara `submitted`
-/// (um passo). Sem cursor móvel nem seleção.
+/// Single-line text field (`LineEdit`): clicking it focuses it; typed text goes at the end; Backspace deletes; Enter raises `submitted`
+/// (one step). Caret and selection are driven by `UISystem.updateLineEdits`.
 @Component("lineEdit")
 public struct LineEdit: Equatable {
     @Prop(multiline: false) public var text: String = ""
@@ -96,12 +96,12 @@ public struct LineEdit: Equatable {
     @Prop(assetKind: "font") public var font: AssetRef = AssetRef(path: "")
     @Prop(min: 0) public var maxLength: Int = 0
     public var editable = true
-    /// `TextEdit`: Enter insere uma quebra de linha em vez de disparar `submitted`.
+    /// `TextEdit`: Enter inserts a line break instead of raising `submitted`.
     public var multiline = false
-    /// Posição do cursor em caracteres (−1 = no fim) e âncora da seleção (−1 = sem seleção; seleção = entre `anchor` e `caret`).
+    /// Caret position in characters (−1 = at the end) and selection anchor (−1 = no selection; selection = between `anchor` and `caret`).
     public var caret: Int = -1
     public var anchor: Int = -1
-    /// Selecionando com o mouse (arrasto em andamento).
+    /// Selecting with the mouse (drag in progress).
     @Prop(usage: .readOnly) public var selecting = false
     public var backColor: SIMD4<Float> = SIMD4(0.1, 0.11, 0.14, 1)
     public var focusColor: SIMD4<Float> = SIMD4(0.16, 0.2, 0.3, 1)
@@ -113,9 +113,9 @@ public struct LineEdit: Equatable {
     public init() {}
 }
 
-/// Área rolável (`ScrollContainer`): mostra `size` pixels (centrada na entidade) do **primeiro filho** (o conteúdo, normalmente um
-/// `container` com a origem no canto superior esquerdo), recortando o que passa da caixa. A roda do mouse com o ponteiro em cima
-/// muda `scroll`; o sistema posiciona o conteúdo em `−scroll` e limita `scroll` ao tamanho do conteúdo.
+/// Scrollable area (`ScrollContainer`): shows `size` pixels (centered on the entity) of the **first child** (the content, usually a
+/// `container` with its origin at the top-left corner), clipping what overflows the box. The mouse wheel with the pointer over it
+/// changes `scroll`; the system positions the content at `−scroll` and clamps `scroll` to the content size.
 @Component("scrollContainer")
 public struct ScrollContainer: Equatable {
     @Prop(min: 1) public var size: SIMD2<Float> = SIMD2(200, 200)
@@ -124,10 +124,10 @@ public struct ScrollContainer: Equatable {
     public init() {}
 }
 
-/// Lista (`ItemList`) e árvore (`Tree`): uma linha de `items` por item. Com `tree`, o recuo é o número de pares de espaços (ou tabs) no
-/// começo da linha; um item com filhos tem seta e dobra/desdobra ao clicar nela (`collapsed`: índices separados por vírgula). Clicar numa
-/// Um item pode começar com `@caminho.png ` para mostrar um ícone de 16 px antes do texto. Clicar numa
-/// linha a seleciona (`selected`, −1 = nenhuma) e liga `activated` por um passo. A roda do mouse rola `scrollRow`.
+/// List (`ItemList`) and tree (`Tree`): one line of `items` per item. With `tree`, indentation is the number of space pairs (or tabs) at the
+/// start of the line; an item with children has an arrow and folds/unfolds when it is clicked (`collapsed`: comma-separated indices).
+/// An item may start with `@path.png ` to show a 16 px icon before the text. Clicking a
+/// line selects it (`selected`, −1 = none) and raises `activated` for one step. The mouse wheel scrolls `scrollRow`.
 @Component("itemList")
 public struct ItemList: Equatable {
     @Prop(multiline: true) public var items: String = "Item 1\nItem 2\nItem 3"
@@ -136,7 +136,7 @@ public struct ItemList: Equatable {
     @Prop(assetKind: "font") public var font: AssetRef = AssetRef(path: "")
     @Prop(min: 8) public var rowHeight: Float = 22
     public var tree = false
-    /// Colunas: as células de cada item são separadas por `|`; as colunas dividem a largura (depois do recuo) em partes iguais.
+    /// Columns: each item's cells are separated by `|`; columns split the width (after indentation) into equal parts.
     @Prop(min: 1) public var columns: Int = 1
     public var selected: Int = -1
     public var collapsed: String = ""
@@ -152,8 +152,8 @@ public struct ItemList: Equatable {
     public init() {}
 }
 
-/// Tema (`Theme`): vale para **todos os descendentes** da entidade com `button`, `progressBar`, `lineEdit` e `itemList`; os campos
-/// de cor/fonte deles são sobrescritos a cada passo.
+/// Theme (`Theme`): applies to **all descendants** of the entity with `button`, `progressBar`, `lineEdit` and `itemList`; their
+/// color/font fields are overwritten every step.
 @Component("uiTheme")
 public struct UITheme: Equatable {
     public var normalColor: SIMD4<Float> = SIMD4(0.25, 0.27, 0.33, 1)
@@ -167,13 +167,13 @@ public struct UITheme: Equatable {
     public init() {}
 }
 
-/// Controle deslizante (`HSlider`/`VSlider`): arrastar com o ponteiro muda `value` (arredondado a `step`). `size` é a caixa do trilho.
+/// Slider (`HSlider`/`VSlider`): dragging with the pointer changes `value` (rounded to `step`). `size` is the track box.
 @Component("slider")
 public struct Slider: Equatable {
     @Prop(animatable: true) public var value: Float = 0
     public var minValue: Float = 0
     public var maxValue: Float = 100
-    /// 0 = contínuo.
+    /// 0 = continuous.
     @Prop(min: 0) public var step: Float = 1
     public var vertical = false
     @Prop(min: 1) public var size: SIMD2<Float> = SIMD2(160, 20)
@@ -190,8 +190,8 @@ public struct Slider: Equatable {
     public var ratio: Float { maxValue > minValue ? min(max((value - minValue) / (maxValue - minValue), 0), 1) : 0 }
 }
 
-/// Campo numérico com setas (`SpinBox`): clicar na metade de cima da faixa direita soma `step`, na de baixo subtrai; `value` fica entre
-/// `minValue` e `maxValue`.
+/// Number field with arrows (`SpinBox`): clicking the top half of the right strip adds `step`, the bottom half subtracts; `value` stays between
+/// `minValue` and `maxValue`.
 @Component("spinBox")
 public struct SpinBox: Equatable {
     @Prop(animatable: true) public var value: Float = 0
@@ -210,8 +210,8 @@ public struct SpinBox: Equatable {
     public init() {}
 }
 
-/// Retângulo de nove partes (`NinePatchRect`): estica o centro e os lados da `texture` mantendo os cantos de `margins`
-/// (esquerda, cima, direita, baixo, em pixels da textura) — painéis e botões que escalam sem distorcer a borda.
+/// Nine-patch rectangle (`NinePatchRect`): stretches the center and sides of `texture` while keeping the corners of `margins`
+/// (left, top, right, bottom, in texture pixels) — panels and buttons that scale without distorting the border.
 @Component("ninePatch")
 public struct NinePatch: Equatable {
     @Prop(assetKind: "texture") public var texture: AssetRef = AssetRef(path: "")
@@ -223,18 +223,18 @@ public struct NinePatch: Equatable {
     public init() {}
 }
 
-/// Propriedades de qualquer item de desenho (`CanvasItem`): `visible = false` esconde a entidade **e os descendentes** (e desliga o
-/// clique neles).
+/// Properties of any drawable item (`CanvasItem`): `visible = false` hides the entity **and its descendants** (and disables clicks
+/// on them).
 @Component("canvasItem")
 public struct CanvasItem: Equatable {
     public var visible = true
-    /// Cor multiplicada nos desenhos da entidade e dos descendentes (`CanvasItem.modulate`); se acumula pela hierarquia.
+    /// Color multiplied into the drawing of the entity and its descendants (`CanvasItem.modulate`); accumulates through the hierarchy.
     @Prop(animatable: true) public var modulate: SIMD4<Float> = .one
     public init() {}
 }
 
-/// Abas (`TabContainer`): `tabs` (um nome por linha) e as **páginas** são os filhos diretos, na mesma ordem; só a de `current` fica
-/// visível. A barra de abas ocupa o topo da caixa `size` (centrada na entidade); clicar numa aba a escolhe.
+/// Tabs (`TabContainer`): `tabs` (one name per line) and the **pages** are the direct children, in the same order; only the `current` one is
+/// visible. The tab bar occupies the top of the `size` box (centered on the entity); clicking a tab selects it.
 @Component("tabContainer")
 public struct TabContainer: Equatable {
     @Prop(multiline: true) public var tabs: String = "Aba 1\nAba 2"
@@ -253,7 +253,7 @@ public struct TabContainer: Equatable {
     public init() {}
 }
 
-/// Seletor de cor (`ColorPicker`): amostra e quatro barras (R, G, B, A); arrastar numa barra muda o canal de `color`.
+/// Color picker (`ColorPicker`): swatch and four bars (R, G, B, A); dragging on a bar changes that channel of `color`.
 @Component("colorPicker")
 public struct ColorPicker: Equatable {
     @Prop(animatable: true) public var color: SIMD4<Float> = SIMD4(1, 0.5, 0.2, 1)
@@ -261,11 +261,11 @@ public struct ColorPicker: Equatable {
     public var layer: Int = 0
     @Prop(animatable: true) public var z: Int = 0
     @Prop(usage: .readOnly) public var changed = false
-    /// Canal em arrasto (0…3) ou −1.
+    /// Channel being dragged (0…3) or −1.
     @Prop(usage: .readOnly) public var dragging = -1
     public init() {}
 
-    /// Geometria compartilhada pelo desenho e pelo clique: a amostra ocupa 40 % da altura e as 4 barras dividem o resto.
+    /// Geometry shared by drawing and clicking: the swatch takes 40% of the height and the 4 bars split the rest.
     public func barRect(_ i: Int) -> (y: Float, height: Float) {
         let top = -size.y / 2 + size.y * 0.4
         let h = (size.y * 0.6) / 4
@@ -273,40 +273,40 @@ public struct ColorPicker: Equatable {
     }
 }
 
-/// Texto formatado (`RichTextLabel`) com BBCode: `[color=#ff8800]…[/color]` (hex ou `red`, `green`, `blue`, `yellow`, `white`, `gray`, `orange`,
-/// `cyan`, `magenta`), `[u]…[/u]` (sublinhado), `[b]` (negrito sintetizado: o glifo é desenhado duas vezes, 0,7 px deslocado), `[i]` (itálico sintetizado por inclinação),
-/// `[br]` e quebras de linha. Quebra por palavras com `maxWidth`.
+/// Formatted text (`RichTextLabel`) with BBCode: `[color=#ff8800]…[/color]` (hex or `red`, `green`, `blue`, `yellow`, `white`, `gray`, `orange`,
+/// `cyan`, `magenta`), `[u]…[/u]` (underline), `[b]` (synthesized bold: the glyph is drawn twice, offset by 0.7 px), `[i]` (italic synthesized by slanting),
+/// `[br]` and line breaks. Wraps by words with `maxWidth`.
 @Component("richText")
 public struct RichText: Equatable {
-    @Prop(multiline: true) public var text: String = "Texto [color=#ffcc00]colorido[/color] e [u]sublinhado[/u]"
+    @Prop(multiline: true) public var text: String = "Text with [color=#ffcc00]color[/color] and [u]underline[/u]"
     @Prop(assetKind: "font") public var font: AssetRef = AssetRef(path: "")
     @Prop(min: 1, step: 1) public var size: Float = 16
     public var color: SIMD4<Float> = .one
-    /// Largura (px) em que o texto quebra entre palavras; 0 = sem quebra automática.
+    /// Width (px) at which the text wraps between words; 0 = no automatic wrapping.
     @Prop(min: 0) public var maxWidth: Float = 0
     public var layer: Int = 0
     @Prop(animatable: true) public var z: Int = 0
     public init() {}
 }
 
-/// Osso 2D (`Bone2D`): um nó de transformação com `length` (pixels ao longo do eixo X local) — junta para esqueletos feitos à mão (a
-/// rotação do osso move os filhos). Não deforma polígonos sozinho.
+/// 2D bone (`Bone2D`): a transform node with `length` (pixels along the local X axis) — a joint for hand-made skeletons (the
+/// bone's rotation moves its children). Does not deform polygons by itself.
 @Component("bone2d")
 public struct Bone2D: Equatable {
     @Prop(min: 0) public var length: Float = 32
     public init() {}
 }
 
-/// Raiz de um esqueleto (`Skeleton2D`): agrupa `bone2d` filhos; `restPose` guarda as rotações de repouso (uma por osso, em pré-ordem,
-/// separadas por espaço) para voltar à pose original com `SkeletonSystem.resetPose`.
+/// Skeleton root (`Skeleton2D`): groups child `bone2d`s; `restPose` stores the rest rotations (one per bone, in pre-order,
+/// space-separated) to return to the original pose with `SkeletonSystem.resetPose`.
 @Component("skeleton2d")
 public struct Skeleton2D: Equatable {
     public var restPose: String = ""
     public init() {}
 }
 
-/// Divisor arrastável (`HSplitContainer`/`VSplitContainer`): os **dois primeiros filhos** ocupam as duas partes da caixa `size` (centrada na
-/// entidade; cada filho fica centrado na sua parte); arrastar a barra muda `ratio`.
+/// Draggable splitter (`HSplitContainer`/`VSplitContainer`): the **first two children** fill the two parts of the `size` box (centered on the
+/// entity; each child is centered in its part); dragging the bar changes `ratio`.
 @Component("splitContainer")
 public struct SplitContainer: Equatable {
     public var vertical = false
@@ -320,8 +320,8 @@ public struct SplitContainer: Equatable {
     public init() {}
 }
 
-/// Contêiner de proporção (`AspectRatioContainer`): o **primeiro filho** é escalado para caber na caixa `size` mantendo `ratio` (largura ÷
-/// altura) e centrado nela.
+/// Aspect-ratio container (`AspectRatioContainer`): the **first child** is scaled to fit the `size` box keeping `ratio` (width ÷
+/// height) and centered in it.
 @Component("aspectContainer")
 public struct AspectContainer: Equatable {
     @Prop(min: 1) public var size: SIMD2<Float> = SIMD2(300, 200)
@@ -329,11 +329,11 @@ public struct AspectContainer: Equatable {
     public init() {}
 }
 
-/// Contêiner dobrável (`FoldableContainer`): barra de título clicável (`title`) e, abaixo dela, os filhos — escondidos (`canvasItem`) quando
-/// `folded`. A caixa `size` é centrada na entidade; os filhos usam a origem no canto superior esquerdo do conteúdo.
+/// Foldable container (`FoldableContainer`): clickable title bar (`title`) and, below it, the children — hidden (`canvasItem`) when
+/// `folded`. The `size` box is centered on the entity; children use the top-left corner of the content as origin.
 @Component("foldable")
 public struct Foldable: Equatable {
-    public var title: String = "Seção"
+    public var title: String = "Section"
     public var folded = false
     @Prop(min: 1) public var size: SIMD2<Float> = SIMD2(260, 160)
     @Prop(min: 8) public var headerHeight: Float = 28
@@ -348,17 +348,17 @@ public struct Foldable: Equatable {
     public init() {}
 }
 
-/// Máquina de estados de animação (`AnimationTree` + `AnimationNodeStateMachine`): `states` mapeia estado → animação do `animationPlayer`
-/// apontado (`nome=animação`, uma por linha); `transitions` lista as passagens permitidas (`de>para`, e `de>para:auto` avança sozinha
-/// quando a animação termina). `travel` pede um estado: se houver caminho por transições, o `current` muda (e a animação troca).
+/// Animation state machine (`AnimationTree` + `AnimationNodeStateMachine`): `states` maps state → animation of the target `animationPlayer`
+/// (`name=animation`, one per line); `transitions` lists the allowed passages (`from>to`, and `from>to:auto` advances by itself
+/// when the animation ends). `travel` requests a state: if a path exists through transitions, `current` changes (and the animation switches).
 @Component("animationTree")
 public struct AnimationTree: Equatable {
     public var player: Entity?
     @Prop(multiline: true) public var states: String = ""
     @Prop(multiline: true) public var transitions: String = ""
-    /// Estado inicial/atual.
+    /// Initial/current state.
     public var current: String = ""
-    /// Estado pedido (limpo pelo sistema quando atendido ou impossível).
+    /// Requested state (cleared by the system when reached or impossible).
     public var travel: String = ""
     @Prop(usage: .readOnly) public var changed = false
     public init() {}

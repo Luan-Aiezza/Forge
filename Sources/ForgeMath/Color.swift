@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// Cor RGBA em `Float`, **não pré-multiplicada** (ADR 0013). Porta de `core/math/color.cpp`.
+/// RGBA color in `Float`, **not premultiplied**. Port of `core/math/color.cpp`.
 public struct Color: Equatable, Sendable {
     public var r, g, b, a: Float
     public init(r: Float, g: Float, b: Float, a: Float = 1) { self.r = r; self.g = g; self.b = b; self.a = a }
@@ -11,7 +11,7 @@ public struct Color: Equatable, Sendable {
 
     public static let white = Color(r: 1, g: 1, b: 1), black = Color(r: 0, g: 0, b: 0), clear = Color(r: 0, g: 0, b: 0, a: 0)
 
-    // MARK: HSV (h, s, v em 0…1)
+    // MARK: HSV (h, s, v in 0...1)
 
     public init(h: Float, s: Float, v: Float, a: Float = 1) {
         if s == 0 { self.init(r: v, g: v, b: v, a: a); return }
@@ -41,7 +41,7 @@ public struct Color: Equatable, Sendable {
     public var s: Float { let mx = max(r, max(g, b)), mn = min(r, min(g, b)); return mx != 0 ? 1 - mn / mx : 0 }
     public var v: Float { max(r, max(g, b)) }
 
-    // MARK: sRGB ⇄ linear
+    // MARK: sRGB <-> linear
 
     public var srgbToLinear: Color { Color(r: Self.toLinear(r), g: Self.toLinear(g), b: Self.toLinear(b), a: a) }
     public var linearToSRGB: Color { Color(r: Self.toSRGB(r), g: Self.toSRGB(g), b: Self.toSRGB(b), a: a) }
@@ -57,7 +57,7 @@ public struct Color: Equatable, Sendable {
 
     // MARK: hexadecimal
 
-    /// `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` (o `#` é opcional). `nil` se inválido.
+    /// `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` (the `#` is optional). `nil` if invalid.
     public init?(hex: String) {
         var t = Substring(hex)
         if t.hasPrefix("#") { t = t.dropFirst() }
@@ -75,7 +75,7 @@ public struct Color: Equatable, Sendable {
         }
     }
 
-    /// `rrggbbaa` em minúsculas (ou `rrggbb` sem alfa), arredondando cada canal para 8 bits.
+    /// Lowercase `rrggbbaa` (or `rrggbb` without alpha), rounding each channel to 8 bits.
     public func toHex(includeAlpha: Bool = true) -> String {
         func hex2(_ f: Float) -> String { let v = Int((min(max(f, 0), 1) * 255).rounded()); return (v < 16 ? "0" : "") + String(v, radix: 16) }
         return hex2(r) + hex2(g) + hex2(b) + (includeAlpha ? hex2(a) : "")

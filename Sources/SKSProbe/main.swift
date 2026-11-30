@@ -2,9 +2,9 @@
 
 import Foundation
 
-// Spike da Fase 0: lê um .sks (NSKeyedArchiver em plist binário) SEM linkar SpriteKit/AppKit,
-// resolve as referências UID e imprime a árvore de classes e chaves.
-// Uso: SKSProbe <arquivo.sks> [--tree] | SKSProbe --summary <arquivos...>
+// Reads a .sks (NSKeyedArchiver in binary plist) WITHOUT linking SpriteKit/AppKit,
+// resolves UID references and prints the tree of classes and keys.
+// Usage: SKSProbe <file.sks> [--tree] | SKSProbe --summary <files...>
 
 struct Archive {
     let objects: [Any]
@@ -15,14 +15,14 @@ struct Archive {
         guard let root = try PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
               let objects = root["$objects"] as? [Any],
               let top = root["$top"] as? [String: Any] else {
-            throw NSError(domain: "SKSProbe", code: 1, userInfo: [NSLocalizedDescriptionKey: "não é um NSKeyedArchiver"])
+            throw NSError(domain: "SKSProbe", code: 1, userInfo: [NSLocalizedDescriptionKey: "not an NSKeyedArchiver"])
         }
         self.objects = objects
         self.top = top
     }
 
-    // O Foundation devolve UIDs como CFKeyedArchiverUID (tipo opaco, sem API pública em Swift).
-    // Spike: extrai o valor da descrição "{value = N}". A Fase 2 usa um leitor próprio.
+    // Foundation returns UIDs as CFKeyedArchiverUID (opaque type, no public Swift API).
+    // Extracts the value from the "{value = N}" description.
     static func uid(_ v: Any) -> Int? {
         let d = String(describing: v)
         guard d.contains("CFKeyedArchiverUID"), let r = d.range(of: "value = ") else { return nil }
@@ -52,7 +52,7 @@ struct Walker {
             let keys = dict.keys.filter { $0 != "$class" }.sorted()
             classKeys[cls, default: []].formUnion(keys)
             let first = visited.insert(uid).inserted
-            lines.append("\(pad)\(key): \(cls)\(first ? "" : " (ref repetida)")")
+            lines.append("\(pad)\(key): \(cls)\(first ? "" : " (repeated ref)")")
             guard first else { return }
             for k in keys {
                 let v = dict[k]!
@@ -81,7 +81,7 @@ struct Walker {
 
 let args = Array(CommandLine.arguments.dropFirst())
 guard !args.isEmpty else {
-    print("uso: SKSProbe <arquivo.sks> [--tree] | SKSProbe --summary <arquivos...>")
+    print("usage: SKSProbe <file.sks> [--tree] | SKSProbe --summary <files...>")
     exit(2)
 }
 let summary = args.first == "--summary"
@@ -99,7 +99,7 @@ for path in files {
             if let u = Archive.uid(v) { w.walk(uid: u, depth: 0, key: k) }
         }
         if !summary {
-            print("== \(url.lastPathComponent) — \(archive.objects.count) objetos")
+            print("== \(url.lastPathComponent) — \(archive.objects.count) objects")
             if showTree { w.lines.forEach { print($0) } }
             for (c, n) in w.classCounts.sorted(by: { $0.key < $1.key }) { print("  \(c) ×\(n)") }
         }
@@ -109,13 +109,13 @@ for path in files {
             globalClasses[c] = e
         }
     } catch {
-        print("ERRO \(url.lastPathComponent): \(error.localizedDescription)")
+        print("ERROR \(url.lastPathComponent): \(error.localizedDescription)")
     }
 }
 
 if summary {
     for (c, e) in globalClasses.sorted(by: { $0.key < $1.key }) {
-        print("### \(c)  (×\(e.count), \(e.files.count) arquivo(s))")
-        print("chaves: \(e.keys.sorted().joined(separator: ", "))\n")
+        print("### \(c)  (×\(e.count), \(e.files.count) file(s))")
+        print("keys: \(e.keys.sorted().joined(separator: ", "))\n")
     }
 }

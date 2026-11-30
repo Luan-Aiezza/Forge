@@ -18,7 +18,7 @@ import ForgeScene
     @Test func staticBodyWithChildShapesCollides() throws {
         var w = World()
         let ground = w.spawn(Transform(position: SIMD2(0, 100)), bodyless())
-        shapeChild(&w, of: ground, at: SIMD2(0, 0), size: SIMD2(400, 20))   // topo em y = 90
+        shapeChild(&w, of: ground, at: SIMD2(0, 0), size: SIMD2(400, 20))   // top at y = 90
         let b = w.spawn(Transform(position: SIMD2(0, 0)), { var c = Collider(); c.size = SIMD2(20, 20); return c }(), dynamic())
         run(&w, PhysicsWorld(), seconds: 2)
         #expect(abs(try #require(w.get(Transform.self, for: b)).position.y - 80) < 1.5)
@@ -27,7 +27,7 @@ import ForgeScene
     @Test func compoundShapesCoverOffsetAreasOnly() throws {
         var w = World()
         let platform = w.spawn(Transform(position: SIMD2(0, 100)), bodyless())
-        shapeChild(&w, of: platform, at: SIMD2(-100, 0), size: SIMD2(40, 20))   // duas plataformas separadas por um vão
+        shapeChild(&w, of: platform, at: SIMD2(-100, 0), size: SIMD2(40, 20))   // two platforms separated by a gap
         shapeChild(&w, of: platform, at: SIMD2(100, 0), size: SIMD2(40, 20))
         func ball(_ x: Float, _ w: inout World) -> Entity {
             var c = Collider(); c.shape = .circle; c.radius = 5
@@ -35,8 +35,8 @@ import ForgeScene
         }
         let onLeft = ball(-100, &w), inGap = ball(0, &w)
         run(&w, PhysicsWorld(), seconds: 2)
-        #expect(try #require(w.get(Transform.self, for: onLeft)).position.y < 95, "pousou na plataforma da esquerda")
-        #expect(try #require(w.get(Transform.self, for: inGap)).position.y > 150, "caiu pelo vão")
+        #expect(try #require(w.get(Transform.self, for: onLeft)).position.y < 95, "landed on the left platform")
+        #expect(try #require(w.get(Transform.self, for: inGap)).position.y > 150, "fell through the gap")
     }
 
     @Test func disabledChildShapeIsIgnoredAndAreaUsesChildren() throws {
@@ -65,6 +65,6 @@ import ForgeScene
         var cs = try #require(w.get(CollisionShape.self, for: kid)); cs.disabled = true
         w.insert(cs, to: kid)
         run(&w, p, seconds: 1)
-        #expect(try #require(w.get(Transform.self, for: ball)).position.y > 150, "sem forma, a bola atravessa")
+        #expect(try #require(w.get(Transform.self, for: ball)).position.y > 150, "with no shape, the ball passes through")
     }
 }

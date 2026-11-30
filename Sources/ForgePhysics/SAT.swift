@@ -2,16 +2,16 @@
 
 import Foundation
 
-/// Callback de contato: `(pontoA, pontoB)`, com B penetrando em A (`A − B` aponta de B para A).
+/// Contact callback: `(pointA, pointB)`, with B penetrating A (`A − B` points from B to A).
 public typealias ContactCallback = (Vec2, Vec2) -> Void
 
-/// Eixo separador reaproveitado entre chamadas (`Vector2 *sep_axis` do Godot).
+/// Separating axis reused between calls (Godot's `Vector2 *sep_axis`).
 public final class SepAxis {
     public var value: Vec2
     public init(_ v: Vec2 = .zero) { value = v }
 }
 
-/// Port de `_CollectorCallback2D` e das funções de contato (`godot_collision_solver_2d_sat.cpp:33-162`).
+/// Port of `_CollectorCallback2D` and the contact functions (`godot_collision_solver_2d_sat.cpp:33-162`).
 final class Collector {
     var callback: ContactCallback?
     var swap = false
@@ -44,7 +44,7 @@ private func generateContactsEdgeEdge(_ pa: [Vec2], _ pb: [Vec2], _ c: Collector
     var dvec: [(a: Bool, idx: Int, d: Float)] = [
         (true, 0, t.dot(pa[0])), (true, 1, t.dot(pa[1])), (false, 0, t.dot(pb[0])), (false, 1, t.dot(pb[1])),
     ]
-    // Ordenação estável crescente por `d` (o Godot usa SortArray sobre 4 elementos).
+    // Stable ascending sort by `d` (Godot uses SortArray over 4 elements).
     dvec = dvec.enumerated().sorted { ($0.element.d, $0.offset) < ($1.element.d, $1.offset) }.map(\.element)
     for i in 1...2 {
         if dvec[i].a {
@@ -73,11 +73,11 @@ private func generateContactsFromSupports(_ sa: Supports, _ sb: Supports, _ c: C
     case (1, 1): generateContactsPointPoint(pointsA, pointsB, c)
     case (1, 2): generateContactsPointEdge(pointsA, pointsB, c)
     case (2, 2): generateContactsEdgeEdge(pointsA, pointsB, c)
-    default: break    // (2, 1) não existe na tabela do Godot (tabela[1][0] = nullptr)
+    default: break    // (2, 1) does not exist in Godot's table (table[1][0] = nullptr)
     }
 }
 
-/// `SeparatorAxisTest2D<ShapeA, ShapeB, castA, castB, withMargin>` com as três flags em tempo de execução.
+/// `SeparatorAxisTest2D<ShapeA, ShapeB, castA, castB, withMargin>` with the three flags at run time.
 struct SeparatorAxisTest {
     let shapeA: Shape2D, shapeB: Shape2D
     let transformA: Transform2D, transformB: Transform2D
@@ -109,7 +109,7 @@ struct SeparatorAxisTest {
 
     mutating func testAxis(_ pAxis: Vec2) -> Bool {
         var axis = pAxis
-        if abs(axis.x) < cmpEpsilon && abs(axis.y) < cmpEpsilon { axis = Vec2(0, 1) }   // eixo "para cima" arbitrário
+        if abs(axis.x) < cmpEpsilon && abs(axis.y) < cmpEpsilon { axis = Vec2(0, 1) }   // arbitrary "up" axis
 
         var (minA, maxA) = castA ? shapeA.projectRangeCast(motionA, axis, transformA) : shapeA.projectRange(axis, transformA)
         var (minB, maxB) = castB ? shapeB.projectRangeCast(motionB, axis, transformB) : shapeB.projectRange(axis, transformB)
@@ -135,12 +135,12 @@ struct SeparatorAxisTest {
             if dmax < bestDepth { bestDepth = dmax; bestAxis = axis }
         } else if dmin < bestDepth {
             bestDepth = dmin
-            bestAxis = -axis           // mantém como eixo de A
+            bestAxis = -axis           // keep as A's axis
         }
         return true
     }
 
-    /// `TEST_POINT`: devolve `true` se algum eixo separa (e a função deve retornar).
+    /// `TEST_POINT`: returns `true` if some axis separates (and the function must return).
     mutating func testPoint(_ a: Vec2, _ b: Vec2) -> Bool {
         if !testAxis((a - b).normalized) { return true }
         if castA, !testAxis((a + motionA - b).normalized) { return true }
@@ -174,7 +174,7 @@ struct SeparatorAxisTest {
 
         collector.normal = bestAxis
         generateContactsFromSupports(sa, sb, collector)
-        if let sep = collector.sepAxis, !sep.value.isZero { sep.value = .zero }    // invalida o eixo anterior
+        if let sep = collector.sepAxis, !sep.value.isZero { sep.value = .zero }    // invalidates the previous axis
     }
 }
 
@@ -192,7 +192,7 @@ struct SATArgs {
     }
 }
 
-// MARK: - pares (na ordem e com os eixos exatos do Godot)
+// MARK: - pairs (in Godot's exact order and axes)
 
 private func segmentSegment(_ a: SegmentShape, _ b: SegmentShape, _ g: SATArgs) {
     var s = g.separator(a, b)
@@ -338,7 +338,7 @@ private func rectangleCapsule(_ a: RectangleShape, _ b: CapsuleShape, _ g: SATAr
     if !s.testAxis(g.tb.c0.normalized) { return }
     let boxInv = g.ta.affineInverse
     var dir = b.height * 0.5 - b.radius
-    // O laço roda 2 vezes e inverte `capsule_dir` no fim de cada volta: a segunda testa o outro extremo da cápsula.
+    // The loop runs twice and flips `capsule_dir` at the end of each pass: the second tests the capsule's other end.
     for _ in 0..<2 {
         var endpoint = g.tb.origin + g.tb.c1 * dir
         if !s.testAxis(a.circleAxis(g.ta, boxInv, endpoint)) { return }
@@ -430,7 +430,7 @@ private func convexConvex(_ a: ConvexPolygonShape, _ b: ConvexPolygonShape, _ g:
     s.generateContacts()
 }
 
-/// `sat_2d_calculate_penetration`: A e B já são formas convexas (segmento, círculo, retângulo, cápsula, polígono).
+/// `sat_2d_calculate_penetration`: A and B are already convex shapes (segment, circle, rectangle, capsule, polygon).
 public func sat2DCalculatePenetration(
     _ shapeA: Shape2D, _ transformA: Transform2D, _ motionA: Vec2,
     _ shapeB: Shape2D, _ transformB: Transform2D, _ motionB: Vec2,
@@ -470,7 +470,7 @@ public func sat2DCalculatePenetration(
     case let (a as CapsuleShape, b as CapsuleShape): capsuleCapsule(a, b, args)
     case let (a as CapsuleShape, b as ConvexPolygonShape): capsuleConvex(a, b, args)
     case let (a as ConvexPolygonShape, b as ConvexPolygonShape): convexConvex(a, b, args)
-    default: preconditionFailure("par de formas inexistente na tabela do SAT: \(a.type) × \(b.type)")
+    default: preconditionFailure("shape pair missing from the SAT table: \(a.type) × \(b.type)")
     }
     return collector.collided
 }

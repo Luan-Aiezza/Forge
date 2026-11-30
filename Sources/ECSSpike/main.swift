@@ -3,7 +3,7 @@
 import Foundation
 import ForgeCore
 
-// Spike: custo do ECS por quadro. Uso: ECSSpike [entidades=100000] [quadros=200]
+// Measures ECS cost per frame. Usage: ECSSpike [entities=100000] [frames=200]
 struct Position: Component { var x: Float; var y: Float }
 struct Velocity: Component { var dx: Float; var dy: Float }
 struct Tag: Component { var id: Int32 }
@@ -32,7 +32,7 @@ for _ in 0..<frames {
     })
     var sum: Float = 0
     readTimes.append(ms { world.forEach(Position.self) { _, p in sum += p.x } })
-    // Snapshot + 1ª escrita: paga a cópia (COW) de um storage.
+    // Snapshot + first write: pays the copy-on-write of one storage.
     snapTimes.append(ms {
         let snap = world
         world.update(Position.self) { _, p in p.x += 0 }
@@ -45,10 +45,10 @@ let destroyMs = ms { for e in entities.prefix(n / 2) { world.destroy(e); destroy
 let singleMs = ms { for i in 0..<1000 { _ = world.get(Position.self, for: entities[n / 2 + i]) } }
 
 func avg(_ a: [Double]) -> String { String(format: "%.3f ms", a.dropFirst(10).reduce(0, +) / Double(a.count - 10)) }
-print("\(n) entidades (Position+Velocity+Tag), \(frames) quadros")
-print(String(format: "spawn com 3 componentes: %.1f ms (%.0f ns/entidade)", spawnMs, spawnMs * 1e6 / Double(n)))
+print("\(n) entities (Position+Velocity+Tag), \(frames) frames")
+print(String(format: "spawn with 3 components: %.1f ms (%.0f ns/entity)", spawnMs, spawnMs * 1e6 / Double(n)))
 print("update(Position, Velocity): \(avg(updateTimes))")
-print("forEach(Position) leitura:   \(avg(readTimes))")
-print("snapshot + 1ª escrita (COW): \(avg(snapTimes))")
-print(String(format: "destroy de %d entidades: %.1f ms (%.0f ns/entidade, 3 storages)", destroyed, destroyMs, destroyMs * 1e6 / Double(destroyed)))
+print("forEach(Position) read:   \(avg(readTimes))")
+print("snapshot + first write (COW): \(avg(snapTimes))")
+print(String(format: "destroy of %d entities: %.1f ms (%.0f ns/entity, 3 storages)", destroyed, destroyMs, destroyMs * 1e6 / Double(destroyed)))
 print(String(format: "get ×1000: %.3f ms", singleMs))

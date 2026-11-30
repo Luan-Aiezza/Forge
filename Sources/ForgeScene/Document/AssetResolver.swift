@@ -2,22 +2,22 @@
 
 import Foundation
 
-/// Resolução de referências de asset (1.3b), **sem Metal**: só diz se o asset existe e por qual via.
+/// Resolves asset references without Metal: only reports whether the asset exists and how it was found.
 public struct AssetResolver: Sendable {
     public enum Mode: Sendable { case strict, tolerant }
     public enum Resolution: Equatable, Sendable {
-        /// Achou pelo UID; `path` é onde está hoje (pode ter mudado de lugar).
+        /// Found by UID; `path` is where the asset lives now (it may have moved).
         case byUID(path: String)
-        /// UID ausente ou desconhecido; achou pelo caminho (com aviso quando havia UID).
+        /// UID missing or unknown; found by path (with a warning when a UID was present).
         case byPath(path: String, warning: String?)
         case missing
     }
 
     public var root: URL
     public var mode: Mode
-    /// UID → caminho relativo. Cache derivado, reconstruível por varredura (`.forgeimport`).
+    /// UID to relative path. Derived cache, rebuildable by scanning `.forgeimport` files.
     public var uidIndex: [String: String]
-    /// Para testar sem disco: `nil` usa o sistema de arquivos.
+    /// Test hook: `nil` uses the file system.
     public var exists: (@Sendable (String) -> Bool)?
 
     public init(root: URL, mode: Mode = .tolerant, uidIndex: [String: String] = [:], exists: (@Sendable (String) -> Bool)? = nil) {
@@ -31,16 +31,16 @@ public struct AssetResolver: Sendable {
 
     public func resolve(_ ref: AssetRef) -> Resolution {
         guard !ref.path.isEmpty || ref.uid != nil else { return .missing }
-        if ref.path.hasPrefix("builtin:") { return .byPath(path: ref.path, warning: nil) }   // recursos embutidos no Forge
+        if ref.path.hasPrefix("builtin:") { return .byPath(path: ref.path, warning: nil) }
         if let uid = ref.uid, let p = uidIndex[uid], fileExists(p) { return .byUID(path: p) }
         if AssetRef.isValidPath(ref.path), fileExists(ref.path) {
-            let warning = ref.uid.map { "UID \($0) não encontrado; usando o caminho \"\(ref.path)\"" }
+            let warning = ref.uid.map { "UID \($0) not found; using path \"\(ref.path)\"" }
             return .byPath(path: ref.path, warning: warning)
         }
         return .missing
     }
 
-    /// Diagnósticos de todas as referências de asset de uma cena (dependências e campos `assetRef`).
+    /// Diagnostics for every asset reference in a scene (dependencies and `assetRef` fields).
     public func check(_ scene: SceneFile, registry: ComponentRegistry) -> [Diagnostic] {
         var out: [Diagnostic] = []
         func report(_ ref: AssetRef, _ path: String) {

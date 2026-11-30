@@ -4,18 +4,18 @@ import Foundation
 import ForgeCore
 import ForgeScene
 
-/// Ponte entre o ECS e o `Space` (port do GodotPhysics2D): `Collider` (+ `RigidBody`) viram corpos; depois de cada passo
-/// fixo a posição e a rotação dos corpos **dinâmicos** voltam para o `Transform`.
+/// Bridge between the ECS and the `Space` (port of GodotPhysics2D): `Collider` (+ `RigidBody`) become bodies; after each
+/// fixed step the position and rotation of **dynamic** bodies are written back to the `Transform`.
 ///
-/// - Sem `RigidBody`, o `Collider` é um corpo **estático** (chão, parede). `RigidBody.type` escolhe dinâmico, cinemático ou estático.
-/// - Cinemático e estático seguem o `Transform` da entidade; mexer no `Transform` de um dinâmico (teleporte) zera a velocidade.
-/// - `isTrigger` fica fora do solver (não colide) — consultas de sobreposição ainda não existem.
-/// - Massa = `density × área / 10 000` (um quadrado de 100×100 px com densidade 1 pesa 1).
+/// - Without a `RigidBody`, the `Collider` is a **static** body (floor, wall). `RigidBody.type` selects dynamic, kinematic or static.
+/// - Kinematic and static bodies follow the entity's `Transform`; moving a dynamic body's `Transform` (teleport) zeroes its velocity.
+/// - `isTrigger` stays out of the solver (does not collide); overlap queries do not exist yet.
+/// - Mass = `density × area / 10 000` (a 100×100 px square with density 1 weighs 1).
 public final class PhysicsWorld {
     private struct Entry {
         var body: CollisionObject
         var signature: Signature
-        /// Posição/rotação que escrevemos por último no `Transform`, para detectar teleporte.
+        /// Position/rotation last written to the `Transform`, used to detect teleports.
         var written: (position: SIMD2<Float>, rotation: Float)?
     }
     private struct Part: Equatable { var shape: CollisionShape; var local: Transform2D; var scale: SIMD2<Float> }
@@ -26,7 +26,7 @@ public final class PhysicsWorld {
 
     public init() {}
 
-    /// Gravidade em px/s² (padrão do Godot: 980 para baixo).
+    /// Gravity in px/s² (Godot default: 980 downward).
     public var gravity: SIMD2<Float> {
         get { space.settings.gravity }
         set { space.settings.gravity = newValue }
@@ -38,13 +38,13 @@ public final class PhysicsWorld {
     private var jointEntries: [Entity: JointEntry] = [:]
     public var jointCount: Int { jointEntries.count }
 
-    /// Cria, recria e remove as juntas (`pinJoint`, `springJoint`, `grooveJoint`) conforme os componentes e os corpos existentes.
+    /// Creates, recreates and removes joints (`pinJoint`, `springJoint`, `grooveJoint`) according to the components and existing bodies.
     private func syncJoints(_ world: World) {
         var seen: Set<Entity> = []
         func body(_ e: Entity?) -> CollisionObject? { e.flatMap { entries[$0]?.body } }
         func record(_ e: Entity, _ sig: [Float], _ bodies: [Entity], make: () -> Joint2D?) {
             seen.insert(e)
-            let ids = bodies.compactMap { entries[$0]?.body.id }   // corpo recriado = outro id: a junta precisa ser refeita
+            let ids = bodies.compactMap { entries[$0]?.body.id }   // recreated body = different id: the joint must be rebuilt
             if let old = jointEntries[e] {
                 if old.signature == sig && old.bodyIDs == ids { return }
                 space.removeJoint(old.joint); jointEntries[e] = nil
@@ -88,7 +88,7 @@ public final class PhysicsWorld {
         for (e, entry) in jointEntries where !seen.contains(e) { space.removeJoint(entry.joint); jointEntries[e] = nil }
     }
 
-    /// Define a velocidade de um corpo dinâmico e o acorda (escrever `linearVelocity` direto não acorda um corpo dormindo).
+    /// Sets a dynamic body's velocity and wakes it (writing `linearVelocity` directly does not wake a sleeping body).
     public func setVelocity(of entity: Entity, _ v: SIMD2<Float>) {
         guard let body = entries[entity]?.body else { return }
         body.linearVelocity = v
@@ -97,7 +97,7 @@ public final class PhysicsWorld {
     public func body(for entity: Entity) -> CollisionObject? { entries[entity]?.body }
     var bodies: [Entity: CollisionObject] { entries.mapValues(\.body) }
 
-    // MARK: gatilhos
+    // MARK: triggers
 
     private struct Trigger { var shapes: [ShapeInstance]; var transform: Transform2D; var mask: UInt32; var inside: Set<Entity> = [] }
     private var triggers: [Entity: Trigger] = [:]
@@ -105,13 +105,13 @@ public final class PhysicsWorld {
     private struct Character { var body: CharacterBody; var signature: Signature; var written: (position: SIMD2<Float>, rotation: Float)? }
     private var characters: [Entity: Character] = [:]
     public func character(for entity: Entity) -> CharacterBody? { characters[entity]?.body }
-    /// Eventos de gatilho do **último** passo.
+    /// Trigger events from the **last** step.
     public private(set) var events: [TriggerEvent] = []
-    /// Contatos entre corpos que começaram/terminaram no último passo (só pares com ao menos um corpo dinâmico).
+    /// Contacts between bodies that began/ended in the last step (only pairs with at least one dynamic body).
     public private(set) var contactEvents: [ContactEvent] = []
     private var touching: Set<[Int]> = []
 
-    /// Corpos dentro do gatilho agora.
+    /// Bodies currently inside the trigger.
     public func overlaps(of trigger: Entity) -> Set<Entity> { triggers[trigger]?.inside ?? [] }
 
     private static func shape(_ c: Collider, scale: SIMD2<Float>) -> Shape2D {
@@ -120,11 +120,11 @@ public final class PhysicsWorld {
         case .box: return RectangleShape(halfExtents: SIMD2(max(c.size.x * s.x, 0.01), max(c.size.y * s.y, 0.01)) * 0.5)
         case .circle: return CircleShape(radius: max(c.radius * max(s.x, s.y), 0.01))
         case .capsule: return CapsuleShape(radius: max(c.radius * s.x, 0.01), height: max(c.size.y * s.y, c.radius * 2 * s.x))
-        case .none, .polygon: return CircleShape(radius: 0.01)   // nunca usadas: `.none` e `.polygon` são montadas em `instances`
+        case .none, .polygon: return CircleShape(radius: 0.01)   // never used: `.none` and `.polygon` are built in `instances`
         }
     }
 
-    /// Formas filhas (`collisionShape`, filhos diretos ativos) com a transformação relativa ao corpo (sem escala; a escala vai na forma).
+    /// Child shapes (`collisionShape`, active direct children) with the transform relative to the body (no scale; scale goes on the shape).
     private static func parts(of e: Entity, body g: GlobalTransform, _ world: inout World) -> [Part] {
         let inv = Transform2D(rotation: g.matrix.rotation, origin: g.matrix.origin).affineInverse
         var out: [Part] = []
@@ -135,7 +135,7 @@ public final class PhysicsWorld {
         return out
     }
 
-    /// Formas do corpo: a própria (se não for `none`) e as filhas.
+    /// Body shapes: its own (if not `none`) and the children's.
     private static func instances(_ c: Collider, scale: SIMD2<Float>, parts: [Part]) -> [ShapeInstance] {
         var out: [ShapeInstance] = []
         func add(_ c: Collider, _ scale: SIMD2<Float>, _ local: Transform2D) {
@@ -186,7 +186,7 @@ public final class PhysicsWorld {
         return body
     }
 
-    /// Sincroniza o mundo com o `Space`, simula `dt` segundos e escreve de volta o resultado dos corpos dinâmicos.
+    /// Syncs the world with the `Space`, simulates `dt` seconds and writes the dynamic bodies' results back.
     public func step(_ world: inout World, dt: Double) {
         TransformSystem.propagate(&world)
         var alive: Set<Entity> = []
@@ -202,7 +202,7 @@ public final class PhysicsWorld {
         var pendingCharacters: [(Entity, Collider, CharacterController, GlobalTransform)] = []
         var characterParts: [Entity: [Part]] = [:]
         for (e, c, rb, g) in colliders {
-            if rb == nil, let cc = world.get(CharacterController.self, for: e) {   // corpo de personagem: caminho próprio
+            if rb == nil, let cc = world.get(CharacterController.self, for: e) {   // character body: own path
                 characterAlive.insert(e)
                 pendingCharacters.append((e, c, cc, g))
                 characterParts[e] = partsOf[e] ?? []
@@ -210,7 +210,7 @@ public final class PhysicsWorld {
             }
             alive.insert(e)
             let sig = Signature(collider: c, body: rb, scale: g.matrix.scale, parts: partsOf[e] ?? [])
-            if let entry = entries[e], entry.signature != sig {   // componente editado: recria o corpo
+            if let entry = entries[e], entry.signature != sig {   // component edited: recreate the body
                 space.removeBody(entry.body)
                 entries[e] = nil
             }
@@ -221,7 +221,7 @@ public final class PhysicsWorld {
                     entry.body.kinematicTarget = nil
                     entry.body.transform = Transform2D(rotation: rot, origin: pos)
                 case .rigid:
-                    if let w = entry.written, (w.position - pos).lengthSquared > 1e-6 || abs(w.rotation - rot) > 1e-5 {   // teleporte
+                    if let w = entry.written, (w.position - pos).lengthSquared > 1e-6 || abs(w.rotation - rot) > 1e-5 {   // teleport
                         entry.body.transform = Transform2D(rotation: rot, origin: pos)
                         entry.body.linearVelocity = .zero; entry.body.angularVelocity = 0
                         entry.body.wake()
@@ -238,14 +238,14 @@ public final class PhysicsWorld {
             entries[e] = nil
         }
         syncJoints(world)
-        // personagens por último: enxergam plataformas e corpos já sincronizados neste passo (como `_physics_process` antes do servidor)
+        // characters last: they see platforms and bodies already synced this step (like `_physics_process` before the server)
         for (e, c, cc, g) in pendingCharacters { syncCharacter(e, c, cc, g, parts: characterParts[e] ?? [], &world, dt: dt) }
         space.step(Float(dt))
         updateContacts()
         updateTriggers(&world)
         updateRayCasts(&world)
         updateShapeCasts(&world)
-        // dinâmicos → Transform (do espaço do mundo para o do pai)
+        // dynamic bodies → Transform (from world space to the parent's)
         for (e, var entry) in entries where entry.body.mode == .rigid {
             guard var t = world.get(Transform.self, for: e) else { continue }
             let worldPos = entry.body.transform.origin
@@ -270,7 +270,7 @@ public final class PhysicsWorld {
         }
     }
 
-    /// `Collider.isTrigger`: não colide, mas avisa quem entra e sai (camadas: `mask` do gatilho × `layers` dos corpos).
+    /// `Collider.isTrigger`: does not collide, but reports who enters and leaves (layers: trigger's `mask` × bodies' `layers`).
     private func updateTriggers(_ world: inout World) {
         events.removeAll(keepingCapacity: true)
         var seen: Set<Entity> = []
@@ -298,7 +298,7 @@ public final class PhysicsWorld {
         }
     }
 
-    /// `CharacterController` + `Collider`: aplica a configuração, roda `moveAndSlide` e escreve posição, velocidade e resultados.
+    /// `CharacterController` + `Collider`: applies the configuration, runs `moveAndSlide` and writes position, velocity and results.
     private func syncCharacter(_ e: Entity, _ c: Collider, _ cc: CharacterController, _ g: GlobalTransform, parts: [Part], _ world: inout World, dt: Double) {
         let sig = Signature(collider: c, body: nil, scale: g.matrix.scale, parts: parts)
         if let old = characters[e], old.signature != sig { space.removeBody(old.body.body); characters[e] = nil }
@@ -311,7 +311,7 @@ public final class PhysicsWorld {
         }
         guard var ch = characters[e] else { return }
         let cb = ch.body
-        // teleporte: o Transform foi mexido de fora desde que escrevemos
+        // teleport: the Transform was changed externally since we wrote it
         if let w = ch.written, (w.position - pos).lengthSquared > 1e-6 || abs(w.rotation - rot) > 1e-5 {
             cb.body.transform = Transform2D(rotation: rot, origin: pos)
         } else if ch.written == nil {
@@ -335,7 +335,7 @@ public final class PhysicsWorld {
         cb.wallMinSlideAngle = cc.wallMinSlideAngle
         space.settings.lastStep = Float(dt)
         cb.moveAndSlide(delta: Float(dt))
-        // resultado → componentes
+        // result → components
         var out = cc
         out.velocity = cb.velocity
         out.onFloor = cb.onFloor; out.onWall = cb.onWall; out.onCeiling = cb.onCeiling; out.floorNormal = cb.floorNormal
@@ -370,18 +370,18 @@ public final class PhysicsWorld {
             if let (x, y) = entities(k) { contactEvents.append(ContactEvent(kind: .began, a: x, b: y, impulse: impulses[k] ?? 0)) }
         }
         for k in touching.subtracting(now).sorted(by: { $0.lexicographicallyPrecedes($1) }) {
-            if let (x, y) = entities(k) { contactEvents.append(ContactEvent(kind: .ended, a: x, b: y, impulse: 0)) }   // `nil` se um dos dois sumiu
+            if let (x, y) = entities(k) { contactEvents.append(ContactEvent(kind: .ended, a: x, b: y, impulse: 0)) }   // `nil` if one of the two vanished
         }
         touching = now
     }
 
-    /// `rayCast`: dispara de `transform` até `target` e escreve o resultado no componente (só quando muda).
+    /// `rayCast`: casts from `transform` to `target` and writes the result to the component (only when it changes).
     private func updateRayCasts(_ world: inout World) {
         var work: [(Entity, RayCast, GlobalTransform)] = []
         world.forEach(RayCast.self) { e, r in work.append((e, r, world.get(GlobalTransform.self, for: e) ?? GlobalTransform())) }
         for (e, var r, g) in work {
             let from = g.matrix.origin, to = g.matrix.xform(r.target)
-            // o próprio corpo da entidade não conta (o raio costuma sair de dentro dele); desligado = sem resultado
+            // the entity's own body does not count (the ray usually starts inside it); disabled = no result
             let hit = r.enabled ? raycast(from: from, to: to, mask: UInt32(truncatingIfNeeded: r.mask), excluding: [e]) : nil
             let before = r
             r.isColliding = hit != nil
@@ -392,7 +392,7 @@ public final class PhysicsWorld {
         }
     }
 
-    /// `shapeCast`: amostra o trajeto da forma e, no primeiro contato, refina por bissecção.
+    /// `shapeCast`: samples the shape's path and, on first contact, refines by bisection.
     private func updateShapeCasts(_ world: inout World) {
         var work: [(Entity, ShapeCast, GlobalTransform)] = []
         world.forEach(ShapeCast.self) { e, c in if let g = world.get(GlobalTransform.self, for: e) { work.append((e, c, g)) } }

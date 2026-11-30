@@ -6,14 +6,14 @@ import Foundation
 import ForgeCore
 import ForgeMath
 
-/// Ponteiro (mouse/toque) em pixels do canvas lógico e em coordenadas de mundo.
+/// Pointer (mouse/touch) in logical canvas pixels and in world coordinates.
 public struct UIPointer: Equatable, Sendable {
     public var canvas: SIMD2<Float>
     public var world: SIMD2<Float>
     public var down: Bool
-    /// O botão foi apertado neste passo (borda de subida).
+    /// The button was pressed this step (rising edge).
     public var justPressed: Bool
-    /// Segundo clique em menos de 0,35 s e a poucos pixels do primeiro (seleciona a palavra nos campos de texto).
+    /// Second click within 0.35 s and a few pixels of the first (selects the word in text fields).
     public var doubleClick: Bool
     public init(canvas: SIMD2<Float>, world: SIMD2<Float>, down: Bool, justPressed: Bool = false, doubleClick: Bool = false) {
         self.canvas = canvas; self.world = world; self.down = down; self.justPressed = justPressed; self.doubleClick = doubleClick
@@ -21,7 +21,7 @@ public struct UIPointer: Equatable, Sendable {
 }
 
 public enum UISystem { // swiftlint:disable:this type_body_length
-    /// Tamanho de um nó de UI (ou `nil` se não tem).
+    /// Size of a UI node (or `nil` if it has none).
     public static func size(of e: Entity, in world: World) -> SIMD2<Float>? {
         if let b = world.get(UIButton.self, for: e) { return b.size }
         if let p = world.get(ProgressBar.self, for: e) { return p.size }
@@ -30,6 +30,8 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         if let t = world.get(TabContainer.self, for: e) { return t.size }
         if let s = world.get(SplitContainer.self, for: e) { return s.size }
         if let a = world.get(AspectContainer.self, for: e) { return a.size }
+        if let n = world.get(GraphNode.self, for: e) { return n.size }
+        if let g = world.get(GraphEdit.self, for: e) { return g.size }
         if let f = world.get(Foldable.self, for: e) { return f.folded ? SIMD2(f.size.x, f.headerHeight) : f.size }
         if let c = world.get(ColorPicker.self, for: e) { return c.size }
         if let s = world.get(SpinBox.self, for: e) { return s.size }
@@ -39,7 +41,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         return nil
     }
 
-    /// Posiciona os filhos dos `container`s (de dentro para fora, para contêineres aninhados) e escreve `container.size`.
+    /// Positions the children of `container`s (inside out, for nested containers) and writes `container.size`.
     public static func layout(_ world: inout World) {
         var boxes: [(Entity, Int)] = []
         world.forEach(UIContainer.self) { e, _ in
@@ -52,7 +54,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
             let kids = world.children(of: e).compactMap { k in size(of: k, in: world).map { (k, $0) } }
             guard !kids.isEmpty else { box.size = SIMD2(repeating: box.padding * 2); world.insert(box, to: e); continue }
             let pad = box.padding, sep = box.separation
-            var placed: [(Entity, SIMD2<Float>, SIMD2<Float>)] = []   // filho, centro, tamanho
+            var placed: [(Entity, SIMD2<Float>, SIMD2<Float>)] = []   // child, center, size
             var total = SIMD2<Float>.zero
             switch box.layout {
             case .vertical, .horizontal:
@@ -66,11 +68,11 @@ public enum UISystem { // swiftlint:disable:this type_body_length
                 }
                 let mainTotal = max(cursor - sep, 0)
                 total = v ? SIMD2(cross, mainTotal) : SIMD2(mainTotal, cross)
-            case .center:   // `CenterContainer`: todos os filhos centrados na mesma área (a do maior)
+            case .center:   // `CenterContainer`: all children centered in the same area (the largest's)
                 let w = kids.map(\.1.x).max() ?? 0, h = kids.map(\.1.y).max() ?? 0
                 for (k, s) in kids { placed.append((k, SIMD2(pad + w / 2, pad + h / 2), s)) }
                 total = SIMD2(w, h)
-            case .flow:   // `HFlowContainer`: linhas que quebram em `wrapWidth`
+            case .flow:   // `HFlowContainer`: rows that wrap at `wrapWidth`
                 var x: Float = 0, y: Float = 0, rowH: Float = 0, maxX: Float = 0
                 for (k, s) in kids {
                     if x > 0, x + s.x > box.wrapWidth { x = 0; y += rowH + sep; rowH = 0 }
@@ -99,14 +101,14 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         }
     }
 
-    /// Texto do que o campo deve mostrar para um `optionButton`/botão: a linha escolhida ou `text`.
+    /// Text a field should show for an `optionButton`/button: the chosen line or `text`.
     public static func caption(_ b: UIButton) -> String {
         guard b.style == .optionButton else { return b.text }
         let lines = b.options.split(separator: "\n", omittingEmptySubsequences: false)
         return lines.isEmpty ? b.text : String(lines[min(max(b.selected, 0), lines.count - 1)])
     }
 
-    /// Rolagem: `wheel` é o deslocamento vertical da roda neste passo (positivo = rolar para baixo).
+    /// Scrolling: `wheel` is the wheel's vertical offset this step (positive = scroll down).
     public static func updateScroll(_ world: inout World, pointer: UIPointer?, wheel: Float) {
         var boxes: [(Entity, ScrollContainer)] = []
         world.forEach(ScrollContainer.self) { e, s in boxes.append((e, s)) }
@@ -120,21 +122,21 @@ public enum UISystem { // swiftlint:disable:this type_body_length
             let contentSize = size(of: content, in: world) ?? .zero
             s.scroll = SIMD2(min(max(s.scroll.x, 0), max(contentSize.x - s.size.x, 0)), min(max(s.scroll.y, 0), max(contentSize.y - s.size.y, 0)))
             if var t = world.get(Transform.self, for: content) {
-                let want = -s.size / 2 - s.scroll   // o canto superior esquerdo do conteúdo fica no da caixa
+                let want = -s.size / 2 - s.scroll   // the content's top-left corner lands on the box's
                 if t.position != want { t.position = want; world.insert(t, to: content) }
             }
             if s != world.get(ScrollContainer.self, for: e) { world.insert(s, to: e) }
         }
     }
 
-    /// Uma linha visível de um `itemList`: índice do item, recuo, se tem filhos e se está dobrado.
+    /// A visible row of an `itemList`: item index, indentation, whether it has children and whether it is folded.
     public struct Row: Equatable {
         public var index: Int; public var depth: Int; public var text: String; public var hasChildren: Bool; public var isCollapsed: Bool
-        /// Células (`|`) e ícone (`@caminho`) do item; `text` é a primeira célula.
+        /// The item's cells (`|`) and icon (`@path`); `text` is the first cell.
         public var cells: [String] = []; public var icon: String?
     }
 
-    /// Linhas visíveis (respeitando dobras quando `tree`), sem as que ficam acima de `scrollRow`.
+    /// Visible rows (respecting folds when `tree`), excluding those above `scrollRow`.
     public static func rows(of l: ItemList) -> [Row] {
         let lines = l.items.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         func depth(_ s: String) -> Int {
@@ -164,7 +166,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         return Array(out.dropFirst(min(max(l.scrollRow, 0), max(out.count - 1, 0))))
     }
 
-    /// Cliques, hover e rolagem das listas/árvores. `wheel`: deslocamento da roda neste passo (positivo = para baixo).
+    /// Clicks, hover and scrolling of lists/trees. `wheel`: wheel offset this step (positive = down).
     public static func updateLists(_ world: inout World, pointer: UIPointer?, wheel: Float) {
         var lists: [(Entity, ItemList)] = []
         world.forEach(ItemList.self) { e, l in lists.append((e, l)) }
@@ -202,7 +204,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         }
     }
 
-    /// Aplica o `uiTheme` do ancestral mais próximo a cada controle (sobrescreve cores e fonte).
+    /// Applies the nearest ancestor's `uiTheme` to each control (overwrites colors and font).
     public static func applyThemes(_ world: inout World) {
         var themed: [(Entity, UITheme)] = []
         world.forEach(UITheme.self) { e, t in themed.append((e, t)) }
@@ -242,8 +244,8 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         }
     }
 
-    /// Foco do teclado entre botões: `step` = +1 (Tab) / −1 (Shift+Tab) / 0; `activate` (Enter/Espaço) aciona o focado como um clique.
-    /// A ordem é a de criação das entidades. Chamar **depois** de `updateButtons`.
+    /// Keyboard focus among buttons: `step` = +1 (Tab) / −1 (Shift+Tab) / 0; `activate` (Enter/Space) triggers the focused one like a click.
+    /// Order is entity creation order. Call **after** `updateButtons`.
     public static func updateFocus(_ world: inout World, step: Int, activate: Bool, direction: SIMD2<Int> = .zero) {
         var order: [(Entity, UIButton)] = []
         world.forEach(UIButton.self) { e, b in if !b.disabled, !isHidden(e, world) { order.append((e, b)) } }
@@ -253,7 +255,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         if step != 0 {
             current = current.map { ($0 + step + order.count) % order.count } ?? (step > 0 ? 0 : order.count - 1)
         } else if direction != .zero, let from = current, let origin = world.get(GlobalTransform.self, for: order[from].0)?.matrix.origin {
-            // seta: o botão mais próximo no semiplano da direção (o desvio lateral pesa dobrado); sem candidato, o foco fica
+            // arrow: the nearest button in the half-plane of the direction (lateral deviation counts double); with no candidate, focus stays
             let dir = SIMD2<Float>(Float(direction.x), Float(direction.y))
             var best: (Int, Float)?
             for (i, item) in order.enumerated() where i != from {
@@ -289,7 +291,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         return min(max(s, lo), hi)
     }
 
-    /// Sliders (arrastar) e SpinBoxes (setas). `pointer.justPressed` inicia o arrasto/clique; soltar encerra.
+    /// Sliders (drag) and SpinBoxes (arrows). `pointer.justPressed` starts the drag/click; release ends it.
     public static func updateRanges(_ world: inout World, pointer: UIPointer?) {
         var sliders: [(Entity, Slider)] = []
         world.forEach(Slider.self) { e, s in sliders.append((e, s)) }
@@ -301,7 +303,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
                 if p.justPressed, abs(local.x) <= s.size.x / 2, abs(local.y) <= s.size.y / 2 { s.dragging = true }
                 if !p.down { s.dragging = false }
                 if s.dragging {
-                    let t = s.vertical ? 0.5 - local.y / s.size.y : local.x / s.size.x + 0.5   // vertical: embaixo = mínimo
+                    let t = s.vertical ? 0.5 - local.y / s.size.y : local.x / s.size.x + 0.5   // vertical: bottom = minimum
                     let v = snapped(s.minValue + min(max(t, 0), 1) * (s.maxValue - s.minValue), s.minValue, s.maxValue, s.step)
                     if v != s.value { s.value = v; s.changed = true }
                 }
@@ -315,7 +317,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
             b.changed = false
             if let p = pointer, p.justPressed, let g = world.get(GlobalTransform.self, for: e) {
                 let local = g.matrix.affineInverse.xform(isInCanvas(e, world) ? p.canvas : p.world)
-                let arrows = b.size.x / 2 - min(b.size.y, 24)   // faixa das setas à direita
+                let arrows = b.size.x / 2 - min(b.size.y, 24)   // arrow strip on the right
                 if abs(local.y) <= b.size.y / 2, local.x >= arrows, local.x <= b.size.x / 2 {
                     let v = snapped(b.value + (local.y < 0 ? b.step : -b.step), b.minValue, b.maxValue, 0)
                     if v != b.value { b.value = v; b.changed = true }
@@ -325,7 +327,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         }
     }
 
-    /// `aspectContainer` (primeiro filho escalado para caber) e `foldable` (clique no título dobra/desdobra e esconde os filhos).
+    /// `aspectContainer` (first child scaled to fit) and `foldable` (clicking the title folds/unfolds and hides the children).
     public static func updateAspectAndFoldables(_ world: inout World, pointer: UIPointer?) {
         var aspects: [(Entity, AspectContainer)] = []
         world.forEach(AspectContainer.self) { e, a in aspects.append((e, a)) }
@@ -353,7 +355,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         }
     }
 
-    /// Divisores: arrastar a barra muda `ratio`; os dois primeiros filhos são posicionados nas partes.
+    /// Splitters: dragging the bar changes `ratio`; the first two children are positioned in the parts.
     public static func updateSplits(_ world: inout World, pointer: UIPointer?) {
         var splits: [(Entity, SplitContainer)] = []
         world.forEach(SplitContainer.self) { e, s in splits.append((e, s)) }
@@ -363,7 +365,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
             let total = s.size[axis] - s.dividerWidth
             if let p = pointer, let g = world.get(GlobalTransform.self, for: e) {
                 let local = g.matrix.affineInverse.xform(isInCanvas(e, world) ? p.canvas : p.world)
-                let pos = local + s.size / 2   // origem no canto superior esquerdo da caixa
+                let pos = local + s.size / 2   // origin at the box's top-left corner
                 if p.justPressed, pos.x >= 0, pos.y >= 0, pos.x <= s.size.x, pos.y <= s.size.y {
                     let start = total * s.ratio
                     s.dragging = pos[axis] >= start - 2 && pos[axis] <= start + s.dividerWidth + 2
@@ -378,7 +380,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
                 let across = s.size[1 - axis] / 2
                 let center = s.vertical ? SIMD2(across, along) : SIMD2(along, across)
                 if var t = world.get(Transform.self, for: k), t.position != center - s.size / 2 {
-                    t.position = center - s.size / 2   // relativo ao centro da entidade
+                    t.position = center - s.size / 2   // relative to the entity's center
                     world.insert(t, to: k)
                 }
             }
@@ -386,7 +388,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         }
     }
 
-    /// `canvasItem.visible = false` na entidade ou em algum ancestral.
+    /// `canvasItem.visible = false` on the entity or any ancestor.
     public static func isHidden(_ e: Entity, _ world: World) -> Bool {
         var cur: Entity? = e, n = 0
         while let c = cur, n < 256 {
@@ -396,7 +398,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         return false
     }
 
-    /// Todas as entidades escondidas (com os descendentes).
+    /// All hidden entities (with descendants).
     public static func hiddenSet(_ world: World) -> Set<Entity> {
         var roots: [Entity] = []
         world.forEach(CanvasItem.self) { e, v in if !v.visible { roots.append(e) } }
@@ -407,7 +409,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         return out
     }
 
-    /// Abas e seletores de cor. As páginas do `tabContainer` (filhos diretos) ficam visíveis só na aba atual (`canvasItem`).
+    /// Tabs and color pickers. `tabContainer` pages (direct children) are visible only on the current tab (`canvasItem`).
     public static func updateTabsAndColors(_ world: inout World, pointer: UIPointer?) {
         var tabs: [(Entity, TabContainer)] = []
         world.forEach(TabContainer.self) { e, t in tabs.append((e, t)) }
@@ -460,21 +462,21 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         return any
     }
 
-    /// Posição efetiva do cursor (0…n).
+    /// Effective caret position (0…n).
     public static func caretIndex(_ f: LineEdit) -> Int { f.caret < 0 ? f.text.count : min(f.caret, f.text.count) }
-    /// Seleção (início, fim) em caracteres, ou `nil`.
+    /// Selection (start, end) in characters, or `nil`.
     public static func selection(_ f: LineEdit) -> (Int, Int)? {
         guard f.anchor >= 0 else { return nil }
         let a = min(f.anchor, f.text.count), c = caretIndex(f)
         return a == c ? nil : (min(a, c), max(a, c))
     }
 
-    /// Edição de texto dos campos. `typed`: texto digitado neste passo; `backspaces`/`enters`/`deletes`: teclas apertadas; `moves`: setas
-    /// (−1 esquerda, +1 direita); `extend` (Shift) estende a seleção; `home`/`end` movem para os extremos; `selectAll` seleciona tudo.
-    /// Um clique dentro do campo o foca e põe o cursor no fim. Digitar ou apagar com seleção a substitui.
-    /// `caretAt(campo, x)` converte o x do ponteiro (em pixels, a partir da borda esquerda do texto) no índice do caractere — o renderer mede o
-    /// texto; sem ele o clique põe o cursor no fim. `copy`/`cut` pedem o texto selecionado, devolvido para o chamador pôr na área de
-    /// transferência (`cut` também o apaga); colar = incluir o texto em `typed`.
+    /// Text field editing. `typed`: text typed this step; `backspaces`/`enters`/`deletes`: key presses; `moves`: arrows
+    /// (−1 left, +1 right); `extend` (Shift) extends the selection; `home`/`end` move to the extremes; `selectAll` selects everything.
+    /// A click inside the field focuses it and puts the caret at the end. Typing or deleting with a selection replaces it.
+    /// `caretAt(field, x)` converts the pointer x (in pixels, from the left edge of the text) into a character index — the renderer measures the
+    /// text; without it a click puts the caret at the end. `copy`/`cut` request the selected text, returned for the caller to put on the
+    /// clipboard (`cut` also deletes it); paste = include the text in `typed`.
     @discardableResult
     public static func updateLineEdits( // swiftlint:disable:this cyclomatic_complexity
         _ world: inout World, pointer: UIPointer?, typed: String, backspaces: Int, enters: Int,
@@ -492,10 +494,10 @@ public enum UISystem { // swiftlint:disable:this type_body_length
                 let inside = f.editable && abs(local.x) <= f.size.x / 2 && abs(local.y) <= f.size.y / 2
                 if inside && !f.focused { f.caret = -1; f.anchor = -1 }
                 let index = caretAt.map { min(max($0(f, local.x - (-f.size.x / 2 + 6)), 0), f.text.count) }
-                if p.justPressed && inside {   // começa a seleção com o mouse
+                if p.justPressed && inside {   // starts mouse selection
                     f.selecting = true
                     if let i = index { f.caret = i >= f.text.count ? -1 : i; f.anchor = i }
-                    if p.doubleClick, let i = index {   // duplo clique: a palavra sob o cursor
+                    if p.doubleClick, let i = index {   // double click: the word under the cursor
                         let chars = Array(f.text)
                         func isWord(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "_" }
                         var lo = min(i, chars.count), hi = lo
@@ -507,7 +509,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
                         }
                         f.anchor = lo; f.caret = hi >= chars.count ? -1 : hi
                     }
-                } else if f.selecting, let i = index {   // arrasto: o cursor segue o ponteiro (mesmo fora do campo)
+                } else if f.selecting, let i = index {   // drag: the caret follows the pointer (even outside the field)
                     f.caret = i >= f.text.count ? -1 : i
                 }
                 if p.justPressed || !f.selecting { f.focused = inside }
@@ -519,7 +521,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
             if f.focused && f.editable {
                 var chars = Array(f.text)
                 var c = caretIndex(f)
-                // navegação
+                // navigation
                 var target = c
                 if moves != 0 { target = min(max(c + moves, 0), chars.count) }
                 if home { target = 0 }
@@ -527,7 +529,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
                 if target != c || selectAll {
                     if selectAll { f.anchor = 0; c = chars.count } else {
                         if extend { if f.anchor < 0 { f.anchor = c } } else if let sel = selection(f), moves != 0, !home, !end {
-                            target = moves < 0 ? sel.0 : sel.1   // sem Shift, a seta fecha a seleção na ponta
+                            target = moves < 0 ? sel.0 : sel.1   // without Shift, the arrow collapses the selection to its edge
                             f.anchor = -1
                         } else { f.anchor = -1 }
                         c = target
@@ -537,7 +539,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
                 if copy || cut, let sel = selection(f) {
                     copied = String(chars[sel.0..<sel.1])
                 }
-                // edição
+                // editing
                 func removeSelection() -> Bool {
                     guard let sel = selection(f) else { return false }
                     chars.removeSubrange(sel.0..<sel.1); c = sel.0; f.anchor = -1
@@ -567,13 +569,13 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         return copied
     }
 
-    /// Interação dos botões. `pointer`: ponteiro atual (ou `nil` sem mouse/toque). Chamar a cada passo fixo, depois do layout e de
-    /// `TransformSystem.propagate`. Botões sob um `canvasLayer` são testados em pixels do canvas; os demais, em coordenadas de mundo.
+    /// Button interaction. `pointer`: current pointer (or `nil` without mouse/touch). Call every fixed step, after layout and
+    /// `TransformSystem.propagate`. Buttons under a `canvasLayer` are tested in canvas pixels; the rest in world coordinates.
     public static func updateButtons(_ world: inout World, pointer: UIPointer?) {
         var buttons: [(Entity, UIButton)] = []
         world.forEach(UIButton.self) { e, b in if !isHidden(e, world) { buttons.append((e, b)) } }
         var menuChosen: Set<Entity> = []
-        // `menuButton`: abre/fecha e escolhe na borda de subida do clique (a lista aberta captura o clique)
+        // `menuButton`: opens/closes and chooses on the click's rising edge (the open list captures the click)
         if let p = pointer, p.justPressed {
             for (e, var b) in buttons where b.style == .menuButton && !b.disabled {
                 guard let g = world.get(GlobalTransform.self, for: e) else { continue }
@@ -594,7 +596,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
             buttons = []
             world.forEach(UIButton.self) { e, b in if !isHidden(e, world) { buttons.append((e, b)) } }
         }
-        // o topo vence: maior camada/z recebe o clique (um só botão por vez)
+        // topmost wins: the highest layer/z gets the click (one button at a time)
         var hovered: Entity?
         if let p = pointer {
             for (e, b) in buttons where !b.disabled {
@@ -611,7 +613,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
             b.hover = isHover
             let pointerDown = pointer?.down ?? false
             b.down = isHover && pointerDown
-            b.pressed = b.style == .menuButton ? menuChosen.contains(e) : wasDown && isHover && !pointerDown   // soltou sobre o botão depois de apertá-lo
+            b.pressed = b.style == .menuButton ? menuChosen.contains(e) : wasDown && isHover && !pointerDown   // released over the button after pressing it
             if b.pressed {
                 if b.toggle || b.style == .checkBox { b.isOn.toggle() }
                 if b.style == .optionButton {
@@ -624,7 +626,7 @@ public enum UISystem { // swiftlint:disable:this type_body_length
         }
     }
 
-    private static func isInCanvas(_ e: Entity, _ world: World) -> Bool {
+    static func isInCanvas(_ e: Entity, _ world: World) -> Bool {
         var cur: Entity? = e, n = 0
         while let c = cur, n < 256 { if world.get(CanvasLayer.self, for: c) != nil { return true }; cur = world.parent(of: c); n += 1 }
         return false

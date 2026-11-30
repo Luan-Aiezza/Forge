@@ -12,13 +12,13 @@ import ForgeMath
         let byName = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0) })
         for p in r.placements {
             #expect(p.width == byName[p.name]?.width && p.height == byName[p.name]?.height, sourceLocation: sourceLocation)
-            #expect(p.x >= padding && p.y >= padding && p.x + p.width + padding <= r.width && p.y + p.height + padding <= r.height, "dentro do atlas com margem", sourceLocation: sourceLocation)
+            #expect(p.x >= padding && p.y >= padding && p.x + p.width + padding <= r.width && p.y + p.height + padding <= r.height, "inside the atlas with margin", sourceLocation: sourceLocation)
         }
-        // nenhuma sobreposição, contando o padding de cada lado (dois itens ficam a ≥ padding um do outro)
+        // No overlap, counting padding on each side (two items stay at least `padding` apart)
         for (i, a) in r.placements.enumerated() {
             for b in r.placements[(i + 1)...] {
                 let apart = a.x + a.width + padding <= b.x || b.x + b.width + padding <= a.x || a.y + a.height + padding <= b.y || b.y + b.height + padding <= a.y
-                #expect(apart, "\(a.name) e \(b.name) se sobrepõem", sourceLocation: sourceLocation)
+                #expect(apart, "\(a.name) and \(b.name) overlap", sourceLocation: sourceLocation)
             }
         }
     }
@@ -30,8 +30,8 @@ import ForgeMath
             for padding in [0, 1, 2] {
                 let r = try AtlasPacker(padding: padding).pack(items)
                 check(r, padding: padding, items: items)
-                #expect(r.width & (r.width - 1) == 0 && r.height & (r.height - 1) == 0, "potência de 2")
-                #expect(try AtlasPacker(padding: padding).pack(items.reversed()) == r, "a ordem de entrada não muda o resultado")
+                #expect(r.width & (r.width - 1) == 0 && r.height & (r.height - 1) == 0, "power of 2")
+                #expect(try AtlasPacker(padding: padding).pack(items.reversed()) == r, "input order does not change the result")
             }
         }
     }
@@ -42,7 +42,7 @@ import ForgeMath
         #expect(r.width * r.height <= 128 * 128 && r.occupancy > 0.4)
         let exact = (0..<4).map { AtlasPacker.Item(name: "e\($0)", width: 32, height: 32) }
         let e = try AtlasPacker(padding: 0).pack(exact)
-        #expect(e.width == 64 && e.height == 64 && e.occupancy == 1, "4 quadrados de 32 sem padding preenchem 64×64")
+        #expect(e.width == 64 && e.height == 64 && e.occupancy == 1, "4 squares of 32 without padding fill 64×64")
         let single = try AtlasPacker(padding: 1).pack([.init(name: "x", width: 100, height: 20)])
         #expect(single.width == 128 && single.height == 32 || single.width == 128 && single.height == 64 || single.width >= 102)
     }
@@ -51,7 +51,7 @@ import ForgeMath
         let items = [AtlasPacker.Item(name: "a", width: 50, height: 20), .init(name: "b", width: 30, height: 20)]
         let r = try AtlasPacker(padding: 1, powerOfTwo: false).pack(items)
         check(r, padding: 1, items: items)
-        #expect(r.width * r.height <= 84 * 22, "lado a lado (82×22) é menor que empilhado")
+        #expect(r.width * r.height <= 84 * 22, "side by side (82×22) is smaller than stacked")
     }
 
     @Test func rejectsInvalidInput() {
@@ -70,7 +70,7 @@ import ForgeMath
         let grid = try #require(TilemapGrid(csv: "3,,12h,7vt\n0,1,2,3\n"))
         #expect(grid.width == 4 && grid.height == 2)
         #expect(grid[0, 0].tile == 3 && grid[1, 0].isEmpty && grid[2, 0] == .init(tile: 12, flipH: true) && grid[3, 0] == .init(tile: 7, flipV: true, transpose: true))
-        #expect(grid[99, 99].isEmpty && grid[-1, 0].isEmpty, "fora da grade é vazio")
+        #expect(grid[99, 99].isEmpty && grid[-1, 0].isEmpty, "outside the grid is empty")
         #expect(grid.csv == "3,,12h,7vt\n0,1,2,3")
         #expect(TilemapGrid(csv: grid.csv) == grid)
     }
@@ -78,7 +78,7 @@ import ForgeMath
     @Test func rejectsBadSyntaxAndHugeGrids() {
         for bad in ["x", "1,2,a", "3hh", "3q", "-2", "99999999999"] { #expect(TilemapGrid(csv: bad) == nil, "\(bad)") }
         #expect(TilemapGrid(csv: String(repeating: "1,", count: 100) + "\n") != nil)
-        #expect(TilemapGrid(csv: "1,1,1\n1,1,1", maxCells: 5) == nil && TilemapGrid(csv: "1,1,1\n1,1,1", maxCells: 6) != nil, "o limite de células vale")
+        #expect(TilemapGrid(csv: "1,1,1\n1,1,1", maxCells: 5) == nil && TilemapGrid(csv: "1,1,1\n1,1,1", maxCells: 6) != nil, "the cell limit applies")
         #expect(TilemapGrid.maxCells == 4_000_000)
     }
 
@@ -119,11 +119,11 @@ import ForgeMath
 
     @Test func knownPositions() {
         #expect(TilemapGeometry.center(x: 0, y: 0, shape: .isometric, tileSize: tile) == SIMD2(0, 8))
-        #expect(TilemapGeometry.center(x: 1, y: 0, shape: .isometric, tileSize: tile) == SIMD2(16, 16), "x cresce para a direita e para baixo")
-        #expect(TilemapGeometry.center(x: 0, y: 1, shape: .isometric, tileSize: tile) == SIMD2(-16, 16), "y cresce para a esquerda e para baixo")
+        #expect(TilemapGeometry.center(x: 1, y: 0, shape: .isometric, tileSize: tile) == SIMD2(16, 16), "x grows right and down")
+        #expect(TilemapGeometry.center(x: 0, y: 1, shape: .isometric, tileSize: tile) == SIMD2(-16, 16), "y grows left and down")
         let t = SIMD2<Float>(32, 36)
-        #expect(TilemapGeometry.center(x: 0, y: 1, shape: .hexagonalPointy, tileSize: t) == SIMD2(32, 45), "linha ímpar desloca meia largura")
-        #expect(TilemapGeometry.center(x: 1, y: 0, shape: .hexagonalFlat, tileSize: t) == SIMD2<Float>(40, 36), "coluna ímpar desce meia altura")
+        #expect(TilemapGeometry.center(x: 0, y: 1, shape: .hexagonalPointy, tileSize: t) == SIMD2(32, 45), "odd row shifts by half a width")
+        #expect(TilemapGeometry.center(x: 1, y: 0, shape: .hexagonalFlat, tileSize: t) == SIMD2<Float>(40, 36), "odd column drops by half a height")
         #expect(TilemapGeometry.origin(x: 2, y: 3, shape: .square, tileSize: SIMD2(8, 8)) == SIMD2(16, 24))
     }
 
@@ -131,11 +131,11 @@ import ForgeMath
         for y in 2..<6 {
             for x in 2..<6 {
                 let c = TilemapGeometry.center(x: x, y: y, shape: .isometric, tileSize: tile)
-                for (dx, dy) in [(7, 0), (-7, 0), (0, 3), (0, -3), (5, 2), (-5, -2)] as [(Float, Float)] {   // dentro do losango 32×16
+                for (dx, dy) in [(7, 0), (-7, 0), (0, 3), (0, -3), (5, 2), (-5, -2)] as [(Float, Float)] {   // inside the 32×16 diamond
                     let cell = TilemapGeometry.cell(at: c + SIMD2(dx, dy), shape: .isometric, tileSize: tile)
                     #expect(cell.x == x && cell.y == y, "(\(x),\(y)) + (\(dx),\(dy)) → \(cell)")
                 }
-                // fora do losango (canto da caixa): é de outra célula
+                // Outside the diamond (box corner): belongs to another cell
                 let corner = TilemapGeometry.cell(at: c + SIMD2(15, 7), shape: .isometric, tileSize: tile)
                 #expect(corner.x != x || corner.y != y)
             }
@@ -158,7 +158,7 @@ import ForgeMath
                         let c = TilemapGeometry.center(x: x, y: y, shape: shape, tileSize: t)
                         guard c.x >= rect.minX, c.x <= rect.maxX, c.y >= rect.minY, c.y <= rect.maxY else { continue }
                         let r = range
-                        #expect(r != nil && x >= r!.x0 && x <= r!.x1 && y >= r!.y0 && y <= r!.y1, "\(shape): (\(x),\(y)) fora da faixa \(String(describing: r))")
+                        #expect(r != nil && x >= r!.x0 && x <= r!.x1 && y >= r!.y0 && y <= r!.y1, "\(shape): (\(x),\(y)) outside the range \(String(describing: r))")
                     }
                 }
             }

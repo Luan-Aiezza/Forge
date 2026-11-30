@@ -18,7 +18,7 @@ private struct Mover: System {
 private let level = #"{"kind":"scene","version":1,"entities":[{"id":"hero","components":{"transform":{"position":[10,20]},"sprite":{"texture":{"path":"red.png"},"size":[8,8]}}}]}"#
 private let other = #"{"kind":"scene","version":1,"entities":[{"id":"npc"}]}"#
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct RuntimeTests {
     private func makeRuntime() throws -> GameRuntime {
         let ctx = try #require(OffscreenContext())
@@ -32,12 +32,12 @@ struct RuntimeTests {
         let ctx = try #require(OffscreenContext())
         let rt = try makeRuntime()
         #expect(rt.load(try SceneFile.read(Array(level.utf8))).isEmpty)
-        rt.step(frames: 30)   // 0,5 s a 60 px/s = 30 px
+        rt.step(frames: 30)   // 0.5 s at 60 px/s = 30 px
         let hero = try #require(rt.scenes.entity("hero"))
         #expect(abs((rt.simulation.world.get(Transform.self, for: hero)?.position.x ?? 0) - 40) < 1e-3)
         let img = try ctx.render(width: 64, height: 64) { enc in rt.encode(viewport: (64, 64), into: enc) }.image!
-        #expect(img[40, 20] == .init(r: 255, g: 0, b: 0) && img[10, 20] == .init(r: 0, g: 0, b: 0), "o sprite andou de x=10 para x=40")
-        // a mesma sequência dá o mesmo resultado
+        #expect(img[40, 20] == .init(r: 255, g: 0, b: 0) && img[10, 20] == .init(r: 0, g: 0, b: 0), "the sprite moved from x=10 to x=40")
+        // the same sequence gives the same result
         let rt2 = try makeRuntime()
         rt2.load(try SceneFile.read(Array(level.utf8)))
         rt2.step(frames: 30)
@@ -51,13 +51,13 @@ struct RuntimeTests {
         rt.step(frames: 60)
         rt.load(try SceneFile.read(Array(other.utf8)))
         #expect(rt.scenes.entity("hero") == nil && rt.scenes.entity("npc") != nil)
-        #expect(rt.simulation.world.isAlive(hud), "a entidade persistente atravessa a troca de cena")
+        #expect(rt.simulation.world.isAlive(hud), "the persistent entity survives the scene change")
         #expect(rt.simulation.world.count(of: Sprite.self) == 0)
         rt.load(try SceneFile.read(Array(level.utf8)))
         rt.step(frames: 60)
         _ = rt.scenes.reload(in: &rt.simulation.world)
         let hero = try #require(rt.scenes.entity("hero"))
-        #expect(rt.simulation.world.get(Transform.self, for: hero)?.position == SIMD2(10, 20), "recarregar volta ao arquivo")
+        #expect(rt.simulation.world.get(Transform.self, for: hero)?.position == SIMD2(10, 20), "reloading goes back to the file")
     }
 
     @Test func workEnqueuedFromAnotherThreadRunsOnTheLoop() throws {
@@ -66,7 +66,7 @@ struct RuntimeTests {
         let done = DispatchSemaphore(value: 0)
         Thread { rt.enqueue { $0.simulation.isPaused = true }; done.signal() }.start()
         done.wait()
-        #expect(rt.simulation.isPaused == false, "ainda não: só o loop aplica")
+        #expect(rt.simulation.isPaused == false, "not yet: only the loop applies it")
         rt.step(frames: 1)
         #expect(rt.simulation.isPaused == true)
     }
@@ -75,8 +75,8 @@ struct RuntimeTests {
         let rt = try makeRuntime()
         rt.load(try SceneFile.read(Array(level.utf8)))
         var steps = 0
-        for _ in 0..<30 { steps += rt.tick(realDelta: 1.0 / 30).physicsSteps }   // 1 s de tempo real a 30 quadros/s
-        #expect((59...61).contains(steps), "1 s de tempo real = ≈60 passos fixos de 60 Hz (vieram \(steps))")
+        for _ in 0..<30 { steps += rt.tick(realDelta: 1.0 / 30).physicsSteps }   // 1 s of real time at 30 frames/s
+        #expect((59...61).contains(steps), "1 s of real time = about 60 fixed steps at 60 Hz (got \(steps))")
     }
 }
 
@@ -93,7 +93,7 @@ private struct JumpOnPress: System {
     }
 }
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct RuntimeInputTests {
     @Test func eventsFromAnotherThreadReachSystemsAtTheFlushPointsExactlyOnce() throws {
         let ctx = try #require(OffscreenContext())
@@ -106,17 +106,17 @@ struct RuntimeInputTests {
         Thread { rt.inputBuffer.push(.key(physical: .space, pressed: true, echo: false, modifiers: [])); done.signal() }.start()
         done.wait()
         rt.step(frames: 1)
-        #expect(rt.simulation.world.get(Transform.self, for: hero)?.position.y == 120, "o `update` do quadro seguinte ao evento vê o justPressed")
+        #expect(rt.simulation.world.get(Transform.self, for: hero)?.position.y == 120, "the `update` of the frame after the event sees justPressed")
         rt.step(frames: 3)
-        #expect(rt.simulation.world.get(Transform.self, for: hero)?.position.y == 120, "justPressed vale uma vez só, mesmo com a tecla segurada")
+        #expect(rt.simulation.world.get(Transform.self, for: hero)?.position.y == 120, "justPressed holds only once, even with the key held")
         #expect(rt.input.isPressed("go"))
         rt.inputBuffer.push(.focus(false))
         rt.step(frames: 1)
-        #expect(!rt.input.isPressed("go"), "perder o foco solta as teclas")
+        #expect(!rt.input.isPressed("go"), "losing focus releases the keys")
     }
 }
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct RuntimeProjectTests {
     @Test func projectFileConfiguresTheClockAndLoadsTheMainScene() throws {
         let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("forge-game-\(UUID().uuidString)")
@@ -130,15 +130,15 @@ struct RuntimeProjectTests {
         #expect(try rt.loadProject(at: dir.appendingPathComponent("forge.project.json")).isEmpty)
         #expect(rt.simulation.clock.physicsTicksPerSecond == 30 && rt.simulation.timeScale == 2 && rt.scenes.entity("hero") != nil)
         rt.step(frames: 30)
-        #expect(abs(rt.elapsed - 2) < 1e-6, "30 passos de 1/30 s com escala 2 = 2 s de jogo")
-        // cena principal ausente vira diagnóstico, não crash
+        #expect(abs(rt.elapsed - 2) < 1e-6, "30 steps of 1/30 s with scale 2 = 2 s of game time")
+        // a missing main scene becomes a diagnostic, not a crash
         let rt2 = try GameRuntime(device: ctx.device)
-        var bad = ProjectSettings(); bad.mainScene = AssetRef(path: "nao/existe.forge.json")
+        var bad = ProjectSettings(); bad.mainScene = AssetRef(path: "missing/scene.forge.json")
         #expect(rt2.apply(bad).first?.severity == .error)
     }
 }
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct StretchRenderTests {
     @Test func keepAspectLetterboxesAndScalesTheGame() throws {
         let ctx = try #require(OffscreenContext())
@@ -148,12 +148,12 @@ struct StretchRenderTests {
         settings.stretch = StretchPolicy(mode: .canvasItems, aspect: .keep, baseSize: SIMD2(32, 16))
         rt.apply(settings)
         var s = Sprite(); s.texture = AssetRef(path: "red.png"); s.size = SIMD2(8, 8)
-        _ = rt.simulation.world.spawn(Transform(position: SIMD2(16, 8)), s)         // centro do jogo 32×16
+        _ = rt.simulation.world.spawn(Transform(position: SIMD2(16, 8)), s)         // game center 32x16
         let img = try ctx.render(width: 64, height: 64) { rt.encode(viewport: (64, 64), into: $0) }.image!
-        // janela 64×64, jogo 2:1 → faixa 64×32 centralizada (y de 16 a 48); escala 2: o sprite de 8 vira 16 no centro (32,32)
+        // window 64x64, game 2:1 -> centered 64x32 band (y from 16 to 48); scale 2: the 8 sprite becomes 16 at center (32,32)
         #expect(img[32, 32] == .init(r: 255, g: 0, b: 0) && img[25, 25] == .init(r: 255, g: 0, b: 0) && img[38, 38] == .init(r: 255, g: 0, b: 0))
-        #expect(img[22, 32] == .init(r: 0, g: 0, b: 0) && img[42, 32] == .init(r: 0, g: 0, b: 0), "fora do sprite")
-        // sem política, o mesmo mundo é desenhado em pixels da janela
+        #expect(img[22, 32] == .init(r: 0, g: 0, b: 0) && img[42, 32] == .init(r: 0, g: 0, b: 0), "outside the sprite")
+        // with no policy, the same world is drawn in window pixels
         let plain = try GameRuntime(device: ctx.device)
         plain.renderer.register("red.png", .solid(SIMD4(255, 0, 0, 255)))
         _ = plain.simulation.world.spawn(Transform(position: SIMD2(16, 8)), s)
@@ -162,7 +162,7 @@ struct StretchRenderTests {
     }
 }
 
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct RuntimePhysicsTests {
     @Test func collidersAndBodiesFallAndRenderThroughTheRuntime() throws {
         let ctx = try #require(OffscreenContext())
@@ -176,11 +176,11 @@ struct RuntimePhysicsTests {
         let box = rt.simulation.world.spawn(Transform(position: SIMD2(16, 0)), s, c, rb)
         rt.step(frames: 120)
         let y = try #require(rt.simulation.world.get(Transform.self, for: box)).position.y
-        #expect(abs(y - 20) < 1.5, "a caixa pousou no chão (centro ≈ 20; veio \(y))")
+        #expect(abs(y - 20) < 1.5, "the box landed on the floor (center ~ 20; got \(y))")
         let img = try ctx.render(width: 32, height: 32) { rt.encode(viewport: (32, 32), into: $0) }.image!
-        #expect(img[16, 20] == .init(r: 255, g: 0, b: 0), "e é desenhada onde pousou")
+        #expect(img[16, 20] == .init(r: 255, g: 0, b: 0), "and it is drawn where it landed")
         #expect(img[16, 4] == .init(r: 0, g: 0, b: 0))
-        // pausar o jogo congela a física
+        // pausing the game freezes physics
         rt.simulation.isPaused = true
         let before = rt.simulation.world.get(Transform.self, for: box)!.position
         rt.step(frames: 10)

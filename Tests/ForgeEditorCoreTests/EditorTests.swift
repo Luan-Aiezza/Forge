@@ -30,11 +30,11 @@ private let sample = """
         try d.save(to: url)
         let reopened = try EditorDocument.open(url)
         #expect(reopened.scene.write(registry: reopened.registry) == d.scene.write(registry: d.registry) && !reopened.isDirty && reopened.fileURL == url)
-        _ = try reopened.addEntity(name: "Novo")
+        _ = try reopened.addEntity(name: "New")
         #expect(reopened.isDirty)
         try reopened.undo()
-        #expect(!reopened.isDirty, "desfazer até o estado salvo deixa o documento limpo")
-        _ = try reopened.addEntity(name: "Novo")
+        #expect(!reopened.isDirty, "undoing back to the saved state leaves the document clean")
+        _ = try reopened.addEntity(name: "New")
         try reopened.save()
         let saved = try SceneFile.read(contentsOf: url)
         #expect(!reopened.isDirty && saved.entities.count == 6)
@@ -48,11 +48,11 @@ private let sample = """
         let n2 = try d.addEntity(name: "A", parent: "root")
         #expect(d.scene.entity(n2)?.name == "A 3")
         d.select(["a"]); try d.deleteSelection()
-        #expect(!d.scene.contains("a") && !d.scene.contains("c") && d.selection.isEmpty, "apagar leva a subárvore")
+        #expect(!d.scene.contains("a") && !d.scene.contains("c") && d.selection.isEmpty, "deleting takes the subtree with it")
         try d.undo()
         #expect(d.scene.contains("a") && d.scene.contains("c") && d.scene.entity("c")?.parent == "a")
         d.select(["a", "c"]); try d.deleteSelection()
-        #expect(!d.scene.contains("c"), "pai e filho selecionados: só o pai é apagado, uma vez")
+        #expect(!d.scene.contains("c"), "parent and child selected: only the parent is deleted, once")
         try d.undo()
         #expect(d.scene.contains("c"))
     }
@@ -64,7 +64,7 @@ private let sample = """
         {"kind":"scene","version":1,"entities":[
           {"id":"p","name":"P","components":{"follow":{"target":"k"}}},
           {"id":"k","name":"K","parent":"p"},
-          {"id":"o","name":"Outro"},
+          {"id":"o","name":"Other"},
           {"id":"q","parent":"p","components":{"follow":{"target":"o"}}}
         ]}
         """
@@ -76,30 +76,30 @@ private let sample = """
         #expect(copy.name == "P 2" && d.scene.subtree(of: created[0]).count == 3)
         let kidIDs = d.scene.children(of: created[0])
         #expect(kidIDs.count == 2 && !kidIDs.contains("k") && !kidIDs.contains("q"))
-        // a referência p→k ficou dentro da cópia; a de q→o aponta para fora (continua "o")
+        // The p→k reference stays inside the copy; q→o points outside (still "o").
         #expect(copy.components["follow"] == .object(JSONObject([("target", .string(kidIDs[0]))])))
         let q = try #require(d.scene.entity(kidIDs[1]))
         #expect(q.components["follow"] == .object(JSONObject([("target", .string("o"))])))
-        #expect(d.scene.entity("p") != nil && d.scene.entity("k")?.parent == "p", "o original intacto")
+        #expect(d.scene.entity("p") != nil && d.scene.entity("k")?.parent == "p", "the original is untouched")
         try d.undo()
-        #expect(d.scene.entities.count == 4, "duplicar é um passo só")
-        _ = try d.addEntity(name: "x"); _ = try d.addEntity(name: "x")   // a validação continua limpa
+        #expect(d.scene.entities.count == 4, "duplicating is a single step")
+        _ = try d.addEntity(name: "x"); _ = try d.addEntity(name: "x")   // validation stays clean
         #expect(SceneValidator(registry: reg).validate(d.scene).filter { $0.severity >= .error }.isEmpty)
     }
 
     @Test func reparentNudgeAndRename() throws {
         let d = try doc(sample)
         try d.reparent("b", to: "a")
-        #expect(d.scene.children(of: "a") == ["b", "c"], "sem irmão de referência: vira o primeiro filho")
+        #expect(d.scene.children(of: "a") == ["b", "c"], "no reference sibling: becomes the first child")
         try d.nudge("b", by: -1)
-        #expect(d.scene.children(of: "a") == ["b", "c"], "na ponta, nada acontece")
+        #expect(d.scene.children(of: "a") == ["b", "c"], "at the end, nothing happens")
         let before = d.history.undoStack.count
         try d.nudge("b", by: -1)
         #expect(d.history.undoStack.count == before)
         try d.nudge("b", by: 1)
         #expect(d.scene.children(of: "a") == ["c", "b"])
         try d.rename("b", to: "C")
-        #expect(d.scene.entity("b")?.name == "C 2" && d.scene.contains("b"), "o id não muda; o nome fica único")
+        #expect(d.scene.entity("b")?.name == "C 2" && d.scene.contains("b"), "the id does not change; the name stays unique")
         #expect(throws: (any Error).self) { try d.reparent("root", to: "c") }
     }
 
@@ -110,10 +110,10 @@ private let sample = """
         d.select(["c", "b"])
         #expect(d.selectionRoots == ["c", "b"])
         d.toggleSelection("b"); #expect(d.selection == ["c"])
-        d.select(["nao-existe", "a"]); #expect(d.selection == ["a"])
+        d.select(["does-not-exist", "a"]); #expect(d.selection == ["a"])
     }
 
-    /// E.7: quem escuta `onCommand` reproduz o documento (é o que o live edit envia ao jogo).
+    /// Whatever listens to `onCommand` can reproduce the document (this is what live edit sends to the game).
     @Test func commandStreamReplicatesTheDocument() throws {
         let d = try doc(sample)
         var mirror = d.scene
@@ -127,10 +127,10 @@ private let sample = """
         d.select(["c"]); try d.deleteSelection()
         #expect(mirror == d.scene)
         try d.undo(); try d.undo()
-        #expect(mirror == d.scene, "desfazer também é um comando")
+        #expect(mirror == d.scene, "undo is a command too")
         try d.redo()
         #expect(mirror == d.scene && sent.count >= 8)
-        // cada comando enviado sobrevive ao fio
+        // every sent command survives serialization
         for c in sent { #expect(try EditCommand(json: try JSONParser.parse(JSONWriter.write(c.json, policy: .never))) == c) }
     }
 }
@@ -151,10 +151,10 @@ private let sample = """
         #expect(z.value == .int(2) && z.isOverridden && z.type == .int)
         let blend = try #require(sections[1].fields.first { $0.name == "blend" })
         #expect(blend.enumCases == ["alpha", "add", "multiply", "premultiplied"] && !blend.isOverridden)
-        // desconhecido: JSON cru, somente leitura
+        // unknown: raw JSON, read-only
         let mystery = try #require(d.inspector(for: "x").first)
         #expect(!mystery.isKnown && mystery.fields.isEmpty && mystery.raw == .object(JSONObject([("k", .int(1))])))
-        #expect(d.inspector(for: "nao").isEmpty)
+        #expect(d.inspector(for: "missing").isEmpty)
     }
 
     @Test func editingValidatesTypesAndResetsToDefault() throws {
@@ -180,10 +180,10 @@ private let sample = """
         try d.addComponent("b", "sprite")
         #expect(d.scene.entity("b")?.components.keys == ["transform", "sprite"] && !d.availableComponents(for: "b").contains("sprite"))
         #expect(throws: EditorError.componentExists("sprite")) { try d.addComponent("b", "sprite") }
-        #expect(throws: EditorError.unknownComponent("nada")) { try d.addComponent("b", "nada") }
+        #expect(throws: EditorError.unknownComponent("nothing")) { try d.addComponent("b", "nothing") }
         try d.removeComponent("b", "sprite")
         #expect(d.scene.entity("b")?.components["sprite"] == nil)
-        try d.removeComponent("x", "mystery")   // até o desconhecido pode ser removido
+        try d.removeComponent("x", "mystery")   // even an unknown component can be removed
         #expect(d.scene.entity("x")?.components.count == 0)
         #expect(throws: EditorError.unknownComponent("sprite")) { try d.removeComponent("b", "sprite") }
     }
@@ -209,22 +209,22 @@ private let sample = """
         d.now = { 0 }
         d.select(["k"])
         let w0 = d.worldMatrix(of: "k").origin
-        #expect(w0.isEqualApprox(Vector2(100, 10)), "o pai gira 90°: (10,0) vira (0,10) + (100,0)")
-        try d.translateSelection(by: Vector2(0, 20))                    // 20 px para baixo no mundo
+        #expect(w0.isEqualApprox(Vector2(100, 10)), "the parent rotates 90°: (10,0) becomes (0,10) + (100,0)")
+        try d.translateSelection(by: Vector2(0, 20))                    // 20 px down in world space
         #expect(d.worldMatrix(of: "k").origin.isEqualApprox(Vector2(100, 30)))
-        guard case .object(let tr)? = d.scene.entity("k")?.components["transform"], case .array(let p)? = tr["position"], case .number(let lx) = p[0] else { Issue.record("posição"); return }
-        #expect(abs((lx.float ?? 0) - 30) < 1e-3, "no espaço do pai (girado) isso é +20 em x local")
-        // snap em grade de 16 no mundo
+        guard case .object(let tr)? = d.scene.entity("k")?.components["transform"], case .array(let p)? = tr["position"], case .number(let lx) = p[0] else { Issue.record("position"); return }
+        #expect(abs((lx.float ?? 0) - 30) < 1e-3, "in the (rotated) parent space this is +20 on local x")
+        // snap to a 16 world-unit grid
         try d.moveSelection(toWorld: ["k": Vector2(107, 41)], snap: 16)
         #expect(d.worldMatrix(of: "k").origin.isEqualApprox(Vector2(112, 48)))
-        // arraste: 30 passos em 0,3 s = um passo de desfazer
-        var t = 100.0   // longe dos passos anteriores: não funde com eles
+        // Drag: 30 steps in 0.3 s = one undo step.
+        var t = 100.0   // far from the previous steps: does not merge with them
         d.now = { t }
         let before = d.history.undoStack.count
         for i in 0..<30 { t += 0.01; try d.moveSelection(toWorld: ["k": Vector2(200 + Float(i), 200)]) }
         #expect(d.history.undoStack.count == before + 1)
         try d.undo()
-        #expect(d.worldMatrix(of: "k").origin.isEqualApprox(Vector2(112, 48)), "desfazer volta ao ponto de partida do arraste")
+        #expect(d.worldMatrix(of: "k").origin.isEqualApprox(Vector2(112, 48)), "undo returns to the drag start")
     }
 
     @Test func multiSelectionMovesRootsOnceAndMergesTheBatch() throws {
@@ -241,20 +241,20 @@ private let sample = """
         let n = d.history.undoStack.count
         for _ in 0..<5 { t += 0.01; try d.translateSelection(by: Vector2(1, 0)) }
         #expect(d.worldMatrix(of: "a").origin == Vector2(5, 0) && d.worldMatrix(of: "c").origin == Vector2(55, 50))
-        #expect(d.worldMatrix(of: "b").origin == Vector2(10, 5), "o filho acompanha o pai e não é movido de novo")
-        #expect(d.history.undoStack.count == n + 1, "arraste de várias entidades = um passo")
+        #expect(d.worldMatrix(of: "b").origin == Vector2(10, 5), "the child follows the parent and is not moved again")
+        #expect(d.history.undoStack.count == n + 1, "dragging several entities = one step")
     }
 
     @Test func rotateAndScaleWithSnap() throws {
         let d = try doc(#"{"kind":"scene","version":1,"entities":[{"id":"a","components":{"transform":{"rotation":0.1}}},{"id":"n"}]}"#)
         d.select(["a", "n"])
         try d.rotateSelection(by: FMath.degToRad(40), snapDegrees: 15)
-        guard case .object(let tr)? = d.scene.entity("a")?.components["transform"], case .number(let r)? = tr["rotation"] else { Issue.record("rotação"); return }
-        #expect(abs((r.float ?? 0) - FMath.degToRad(45)) < 1e-4, "5,7° + 40° = 45,7° → 45° na grade de 15°")
+        guard case .object(let tr)? = d.scene.entity("a")?.components["transform"], case .number(let r)? = tr["rotation"] else { Issue.record("rotation"); return }
+        #expect(abs((r.float ?? 0) - FMath.degToRad(45)) < 1e-4, "5.7° + 40° = 45.7° → 45° on the 15° grid")
         try d.scaleSelection(by: 2, snap: 0.5)
         #expect(d.inspector(for: "a")[0].fields.first { $0.name == "scale" }?.value == .array([.float(2), .float(2)]))
-        try d.scaleSelection(by: 0)       // fator inválido: nada
-        #expect(d.scene.entity("n")?.components.count == 0, "sem transform: ignorado")
+        try d.scaleSelection(by: 0)       // invalid factor: nothing
+        #expect(d.scene.entity("n")?.components.count == 0, "no transform: ignored")
     }
 }
 
@@ -279,8 +279,8 @@ private extension SIMD2 where Scalar == Float {
 
     @Test func rulesForbidCyclesAndUnknownTargets() throws {
         let d = try doc()
-        #expect(!d.canDrop(["a"], on: "a", .inside) && !d.canDrop(["a"], on: "a1", .inside), "nem em si nem num descendente")
-        #expect(!d.canDrop(["a", "b"], on: "a2", .before), "basta um do grupo ser ancestral do alvo")
+        #expect(!d.canDrop(["a"], on: "a", .inside) && !d.canDrop(["a"], on: "a1", .inside), "neither onto itself nor onto a descendant")
+        #expect(!d.canDrop(["a", "b"], on: "a2", .before), "it is enough for one of the group to be an ancestor of the target")
         #expect(d.canDrop(["a1"], on: "b", .inside) && d.canDrop(["b"], on: "a", .after))
         #expect(!d.canDrop([], on: "a", .inside) && !d.canDrop(["x"], on: "a", .inside) && !d.canDrop(["a"], on: "x", .inside))
         #expect(throws: EditorError.self) { try d.drop(["a"], on: "a1", .inside) }
@@ -289,23 +289,23 @@ private extension SIMD2 where Scalar == Float {
     @Test func dropInsideBeforeAndAfterKeepOrderAndUndoInOneStep() throws {
         let d = try doc()
         try d.drop(["b"], on: "a", .inside)
-        #expect(d.scene.children(of: "a") == ["a1", "a2", "b"], "dentro = último filho")
+        #expect(d.scene.children(of: "a") == ["a1", "a2", "b"], "inside = last child")
         try d.drop(["d"], on: "a2", .before)
         #expect(d.scene.children(of: "a") == ["a1", "d", "a2", "b"])
         try d.drop(["c"], on: "a1", .after)
         #expect(d.scene.children(of: "a") == ["a1", "c", "d", "a2", "b"])
         try d.drop(["a1"], on: "a", .before)
-        #expect(d.scene.children(of: nil) == ["a1", "a"], "antes de uma raiz: vira a primeira raiz")
+        #expect(d.scene.children(of: nil) == ["a1", "a"], "before a root: becomes the first root")
         try d.undo()
         #expect(d.scene.children(of: nil) == ["a"] && d.scene.children(of: "a").first == "a1")
     }
 
     @Test func groupDropKeepsRelativeOrderAndMovesSubtreesOnce() throws {
         let d = try doc()
-        try d.drop(["c", "a", "a1", "d"], on: "b", .inside)   // a1 vai junto de a (raiz do grupo é só a)
-        #expect(d.scene.children(of: "b") == ["a", "c", "d"], "ordem do documento: a, c, d")
+        try d.drop(["c", "a", "a1", "d"], on: "b", .inside)   // a1 moves with a (the group root is just a)
+        #expect(d.scene.children(of: "b") == ["a", "c", "d"], "document order: a, c, d")
         #expect(d.scene.children(of: "a") == ["a1", "a2"] && d.scene.entities.count == 6)
         try d.undo()
-        #expect(d.scene.children(of: "b").isEmpty && d.scene.children(of: nil) == ["a", "b", "c", "d"], "um passo desfaz o grupo inteiro")
+        #expect(d.scene.children(of: "b").isEmpty && d.scene.children(of: nil) == ["a", "b", "c", "d"], "one step undoes the whole group")
     }
 }

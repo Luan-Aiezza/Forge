@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// Soquete de domínio Unix (POSIX) com leitura e escrita completas.
+/// Unix domain socket (POSIX) with full reads and writes.
 final class UnixSocket: @unchecked Sendable {
     let fd: Int32
     init(fd: Int32) { self.fd = fd }
@@ -42,7 +42,7 @@ final class UnixSocket: @unchecked Sendable {
         }
     }
 
-    /// `nil` = o outro lado fechou antes do primeiro byte; fechar no meio de um quadro lança `closed`.
+    /// `nil` = the other side closed before the first byte; closing mid-frame throws `closed`.
     func read(count: Int) throws -> [UInt8]? {
         var buf = [UInt8](repeating: 0, count: count)
         var got = 0
@@ -63,7 +63,7 @@ final class UnixSocket: @unchecked Sendable {
         var addr = sockaddr_un()
         addr.sun_family = sa_family_t(AF_UNIX)
         let bytes = Array(path.utf8)
-        guard bytes.count < MemoryLayout.size(ofValue: addr.sun_path) else { throw LiveEditWire.WireError.malformed("caminho do soquete longo demais") }
+        guard bytes.count < MemoryLayout.size(ofValue: addr.sun_path) else { throw LiveEditWire.WireError.malformed("socket path too long") }
         withUnsafeMutableBytes(of: &addr.sun_path) { $0.copyBytes(from: bytes) }
         return addr
     }

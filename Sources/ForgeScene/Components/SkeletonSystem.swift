@@ -4,7 +4,7 @@ import ForgeCore
 import ForgeMath
 
 public enum SkeletonSystem {
-    /// Ossos (`bone2d`) descendentes do esqueleto, em pré-ordem.
+    /// Bones (`bone2d`) descending from the skeleton, in pre-order.
     public static func bones(of skeleton: Entity, in world: inout World) -> [Entity] {
         var out: [Entity] = []
         func walk(_ e: Entity, _ depth: Int) {
@@ -18,7 +18,7 @@ public enum SkeletonSystem {
         return out
     }
 
-    /// Guarda as rotações atuais dos ossos como a pose de repouso.
+    /// Stores the bones' current rotations as the rest pose.
     public static func recordRestPose(_ world: inout World, skeleton: Entity) {
         guard var s = world.get(Skeleton2D.self, for: skeleton) else { return }
         var angles: [String] = []
@@ -30,7 +30,7 @@ public enum SkeletonSystem {
         world.insert(s, to: skeleton)
     }
 
-    /// Volta os ossos à pose de repouso (ossos além da lista guardada ficam como estão).
+    /// Restores the bones to the rest pose (bones beyond the stored list are left as they are).
     public static func resetPose(_ world: inout World, skeleton: Entity) {
         guard let s = world.get(Skeleton2D.self, for: skeleton) else { return }
         let angles = s.restPose.split(separator: " ").compactMap { Float($0) }

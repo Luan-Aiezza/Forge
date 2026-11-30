@@ -5,9 +5,9 @@ import ForgeCore
 import ForgeMath
 import ForgeScene
 
-/// Executa `animationPlayer`: avança o tempo e escreve, por `FieldPath`, o valor de cada trilha no componente da entidade-alvo.
-/// `float`, `vec2` e `color` interpolam linearmente; `int`, `bool`, `string`, enumerações e referências mudam no quadro-chave
-/// (e qualquer trilha `nearest` também). Trilhas com alvo ou caminho inexistente ficam em `errors` (uma vez) e são puladas.
+/// Advances time and writes each track's value into the target entity's component via `FieldPath`.
+/// `float`, `vec2` and `color` interpolate linearly; `int`, `bool`, `string`, enums and references change at the keyframe
+/// (as does any `nearest` track). Tracks with a missing target or path are reported once in `errors` and skipped.
 public final class AnimationPlayerSystem {
     public var loader: (AssetRef) -> AnimationLibrary?
     private var cache: [String: AnimationLibrary] = [:]
@@ -61,13 +61,13 @@ public final class AnimationPlayerSystem {
                 let tag = "\(p.library.path)/\(name)#\(ti)"
                 guard errors[tag] == nil else { continue }
                 guard let path = FieldPath(track.path), let d = registry.descriptor(named: path.component), let fi = d.fieldIndex(path.field) else {
-                    errors[tag] = "caminho `\(track.path)` não existe no registro"; continue
+                    errors[tag] = "path `\(track.path)` does not exist in the registry"; continue
                 }
-                guard let target = resolve(track.target, from: e, in: &world, ids: entityByID) else { errors[tag] = "alvo `\(track.target)` não encontrado"; continue }
+                guard let target = resolve(track.target, from: e, in: &world, ids: entityByID) else { errors[tag] = "target `\(track.target)` not found"; continue }
                 let type: FieldType = path.sub != nil ? .float : d.fields[fi].type
                 if parsed[tag] == nil {
                     let keys = track.keys.compactMap { k in FieldValue(json: k.value, as: type).map { (time: k.time, value: $0) } }
-                    guard keys.count == track.keys.count else { errors[tag] = "valor de quadro-chave incompatível com \(type.rawValue)"; continue }
+                    guard keys.count == track.keys.count else { errors[tag] = "keyframe value incompatible with \(type.rawValue)"; continue }
                     parsed[tag] = keys
                 }
                 guard let keys = parsed[tag], !keys.isEmpty else { continue }

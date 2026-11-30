@@ -3,10 +3,10 @@
 import ForgeCore
 import ForgeMath
 
-/// `RemoteTransform2D`: empurra a transformação global da entidade para `target` (câmera que segue o jogador, sombra, miras).
+/// `RemoteTransform2D`: pushes the entity's global transform to `target` (camera following the player, shadow, crosshairs).
 @Component("remoteTransform")
 public struct RemoteTransform: Equatable {
-    /// Entidade que recebe a transformação.
+    /// Entity that receives the transform.
     public var target: Entity?
     public var updatePosition = true
     public var updateRotation = true
@@ -15,7 +15,7 @@ public struct RemoteTransform: Equatable {
 }
 
 public enum RemoteTransformSystem {
-    /// Aplica cada `remoteTransform` (no espaço do pai do alvo). Chamar depois de `TransformSystem.propagate`; o alvo propaga no próximo.
+    /// Applies each `remoteTransform` (in the target's parent space). Call after `TransformSystem.propagate`; the target propagates next step.
     public static func update(_ world: inout World) {
         var work: [(Entity, RemoteTransform)] = []
         world.forEach(RemoteTransform.self) { e, r in work.append((e, r)) }

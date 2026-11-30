@@ -3,32 +3,32 @@
 import Foundation
 import os
 
-/// Um quadro registrado pelo spike. Tempos em segundos na base de `CACurrentMediaTime`
-/// (a mesma de `CADisplayLink.timestamp` e de `MTLDrawable.presentedTime`).
+/// A recorded frame. Times are in seconds on the `CACurrentMediaTime` timebase
+/// (the same as `CADisplayLink.timestamp` and `MTLDrawable.presentedTime`).
 public struct FrameRecord: Sendable {
-    /// Timestamp do vsync informado pelo display link.
+    /// Vsync timestamp reported by the display link.
     public var tick: Double
-    /// Quando o nosso callback começou a rodar.
+    /// When our callback started running.
     public var callbackStart: Double
-    /// Tempo gasto esperando `nextDrawable()` (ms).
+    /// Time spent waiting for `nextDrawable()` (ms).
     public var acquireMs: Double
-    /// Tempo de CPU para codificar o quadro (ms).
+    /// CPU time to encode the frame (ms).
     public var encodeMs: Double
     public var textureWidth: Int
     public var textureHeight: Int
     public var expectedWidth: Int
     public var expectedHeight: Int
     public var onMainThread: Bool
-    /// `false` para desenhos extras fora do display link (síncronos no resize).
+    /// `false` for extra draws outside the display link (synchronous on resize).
     public var fromDisplayLink = true
-    /// Quando o quadro apareceu na tela (0 = nunca foi apresentado).
+    /// When the frame appeared on screen (0 = never presented).
     public var presented: Double = 0
     public var gpuMs: Double = 0
 
     public var sizeMismatch: Bool { textureWidth != expectedWidth || textureHeight != expectedHeight }
 }
 
-/// Mudança de tamanho esperada, para medir quanto demora até um quadro com o tamanho certo aparecer.
+/// Expected size change, used to measure how long until a frame with the right size appears.
 public struct ResizeEvent: Sendable, Equatable {
     public var time: Double
     public var width: Int
@@ -36,7 +36,7 @@ public struct ResizeEvent: Sendable, Equatable {
     public init(time: Double, width: Int, height: Int) { self.time = time; self.width = width; self.height = height }
 }
 
-/// Registro thread-safe de quadros e eventos de resize.
+/// Thread-safe log of frames and resize events.
 public final class FrameLog: @unchecked Sendable {
     private let lock = OSAllocatedUnfairLock()
     private var records: [FrameRecord] = []
@@ -104,35 +104,35 @@ public struct Distribution: Equatable, Sendable {
 
 public struct FrameSummary: Equatable, Sendable {
     public var frames = 0
-    /// Intervalo entre vsyncs informados pelo display link (ms).
+    /// Interval between vsyncs reported by the display link (ms).
     public var tickInterval = Distribution()
-    /// Vsyncs que passaram sem callback (o intervalo foi maior que o nominal).
+    /// Vsyncs that passed without a callback (the interval was longer than nominal).
     public var droppedTicks = 0
-    /// Tempo entre o vsync e o início do nosso callback (ms): latência de agendamento.
+    /// Time between the vsync and the start of our callback (ms): scheduling latency.
     public var callbackDelay = Distribution()
-    /// Do início do callback até o quadro aparecer na tela (ms): latência de apresentação.
+    /// From callback start until the frame appears on screen (ms): presentation latency.
     public var presentLatency = Distribution()
     public var acquire = Distribution()
     public var encode = Distribution()
     public var gpu = Distribution()
-    /// Quadros apresentados com textura de tamanho diferente do esperado (o sistema estica o quadro).
+    /// Frames presented with a texture size different from expected (the system stretches the frame).
     public var sizeMismatchFrames = 0
     public var presentedFrames = 0
     public var framesOffMainThread = 0
     public var resizeEvents = 0
-    /// Eventos de resize para os quais algum quadro com o tamanho certo foi apresentado depois.
+    /// Resize events for which a frame with the right size was presented afterwards.
     public var resizeMatched = 0
-    /// Do evento de resize até o primeiro quadro apresentado com o tamanho novo (ms).
+    /// From the resize event until the first frame presented at the new size (ms).
     public var resizeToCorrectFrame = Distribution()
-    /// Preenchidos pelo executável (não vêm dos registros de quadro).
+    /// Filled in by the executable (not derived from the frame records).
     public var setFrameSizePerFrame = 0.0
     public var skippedTicks = 0
-    /// Quadros desenhados fora do display link.
+    /// Frames drawn outside the display link.
     public var extraFrames = 0
 }
 
 public enum FrameAnalysis {
-    /// `nominalInterval` em segundos (ex.: 1/60).
+    /// `nominalInterval` in seconds (e.g. 1/60).
     public static func summarize(
         records: [FrameRecord], events: [ResizeEvent], nominalInterval: Double
     ) -> FrameSummary {
@@ -147,7 +147,7 @@ public enum FrameAnalysis {
             let delta = linked[i].tick - linked[i - 1].tick
             guard delta > 0 else { continue }
             intervals.append(delta * 1000)
-            // Cada vsync a mais que o esperado entre dois callbacks é um quadro perdido.
+            // Each vsync beyond the expected one between two callbacks is a dropped frame.
             let missed = Int((delta / nominalInterval).rounded()) - 1
             if missed > 0 { s.droppedTicks += missed }
         }

@@ -2,27 +2,27 @@
 
 import ForgeJSON
 
-/// Cabeçalho do documento (tudo menos as entidades), para `setHeader` e `diff`.
+/// Document header (everything except the entities), used by `setHeader` and `diff`.
 public struct SceneHeader: Equatable, Sendable {
     public var kind: String, version: Int, uid: String?, name: String?, dependencies: [AssetRef], extra: JSONObject
     public init(_ s: SceneFile) { kind = s.kind; version = s.version; uid = s.uid; name = s.name; dependencies = s.dependencies; extra = s.extra }
 }
 
-/// Comando de edição **inversível e serializável** (ADR 0012). `apply` devolve o comando inverso, já com o
-/// estado antigo capturado; desfazer é aplicar o inverso. É o mesmo vocabulário do live edit e do `diff`.
+/// Invertible, serializable edit command. `apply` returns the inverse command with the old state
+/// already captured; undoing means applying the inverse. Shared vocabulary of live edit and `diff`.
 public indirect enum EditCommand: Equatable, Sendable {
-    /// `value == nil` remove o campo (volta ao padrão).
+    /// `value == nil` removes the field (back to its default).
     case setField(entity: String, component: String, field: String, value: JSONValue?)
-    /// Troca os dados de **um** componente inteiro (preserva a ordem das chaves; inverso exato de remover um campo).
+    /// Replaces the data of one whole component (preserves key order; the exact inverse of removing a field).
     case replaceComponent(entity: String, component: String, data: JSONObject)
     case setComponents(entity: String, JSONObject)
     case addComponent(entity: String, component: String, data: JSONObject, index: Int?)
     case removeComponent(entity: String, component: String)
     case setMeta(entity: String, name: String?, extra: JSONObject)
     case spawn(EntityRecord, index: Int?)
-    /// Devolve uma subárvore removida, com os mesmos IDs, na posição original (tombstone do `destroy`).
+    /// Puts a removed subtree back with the same IDs at its original position (the inverse of `destroy`).
     case restore([EntityRecord], index: Int)
-    /// Remove a entidade e a subárvore.
+    /// Removes the entity and its subtree.
     case destroy(entity: String)
     case reparent(entity: String, parent: String?, after: String?)
     case rename(entity: String, to: String)
@@ -35,7 +35,7 @@ public indirect enum EditCommand: Equatable, Sendable {
         case malformed(String)
     }
 
-    /// Aplica e devolve o inverso. Em `batch`, se um passo falha os anteriores são desfeitos (tudo ou nada).
+    /// Applies the command and returns its inverse. In a `batch`, if a step fails the earlier ones are rolled back (all or nothing).
     @discardableResult
     public func apply(to scene: inout SceneFile, registry: ComponentRegistry? = nil) throws -> EditCommand {
         func need(_ id: String) throws -> EntityRecord {
@@ -53,7 +53,7 @@ public indirect enum EditCommand: Equatable, Sendable {
             let before = fields
             fields[field] = value
             try wrap { try scene.update(id) { $0.components[comp] = .object(fields) } }
-            // remover um campo perde a posição da chave: o inverso restaura o componente inteiro
+            // Removing a field loses the key's position, so the inverse restores the whole component
             if value == nil, old != nil { return .replaceComponent(entity: id, component: comp, data: before) }
             return .setField(entity: id, component: comp, field: field, value: old)
 
@@ -92,7 +92,7 @@ public indirect enum EditCommand: Equatable, Sendable {
 
         case .restore(let recs, let index):
             guard let first = recs.first else { return .batch([]) }
-            // pré-ordem: o pai de cada um já está no documento ou veio antes na lista
+            // Pre-order: each parent is already in the document or earlier in the list
             var inserted = 0
             do {
                 for (k, r) in recs.enumerated() { try scene.insert(r, at: index + k); inserted += 1 }
@@ -139,7 +139,7 @@ public indirect enum EditCommand: Equatable, Sendable {
         }
     }
 
-    /// `EntityRef` em campos (texto com o id) que apontavam para `old` passam a apontar para `new`.
+    /// Retargets `EntityRef` fields (id strings) that pointed to `old` so they point to `new`.
     private static func rewriteRefs(in scene: inout SceneFile, from old: String, to new: String, registry: ComponentRegistry) {
         for e in scene.entities {
             var changed = e.components
@@ -157,7 +157,7 @@ public indirect enum EditCommand: Equatable, Sendable {
 }
 
 extension JSONObject {
-    /// Cópia com `key` inserida na posição `index` (ou no fim). Se já existe, só troca o valor.
+    /// Copy with `key` inserted at `index` (or at the end). If the key exists, only its value is replaced.
     func inserting(_ key: String, _ value: JSONValue, at index: Int?) -> JSONObject {
         var pairs = members.map { ($0.key, $0.value) }
         if let i = pairs.firstIndex(where: { $0.0 == key }) { pairs[i].1 = value } else { pairs.insert((key, value), at: min(max(0, index ?? pairs.count), pairs.count)) }
@@ -165,7 +165,7 @@ extension JSONObject {
     }
 }
 
-// MARK: - Serialização (live edit, histórico em disco)
+// MARK: - Serialization (live edit, on-disk history)
 
 extension EditCommand {
     public static let protocolVersion = 1
@@ -200,25 +200,25 @@ extension EditCommand {
     }
 
     public init(json: JSONValue) throws {
-        guard case .object(let o) = json, case .string(let op)? = o["op"] else { throw Failure.malformed("comando sem `op`") }
-        func str(_ k: String) throws -> String { guard case .string(let s)? = o[k] else { throw Failure.malformed("\(op): falta `\(k)`") }; return s }
+        guard case .object(let o) = json, case .string(let op)? = o["op"] else { throw Failure.malformed("command without `op`") }
+        func str(_ k: String) throws -> String { guard case .string(let s)? = o[k] else { throw Failure.malformed("\(op): missing `\(k)`") }; return s }
         func optStr(_ k: String) throws -> String? {
-            switch o[k] { case nil, .null?: return nil; case .string(let s)?: return s; default: throw Failure.malformed("\(op): `\(k)` precisa ser texto ou null") }
+            switch o[k] { case nil, .null?: return nil; case .string(let s)?: return s; default: throw Failure.malformed("\(op): `\(k)` must be a string or null") }
         }
-        func obj(_ k: String) throws -> JSONObject { guard case .object(let x)? = o[k] else { throw Failure.malformed("\(op): falta `\(k)` (objeto)") }; return x }
+        func obj(_ k: String) throws -> JSONObject { guard case .object(let x)? = o[k] else { throw Failure.malformed("\(op): missing `\(k)` (object)") }; return x }
         func idx(_ k: String) throws -> Int? {
             switch o[k] {
             case nil: return nil
             case .number(let n)?:
                 guard let i = n.int64, let v = Int(exactly: i) else { fallthrough }
                 return v
-            default: throw Failure.malformed("\(op): `\(k)` precisa ser inteiro")
+            default: throw Failure.malformed("\(op): `\(k)` must be an integer")
             }
         }
         func record(_ j: JSONValue) throws -> EntityRecord {
             guard case .object(let r) = j, case .string(let id)? = r["id"],
                   case .object(let comps)? = r["components"], case .object(let extra)? = r["extra"] else {
-                throw Failure.malformed("\(op): registro inválido")
+                throw Failure.malformed("\(op): invalid record")
             }
             var rec = EntityRecord(id: id, extra: extra, components: comps)
             if case .string(let n)? = r["name"] { rec.name = n }
@@ -232,23 +232,23 @@ extension EditCommand {
         case "addComponent": self = .addComponent(entity: try str("entity"), component: try str("component"), data: try obj("data"), index: try idx("index"))
         case "removeComponent": self = .removeComponent(entity: try str("entity"), component: try str("component"))
         case "setMeta": self = .setMeta(entity: try str("entity"), name: try optStr("name"), extra: try obj("extra"))
-        case "spawn": guard let r = o["record"] else { throw Failure.malformed("spawn: falta `record`") }; self = .spawn(try record(r), index: try idx("index"))
+        case "spawn": guard let r = o["record"] else { throw Failure.malformed("spawn: missing `record`") }; self = .spawn(try record(r), index: try idx("index"))
         case "restore":
-            guard case .array(let l)? = o["records"], let i = try idx("index") else { throw Failure.malformed("restore: faltam `records`/`index`") }
+            guard case .array(let l)? = o["records"], let i = try idx("index") else { throw Failure.malformed("restore: missing `records`/`index`") }
             self = .restore(try l.map(record), index: i)
         case "destroy": self = .destroy(entity: try str("entity"))
         case "reparent": self = .reparent(entity: try str("entity"), parent: try optStr("parent"), after: try optStr("after"))
         case "rename": self = .rename(entity: try str("entity"), to: try str("to"))
         case "setHeader":
-            guard case .number(let v)? = o["version"], let ver = v.int64.flatMap({ Int(exactly: $0) }), case .array(let ds)? = o["dependencies"] else { throw Failure.malformed("setHeader inválido") }
-            let deps = try ds.map { j -> AssetRef in guard let a = AssetRef(json: j) else { throw Failure.malformed("setHeader: dependência inválida") }; return a }
+            guard case .number(let v)? = o["version"], let ver = v.int64.flatMap({ Int(exactly: $0) }), case .array(let ds)? = o["dependencies"] else { throw Failure.malformed("invalid setHeader") }
+            let deps = try ds.map { j -> AssetRef in guard let a = AssetRef(json: j) else { throw Failure.malformed("setHeader: invalid dependency") }; return a }
             var h = SceneHeader(SceneFile())
             h.kind = try str("kind"); h.version = ver; h.uid = try optStr("uid"); h.name = try optStr("name"); h.dependencies = deps; h.extra = try obj("extra")
             self = .setHeader(h)
         case "batch":
-            guard case .array(let l)? = o["ops"] else { throw Failure.malformed("batch: falta `ops`") }
+            guard case .array(let l)? = o["ops"] else { throw Failure.malformed("batch: missing `ops`") }
             self = .batch(try l.map { try EditCommand(json: $0) })
-        default: throw Failure.malformed("`op` desconhecida: \(op)")
+        default: throw Failure.malformed("unknown `op`: \(op)")
         }
     }
 }

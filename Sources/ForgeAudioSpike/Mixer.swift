@@ -3,7 +3,7 @@
 import AVFoundation
 import os
 
-/// Som carregado: amostras mono em memória estável (a thread de áudio guarda só o ponteiro).
+/// Loaded sound: mono samples in stable memory (the audio thread only holds the pointer).
 public final class Sound: @unchecked Sendable {
     public let frameCount: Int
     public let sampleRate: Double
@@ -16,7 +16,7 @@ public final class Sound: @unchecked Sendable {
     }
     deinit { samples.deallocate() }
 
-    /// Seno de teste.
+    /// Test sine tone.
     public static func sine(hz: Double, seconds: Double, rate: Double = 48000) -> Sound {
         Sound(samples: (0..<Int(seconds * rate)).map { Float(sin(2 * .pi * hz * Double($0) / rate)) }, sampleRate: rate)
     }
@@ -24,11 +24,11 @@ public final class Sound: @unchecked Sendable {
 
 public struct VoiceID: Hashable, Sendable { public let raw: UInt32 }
 
-/// Mixer próprio (alternativa B do S9): `AVAudioSourceNode` + vozes em slots fixos.
+/// Custom mixer: `AVAudioSourceNode` + voices in fixed slots.
 ///
-/// Regras da thread de tempo real: **sem alocação, sem `swift_retain`/`release`, sem `lock` bloqueante**.
-/// Comandos entram por uma fila de capacidade fixa guardada por `os_unfair_lock`; a thread de áudio só usa
-/// `try_lock` (se a main estiver escrevendo, os comandos esperam o próximo bloco).
+/// Real-time thread rules: **no allocation, no `swift_retain`/`release`, no blocking `lock`**.
+/// Commands enter through a fixed-capacity queue guarded by `os_unfair_lock`; the audio thread only uses
+/// `try_lock` (if the main thread is writing, commands wait for the next block).
 public final class ForgeMixer: @unchecked Sendable {
     public static let maxVoices = 128
     static let queueCapacity = 256
@@ -52,12 +52,12 @@ public final class ForgeMixer: @unchecked Sendable {
 
     private let lock = OSAllocatedUnfairLock()
     private let queue = UnsafeMutablePointer<Command>.allocate(capacity: queueCapacity)
-    private var queueCount = 0          // protegido por `lock`
-    private var nextID: UInt32 = 1      // protegido por `lock`
-    private var droppedCommands = 0     // protegido por `lock`
-    private let voices = UnsafeMutablePointer<Voice>.allocate(capacity: maxVoices)   // só a thread de áudio
-    private let local = UnsafeMutablePointer<Command>.allocate(capacity: queueCapacity)  // idem
-    private var retained: [Sound] = []  // mantém as amostras vivas (spike: nunca solta)
+    private var queueCount = 0          // guarded by `lock`
+    private var nextID: UInt32 = 1      // guarded by `lock`
+    private var droppedCommands = 0     // guarded by `lock`
+    private let voices = UnsafeMutablePointer<Voice>.allocate(capacity: maxVoices)   // audio thread only
+    private let local = UnsafeMutablePointer<Command>.allocate(capacity: queueCapacity)  // audio thread only
+    private var retained: [Sound] = []  // keeps the samples alive (never released)
     public private(set) var node: AVAudioSourceNode!
     public let sampleRate: Double
 
@@ -75,7 +75,7 @@ public final class ForgeMixer: @unchecked Sendable {
 
     deinit { queue.deallocate(); voices.deallocate(); local.deallocate() }
 
-    // MARK: API (qualquer thread, menos a de áudio)
+    // MARK: API (any thread except the audio thread)
 
     @discardableResult
     public func play(_ sound: Sound, gain: Float = 1, pan: Float = 0, loop: Bool = false, delayFrames: Int = 0) -> VoiceID {
@@ -91,14 +91,14 @@ public final class ForgeMixer: @unchecked Sendable {
     public func stopAll() { lock.lock(); enqueue(Command(op: .stopAll)); lock.unlock() }
     public var dropped: Int { lock.lock(); defer { lock.unlock() }; return droppedCommands }
 
-    private func enqueue(_ c: Command) {   // com o lock tomado
+    private func enqueue(_ c: Command) {   // with the lock held
         if queueCount == Self.queueCapacity { droppedCommands += 1; return }
         queue[queueCount] = c; queueCount += 1
     }
 
-    // MARK: thread de áudio
+    // MARK: Audio thread
 
-    /// Pública para o teste chamar sem o motor; o `AVAudioSourceNode` chama a mesma função.
+    /// Public so tests can call it without the engine; the `AVAudioSourceNode` calls the same function.
     public func render(frames: Int, _ abl: UnsafeMutablePointer<AudioBufferList>) {
         let list = UnsafeMutableAudioBufferListPointer(abl)
         guard list.count >= 2, let lp = list[0].mData?.assumingMemoryBound(to: Float.self),
@@ -126,7 +126,7 @@ public final class ForgeMixer: @unchecked Sendable {
 
     private func applyCommands() {
         var n = 0
-        if lock.lockIfAvailable() {   // sem bloquear: se a main está escrevendo, tenta no próximo bloco
+        if lock.lockIfAvailable() {   // non-blocking: if the main thread is writing, try again next block
             n = queueCount
             if n > 0 { local.update(from: queue, count: n); queueCount = 0 }
             lock.unlock()
@@ -135,8 +135,8 @@ public final class ForgeMixer: @unchecked Sendable {
             let c = local[k]
             switch c.op {
             case .play:
-                guard let slot = (0..<Self.maxVoices).first(where: { voices[$0].samples == nil }) else { continue }  // sem voz livre: descarta
-                // pan igual-potência
+                guard let slot = (0..<Self.maxVoices).first(where: { voices[$0].samples == nil }) else { continue }  // no free voice: drop
+                // equal-power pan
                 let a = (c.pan + 1) * .pi / 4
                 voices[slot] = Voice(samples: c.samples, count: c.count, position: 0, delay: c.delay,
                                      gainL: c.gain * cos(a), gainR: c.gain * sin(a), loop: c.loop, id: c.id)

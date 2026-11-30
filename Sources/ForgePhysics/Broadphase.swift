@@ -2,14 +2,14 @@
 
 import Foundation
 
-/// Árvore de AABBs (broadphase). Folhas guardam um `payload` (objeto e índice da forma); as caixas das folhas são **gordas**
-/// (com folga), então um objeto só é reinserido quando sai da caixa. Inserção por menor crescimento de área; a árvore é
-/// reconstruída de cima para baixo (divisão pela mediana do eixo mais longo) quando acumula mutações.
+/// AABB tree (broadphase). Leaves hold a `payload` (object and shape index); leaf boxes are **fat** (padded), so an
+/// object is only reinserted when it leaves its box. Insertion picks the smallest area growth; the tree is rebuilt
+/// top-down (median split on the longest axis) after enough mutations accumulate.
 struct AABBTree {
     struct Node {
         var box: Rect2
         var parent = -1, left = -1, right = -1
-        /// `>= 0` nas folhas.
+        /// `>= 0` on leaves.
         var payload = -1
         var isLeaf: Bool { payload >= 0 }
     }
@@ -34,7 +34,6 @@ struct AABBTree {
         return nodes.count - 1
     }
 
-    /// Cria uma folha e devolve o índice do nó (estável até `remove`).
     mutating func insert(_ box: Rect2, payload: Int) -> Int {
         let leaf = allocate(box, payload: payload)
         leafCount += 1
@@ -50,7 +49,6 @@ struct AABBTree {
         maybeRebuild()
     }
 
-    /// Troca a caixa de uma folha (o índice do nó não muda).
     mutating func move(_ leaf: Int, to box: Rect2) {
         detach(leaf)
         nodes[leaf].box = box
@@ -101,7 +99,6 @@ struct AABBTree {
         if mutations > max(256, leafCount * 2) { rebuild() }
     }
 
-    /// Reconstrói a estrutura mantendo os índices das folhas.
     mutating func rebuild() {
         mutations = 0
         var leaves: [Int] = []
@@ -132,7 +129,6 @@ struct AABBTree {
         return p
     }
 
-    /// Chama `visit` com o payload de cada folha cuja caixa gorda toca `box`.
     func query(_ box: Rect2, _ visit: (Int) -> Void) {
         guard root >= 0 else { return }
         var stack = [root]
@@ -147,7 +143,6 @@ extension Space {
     static let broadphaseMargin: Float = 6
     static func leafKey(_ id: Int, _ shape: Int) -> Int { id << 16 | shape }
 
-    /// Reinsere na árvore o que se mexeu desde a última consulta (só quando a forma saiu da caixa gorda).
     func syncBroadphase() {
         for id in moved {
             guard let o = byID[id] else { continue }
@@ -184,7 +179,7 @@ extension Space {
         moved.remove(id)
     }
 
-    /// (objeto, índice da forma) cuja caixa **real** toca `area`, na ordem estável (id, forma).
+    /// (object, shape index) pairs whose **real** box touches `area`, in stable (id, shape) order.
     func shapes(touching area: Rect2) -> [(object: CollisionObject, shape: Int)] {
         syncBroadphase()
         var out: [(CollisionObject, Int)] = []

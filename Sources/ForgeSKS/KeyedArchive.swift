@@ -2,11 +2,11 @@
 
 import Foundation
 
-/// Objeto do grafo de um `NSKeyedArchiver`. É classe porque o grafo é compartilhado (e pode ter ciclos).
+/// An object in an `NSKeyedArchiver` graph. A class because the graph is shared (and may be cyclic).
 public final class ArchiveObject: @unchecked Sendable {
     public let className: String
     public internal(set) var fields: [(key: String, value: ArchiveValue)] = []
-    /// Posição em `$objects` (para mensagens de erro e relatórios).
+    /// Index in `$objects` (for error messages and reports).
     public let uid: Int
 
     init(className: String, uid: Int) { self.className = className; self.uid = uid }
@@ -15,7 +15,7 @@ public final class ArchiveObject: @unchecked Sendable {
     public var keys: [String] { fields.map(\.key) }
 }
 
-/// Valor já resolvido: UIDs viraram objetos, e as classes da Foundation viraram tipos nativos.
+/// A resolved value: UIDs became objects and Foundation classes became native types.
 public indirect enum ArchiveValue: Sendable {
     case null
     case bool(Bool)
@@ -25,7 +25,7 @@ public indirect enum ArchiveValue: Sendable {
     case data([UInt8])
     case list([ArchiveValue])
     case dict([(String, ArchiveValue)])
-    /// `NSValue`: o tipo (`NS.special`) e o texto (`"{0.5, 0.5}"`).
+    /// `NSValue`: the kind (`NS.special`) and the text (`"{0.5, 0.5}"`).
     case value(special: Int64?, text: String)
     case object(ArchiveObject)
 
@@ -47,18 +47,18 @@ public struct ArchiveError: Error, Equatable, CustomStringConvertible {
     init(_ m: String) { message = m }
 }
 
-/// Leitor do formato `NSKeyedArchiver` sobre o plist binário. **Sem SpriteKit, sem AppKit.**
+/// Reader for the `NSKeyedArchiver` format over a binary plist. **No SpriteKit, no AppKit.**
 public struct KeyedArchive {
     public let top: [(key: String, value: ArchiveValue)]
     public let objectCount: Int
-    /// A raiz do documento: `root` (cenas novas, ações, tile sets) ou `scene` (templates antigos da biblioteca de mídia).
+    /// The document root: `root` (newer scenes, actions, tile sets) or `scene` (old media-library templates).
     public var root: ArchiveValue? { (top.first { $0.key == "root" } ?? top.first { $0.key == "scene" })?.value }
     public subscript(key: String) -> ArchiveValue? { top.first { $0.key == key }?.value }
 
-    /// Resolve o grafo numa thread com pilha grande: a recursão é limitada por `maxDepth`, mas cada nível custa
-    /// vários quadros (muito mais em debug). A thread de quem chama pode ter só 512 KB.
+    /// Resolves the graph on a thread with a large stack: recursion is bounded by `maxDepth`, but each level
+    /// costs several frames (many more in debug), and the caller's thread may have only 512 KB.
     public static func read(_ bytes: [UInt8]) throws -> KeyedArchive {
-        nonisolated(unsafe) var result: Result<KeyedArchive, Error> = .failure(ArchiveError("não executou"))
+        nonisolated(unsafe) var result: Result<KeyedArchive, Error> = .failure(ArchiveError("did not run"))
         let input = bytes
         let done = DispatchSemaphore(value: 0)
         let thread = Thread {
@@ -73,10 +73,10 @@ public struct KeyedArchive {
 
     static func readOnCurrentThread(_ bytes: [UInt8]) throws -> KeyedArchive {
         let plist: PlistValue
-        do { plist = try BinaryPlist.parse(bytes) } catch let e as PlistError { throw ArchiveError("plist inválido: \(e)") }
-        guard case .string("NSKeyedArchiver")? = plist["$archiver"] else { throw ArchiveError("não é um NSKeyedArchiver (falta `$archiver`)") }
-        guard case .array(let objects)? = plist["$objects"] else { throw ArchiveError("falta `$objects`") }
-        guard case .dict(let topPairs)? = plist["$top"] else { throw ArchiveError("falta `$top`") }
+        do { plist = try BinaryPlist.parse(bytes) } catch let e as PlistError { throw ArchiveError("invalid plist: \(e)") }
+        guard case .string("NSKeyedArchiver")? = plist["$archiver"] else { throw ArchiveError("not an NSKeyedArchiver (missing `$archiver`)") }
+        guard case .array(let objects)? = plist["$objects"] else { throw ArchiveError("missing `$objects`") }
+        guard case .dict(let topPairs)? = plist["$top"] else { throw ArchiveError("missing `$top`") }
         var r = Resolver(objects: objects)
         var top: [(String, ArchiveValue)] = []
         for (k, v) in topPairs { top.append((k, try r.resolve(v, depth: 0))) }
@@ -85,7 +85,7 @@ public struct KeyedArchive {
 
     public static func read(contentsOf url: URL, maxBytes: Int = 256 << 20) throws -> KeyedArchive {
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        guard size <= maxBytes else { throw ArchiveError("arquivo de \(size) bytes passa do limite de \(maxBytes)") }
+        guard size <= maxBytes else { throw ArchiveError("\(size)-byte file exceeds the \(maxBytes)-byte limit") }
         return try read(Array(try Data(contentsOf: url)))
     }
 
@@ -98,7 +98,7 @@ public struct KeyedArchive {
         init(objects: [PlistValue]) { self.objects = objects }
 
         mutating func resolve(_ v: PlistValue, depth: Int) throws -> ArchiveValue {
-            guard depth <= Self.maxDepth else { throw ArchiveError("aninhamento acima de \(Self.maxDepth) objetos") }
+            guard depth <= Self.maxDepth else { throw ArchiveError("nesting deeper than \(Self.maxDepth) objects") }
             switch v {
             case .uid(let i): return try resolve(uid: i, depth: depth)
             case .null: return .null
@@ -115,46 +115,45 @@ public struct KeyedArchive {
 
         mutating func className(_ ref: PlistValue?) throws -> String {
             guard case .uid(let ci)? = ref, ci >= 0, ci < objects.count, case .string(let name)? = objects[ci]["$classname"] else {
-                throw ArchiveError("`$class` inválido")
+                throw ArchiveError("invalid `$class`")
             }
             return name
         }
 
         mutating func resolve(uid i: Int, depth: Int) throws -> ArchiveValue {
-            guard i >= 0, i < objects.count else { throw ArchiveError("UID \(i) fora de `$objects` (\(objects.count))") }
+            guard i >= 0, i < objects.count else { throw ArchiveError("UID \(i) outside `$objects` (\(objects.count))") }
             if let c = cache[i] { return c }
             let raw = objects[i]
-            // `$null`
             if case .string("$null") = raw { cache[i] = .null; return .null }
             guard case .dict(let pairs) = raw, raw["$class"] != nil else {
-                let plain = try resolve(raw, depth: depth + 1)   // string, número, data… guardado direto em $objects
+                let plain = try resolve(raw, depth: depth + 1)   // string, number, data... stored directly in $objects
                 cache[i] = plain; return plain
             }
             let name = try className(raw["$class"])
             let get = { (k: String) in pairs.first { $0.0 == k }?.1 }
 
-            // classes da Foundation viram valores nativos (não são objetos compartilháveis com ciclo)
+            // Foundation classes become native values (never shared cyclic objects).
             switch name {
             case "NSArray", "NSMutableArray", "NSSet", "NSMutableSet", "NSOrderedSet":
-                guard case .array(let items)? = get("NS.objects") else { throw ArchiveError("\(name) sem NS.objects (UID \(i))") }
+                guard case .array(let items)? = get("NS.objects") else { throw ArchiveError("\(name) without NS.objects (UID \(i))") }
                 let v = ArchiveValue.list(try items.map { try resolve($0, depth: depth + 1) })
                 cache[i] = v; return v
             case "NSDictionary", "NSMutableDictionary":
                 guard case .array(let ks)? = get("NS.keys"), case .array(let vs)? = get("NS.objects"), ks.count == vs.count else {
-                    throw ArchiveError("\(name) com chaves/valores inconsistentes (UID \(i))")
+                    throw ArchiveError("\(name) with mismatched keys/values (UID \(i))")
                 }
                 var out: [(String, ArchiveValue)] = []
                 for (k, v) in zip(ks, vs) {
-                    guard case .string(let key) = try resolve(k, depth: depth + 1) else { throw ArchiveError("chave de \(name) não é texto (UID \(i))") }
+                    guard case .string(let key) = try resolve(k, depth: depth + 1) else { throw ArchiveError("\(name) key is not a string (UID \(i))") }
                     out.append((key, try resolve(v, depth: depth + 1)))
                 }
                 let v = ArchiveValue.dict(out)
                 cache[i] = v; return v
             case "NSString", "NSMutableString":
-                guard case .string(let s)? = get("NS.string") else { throw ArchiveError("\(name) sem NS.string (UID \(i))") }
+                guard case .string(let s)? = get("NS.string") else { throw ArchiveError("\(name) without NS.string (UID \(i))") }
                 cache[i] = .string(s); return .string(s)
             case "NSData", "NSMutableData":
-                guard case .data(let d)? = get("NS.data") else { throw ArchiveError("\(name) sem NS.data (UID \(i))") }
+                guard case .data(let d)? = get("NS.data") else { throw ArchiveError("\(name) without NS.data (UID \(i))") }
                 cache[i] = .data(d); return .data(d)
             case "NSNull": cache[i] = .null; return .null
             case "NSNumber":
@@ -172,7 +171,7 @@ public struct KeyedArchive {
             default: break
             }
 
-            // objeto genérico: registra o casco antes de preencher (ciclos e compartilhamento)
+            // Generic object: register the shell before filling it in (cycles and sharing).
             let obj = ArchiveObject(className: name, uid: i)
             cache[i] = .object(obj)
             for (k, v) in pairs where k != "$class" { obj.fields.append((k, try resolve(v, depth: depth + 1))) }
@@ -182,7 +181,7 @@ public struct KeyedArchive {
 }
 
 extension ArchiveValue {
-    /// Texto legível do grafo (depuração e `forge sks-dump`). Objetos repetidos aparecem como `↩︎ #uid`.
+    /// Readable graph text (debugging and `forge sks-dump`). Repeated objects appear as `↩︎ #uid`.
     public func dump(maxDepth: Int = 6) -> String {
         var out = ""
         var seen: Set<Int> = []

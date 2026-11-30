@@ -4,8 +4,8 @@ import ForgeCore
 import ForgeMath
 
 public enum NavigationSystem {
-    /// Atualiza cada `navigationAgent`: calcula o caminho (A\*) na grade da região, escreve `nextPosition`/`finished`/`reachable` e,
-    /// com `speed > 0`, move a entidade. Chamar a cada passo fixo, depois de `TransformSystem.propagate`.
+    /// Updates each `navigationAgent`: computes the path (A*) on the region grid, writes `nextPosition`/`finished`/`reachable` and,
+    /// with `speed > 0`, moves the entity. Call every fixed step, after `TransformSystem.propagate`.
     public static func update(_ world: inout World, dt: Double) {
         var agents: [(Entity, NavigationAgent)] = []
         world.forEach(NavigationAgent.self) { e, a in agents.append((e, a)) }
@@ -22,7 +22,7 @@ public enum NavigationSystem {
                 grid.topology = switch map.shape { case .hexagonalPointy: .hexOddRow; case .hexagonalFlat: .hexOddColumn; default: .square }
                 grids[re] = (grid, world.get(GlobalTransform.self, for: me)?.matrix ?? .identity, map.tileSize, map.shape)
             }
-            if let entry = grids[re], !obstaclesApplied.contains(re) {   // obstáculos e atalhos valem uma vez por região e passo
+            if let entry = grids[re], !obstaclesApplied.contains(re) {   // obstacles and links apply once per region per step
                 obstaclesApplied.insert(re)
                 world.forEach(NavigationObstacle.self) { oe, o in
                     guard o.enabled, let og = world.get(GlobalTransform.self, for: oe)?.matrix.origin else { return }

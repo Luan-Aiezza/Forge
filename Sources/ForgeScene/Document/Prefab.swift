@@ -2,12 +2,12 @@
 
 import ForgeJSON
 
-/// Prefabs, overrides e herança de cena (1.5, ADR 0008): **um só modelo "base + delta"**.
+/// Prefabs, overrides and scene inheritance, all built on a single "base + delta" model.
 ///
-/// Uma entidade com `"prefab": {uid, path}` é a **raiz da instância** (leva o id da instância); as demais
-/// entidades do prefab ficam com o id `instância/local`. A identidade de um filho é o par
-/// `(id da instância, id local)` — nunca um caminho. Uma cena pode ter `"base": {uid, path}` e
-/// `"overrides": [...]` no topo: é a mesma máquina, com a base como primeira camada.
+/// An entity with `"prefab": {uid, path}` is the instance root (it carries the instance id); the other
+/// prefab entities get the id `instance/local`. A child's identity is the pair
+/// `(instance id, local id)`, never a path. A scene may have a top-level `"base": {uid, path}` and
+/// `"overrides": [...]`: same machinery, with the base as the first layer.
 public struct PrefabResolver: Sendable {
     public typealias Loader = @Sendable (AssetRef) throws -> SceneFile
 
@@ -22,41 +22,41 @@ public struct PrefabResolver: Sendable {
 
     public struct Result: Sendable { public var scene: SceneFile; public var diagnostics: [Diagnostic] }
 
-    /// Expande instâncias e herança. Devolve uma cena **achatada** (sem `prefab`/`base` resolvidos).
-    /// Problemas viram diagnósticos; nada derruba o processo (ciclo, profundidade, prefab ou alvo ausente).
+    /// Expands instances and inheritance into a flat scene (no unresolved `prefab`/`base`).
+    /// Problems become diagnostics and never crash (cycle, depth, missing prefab or target).
     public func flatten(_ scene: SceneFile) -> Result {
         var diags: [Diagnostic] = []
         let entities = expand(scene, stack: [], depth: 0, diags: &diags)
         var out = scene
         out.extra["base"] = nil; out.extra["overrides"] = nil
         var flat = SceneFile(kind: out.kind, version: out.version, uid: out.uid, name: out.name, dependencies: out.dependencies, extra: out.extra)
-        for e in entities { do { try flat.insert(e) } catch { diags.append(.init(.error, e.id, "não foi possível inserir na cena achatada: \(error)")) } }
+        for e in entities { do { try flat.insert(e) } catch { diags.append(.init(.error, e.id, "could not insert into the flattened scene: \(error)")) } }
         return Result(scene: flat, diagnostics: diags)
     }
 
-    // MARK: expansão
+    // MARK: Expansion
 
     private func expand(_ scene: SceneFile, stack: [String], depth: Int, diags: inout [Diagnostic]) -> [EntityRecord] {
         var out: [EntityRecord] = []
-        // herança: a base é a primeira camada; os overrides do topo agem sobre ela
+        // Inheritance: the base is the first layer; top-level overrides act on it
         if let baseJSON = scene.extra["base"] {
             if let ref = AssetRef(json: baseJSON), let local = loadExpanded(ref, stack: stack, depth: depth, owner: "$.base", diags: &diags) {
                 out = local
                 if case .array(let ops)? = scene.extra["overrides"] { out = apply(ops, to: out, owner: "$", diags: &diags) }
             } else if AssetRef(json: baseJSON) == nil {
-                diags.append(.init(.error, "$.base", "`base` precisa ser { \"uid\", \"path\" }"))
+                diags.append(.init(.error, "$.base", "`base` must be { \"uid\", \"path\" }"))
             }
         }
         for r in scene.entities {
             guard let prefabJSON = r.extra["prefab"] else { out.append(r); continue }
             guard let ref = AssetRef(json: prefabJSON) else {
-                diags.append(.init(.error, "\(r.id)/prefab", "precisa ser { \"uid\", \"path\" }")); out.append(r); continue
+                diags.append(.init(.error, "\(r.id)/prefab", "must be { \"uid\", \"path\" }")); out.append(r); continue
             }
             guard var local = loadExpanded(ref, stack: stack, depth: depth, owner: r.id, diags: &diags), !local.isEmpty else {
-                out.append(r); continue   // MissingPrefab: a entidade fica e preserva `prefab` e `overrides`
+                out.append(r); continue   // MissingPrefab: the entity stays and keeps `prefab` and `overrides`
             }
             if case .array(let ops)? = r.extra["overrides"] { local = apply(ops, to: local, owner: r.id, diags: &diags) }
-            // raiz: componentes e nome da própria instância sobrepõem os da raiz do prefab
+            // Root: the instance's own components and name override the prefab root's
             local[0].name = r.name ?? local[0].name
             for (cn, data) in r.components.members {
                 guard case .object(let inst) = data else { continue }
@@ -71,9 +71,9 @@ public struct PrefabResolver: Sendable {
     private func loadExpanded(_ ref: AssetRef, stack: [String], depth: Int, owner: String, diags: inout [Diagnostic]) -> [EntityRecord]? {
         let sev: Severity = strict ? .error : .warning
         if stack.contains(ref.path) {
-            diags.append(.init(.error, owner, "ciclo de prefabs: \((stack + [ref.path]).joined(separator: " → "))")); return nil
+            diags.append(.init(.error, owner, "prefab cycle: \((stack + [ref.path]).joined(separator: " → "))")); return nil
         }
-        if depth >= maxDepth { diags.append(.init(.error, owner, "prefabs aninhados além do limite de \(maxDepth)")); return nil }
+        if depth >= maxDepth { diags.append(.init(.error, owner, "nested prefabs exceed the limit of \(maxDepth)")); return nil }
         let prefab: SceneFile
         do { prefab = try load(ref) } catch {
             diags.append(.init(sev, owner, "MissingPrefab: \"\(ref.path)\" (\(error))")); return nil
@@ -81,14 +81,14 @@ public struct PrefabResolver: Sendable {
         return expand(prefab, stack: stack + [ref.path], depth: depth + 1, diags: &diags)
     }
 
-    /// Ids locais → globais: a raiz vira a instância; o resto, `instância/local`. Referências internas acompanham.
+    /// Local ids to global ones: the root becomes the instance; the rest become `instance/local`. Internal references follow.
     private func rename(_ local: [EntityRecord], instance: String, parent: String?) -> [EntityRecord] {
         let rootID = local[0].id
         func g(_ id: String) -> String { id == rootID ? instance : "\(instance)/\(id)" }
         return local.enumerated().map { i, e in
             var n = e
             n.id = g(e.id)
-            n.parent = i == 0 ? parent : (e.parent.map(g) ?? instance)   // outras raízes do prefab ficam sob a instância
+            n.parent = i == 0 ? parent : (e.parent.map(g) ?? instance)   // other prefab roots go under the instance
             for (cn, data) in e.components.members {
                 guard let d = registry.descriptor(named: cn), case .object(var fields) = data else { continue }
                 for f in d.fields where f.type == .entityRef {
@@ -100,9 +100,9 @@ public struct PrefabResolver: Sendable {
         }
     }
 
-    // MARK: overrides → comandos
+    // MARK: Overrides to commands
 
-    /// Alvo `{ "entity": "x" }` ou `{ "instance": "i", "entity": "x" }` → id local (`i/x` para prefab aninhado).
+    /// Target `{ "entity": "x" }` or `{ "instance": "i", "entity": "x" }` to a local id (`i/x` for a nested prefab).
     static func targetID(_ j: JSONValue?) -> String? {
         guard case .object(let o)? = j, case .string(let e)? = o["entity"] else { return nil }
         if case .string(let i)? = o["instance"] { return "\(i)/\(e)" }
@@ -117,9 +117,9 @@ public struct PrefabResolver: Sendable {
             do {
                 for cmd in try Self.commands(for: op, in: scene) { try cmd.apply(to: &scene, registry: registry) }
             } catch let e as OverrideError {
-                diags.append(.init(e.isMissingTarget ? sev : .error, "\(owner)/\(e.target)", e.message + (e.isMissingTarget ? " (override preservado)" : "")))
+                diags.append(.init(e.isMissingTarget ? sev : .error, "\(owner)/\(e.target)", e.message + (e.isMissingTarget ? " (override preserved)" : "")))
             } catch {
-                diags.append(.init(sev, here, "override não aplicado: \(error)"))
+                diags.append(.init(sev, here, "override not applied: \(error)"))
             }
         }
         return scene.entities
@@ -128,25 +128,25 @@ public struct PrefabResolver: Sendable {
     struct OverrideError: Error { var target: String; var message: String; var isMissingTarget = false }
 
     static func commands(for op: JSONValue, in scene: SceneFile) throws -> [EditCommand] {
-        guard case .object(let o) = op, case .string(let kind)? = o["op"] else { throw OverrideError(target: "?", message: "override sem `op`") }
+        guard case .object(let o) = op, case .string(let kind)? = o["op"] else { throw OverrideError(target: "?", message: "override without `op`") }
         func target() throws -> String {
-            guard let t = targetID(o["target"]) else { throw OverrideError(target: kind, message: "`target` precisa ser { \"entity\": … }") }
-            guard scene.contains(t) else { throw OverrideError(target: t, message: "alvo do override não existe no prefab (MissingEntity)", isMissingTarget: true) }
+            guard let t = targetID(o["target"]) else { throw OverrideError(target: kind, message: "`target` must be { \"entity\": … }") }
+            guard scene.contains(t) else { throw OverrideError(target: t, message: "override target does not exist in the prefab (MissingEntity)", isMissingTarget: true) }
             return t
         }
-        func str(_ k: String) throws -> String { guard case .string(let s)? = o[k] else { throw OverrideError(target: kind, message: "falta `\(k)`") }; return s }
+        func str(_ k: String) throws -> String { guard case .string(let s)? = o[k] else { throw OverrideError(target: kind, message: "missing `\(k)`") }; return s }
         switch kind {
         case "set", "unset":
             let t = try target()
-            guard let p = FieldPath(try str("path")) else { throw OverrideError(target: t, message: "caminho inválido em `path`") }
+            guard let p = FieldPath(try str("path")) else { throw OverrideError(target: t, message: "invalid `path`") }
             guard case .object(var fields)? = scene.entity(t)?.components[p.component] else {
-                throw OverrideError(target: "\(t)/\(p.component)", message: "o componente não existe no alvo", isMissingTarget: true)
+                throw OverrideError(target: "\(t)/\(p.component)", message: "the component does not exist on the target", isMissingTarget: true)
             }
             var value: JSONValue? = kind == "set" ? o["value"] : nil
-            if kind == "set", value == nil { throw OverrideError(target: t, message: "`set` precisa de `value`") }
-            if let sub = p.sub {   // subcampo: troca um elemento do vetor
+            if kind == "set", value == nil { throw OverrideError(target: t, message: "`set` needs `value`") }
+            if let sub = p.sub {   // subfield: replaces one vector element
                 guard case .array(var arr)? = fields[p.field], let idx = ["x": 0, "y": 1, "r": 0, "g": 1, "b": 2, "a": 3][sub], idx < arr.count, let v = value else {
-                    throw OverrideError(target: "\(t)/\(p.component)/\(p.field)", message: "subcampo \"\(sub)\" não aplicável")
+                    throw OverrideError(target: "\(t)/\(p.component)/\(p.field)", message: "subfield \"\(sub)\" not applicable")
                 }
                 arr[idx] = v; value = .array(arr)
             }
@@ -154,13 +154,13 @@ public struct PrefabResolver: Sendable {
             return [.setField(entity: t, component: p.component, field: p.field, value: value)]
         case "addComponent":
             let t = try target()
-            guard case .object(let data)? = o["value"] ?? .object(JSONObject()) else { throw OverrideError(target: t, message: "`value` precisa ser objeto") }
+            guard case .object(let data)? = o["value"] ?? .object(JSONObject()) else { throw OverrideError(target: t, message: "`value` must be an object") }
             return [.addComponent(entity: t, component: try str("component"), data: data, index: nil)]
         case "removeComponent": return [.removeComponent(entity: try target(), component: try str("component"))]
         case "addEntity":
-            guard case .object(var rec)? = o["entity"], case .string(let id)? = rec["id"] else { throw OverrideError(target: kind, message: "`entity` precisa ter `id`") }
+            guard case .object(var rec)? = o["entity"], case .string(let id)? = rec["id"] else { throw OverrideError(target: kind, message: "`entity` needs an `id`") }
             let parent = targetID(o["parent"])
-            if let p = parent, !scene.contains(p) { throw OverrideError(target: p, message: "pai do addEntity não existe (MissingEntity)", isMissingTarget: true) }
+            if let p = parent, !scene.contains(p) { throw OverrideError(target: p, message: "addEntity parent does not exist (MissingEntity)", isMissingTarget: true) }
             rec["parent"] = nil
             var r = EntityRecord(id: id, parent: parent)
             if case .string(let n)? = rec["name"] { r.name = n }
@@ -169,24 +169,24 @@ public struct PrefabResolver: Sendable {
         case "removeEntity": return [.destroy(entity: try target())]
         case "reorder":
             let t = try target()
-            guard case .number(let n)? = o["index"], let idx = n.int64.flatMap({ Int(exactly: $0) }), idx >= 0 else { throw OverrideError(target: t, message: "`index` precisa ser inteiro ≥ 0") }
+            guard case .number(let n)? = o["index"], let idx = n.int64.flatMap({ Int(exactly: $0) }), idx >= 0 else { throw OverrideError(target: t, message: "`index` must be an integer ≥ 0") }
             let parent = o["parent"] != nil ? targetID(o["parent"]) : scene.entity(t)?.parent
             let sibs = scene.children(of: parent).filter { $0 != t }
             return [.reparent(entity: t, parent: parent, after: idx == 0 || sibs.isEmpty ? nil : sibs[min(idx, sibs.count) - 1])]
         case "setTags":
             let t = try target()
-            guard case .array? = o["tags"] else { throw OverrideError(target: t, message: "`tags` precisa ser lista") }
+            guard case .array? = o["tags"] else { throw OverrideError(target: t, message: "`tags` must be an array") }
             var extra = scene.entity(t)?.extra ?? JSONObject()
             extra["tags"] = o["tags"]
             return [.setMeta(entity: t, name: scene.entity(t)?.name, extra: extra)]
-        default: throw OverrideError(target: kind, message: "operação desconhecida: \(kind)")
+        default: throw OverrideError(target: kind, message: "unknown operation: \(kind)")
         }
     }
 
-    // MARK: delta → overrides (ao salvar o editor grava só o que difere da base)
+    // MARK: Delta to overrides (the editor saves only what differs from the base)
 
-    /// `base` e `edited` usam ids locais do prefab. Aplicar o resultado a `base` reproduz `edited`
-    /// (a ordem das chaves dentro de componentes não é semântica).
+    /// `base` and `edited` use prefab-local ids. Applying the result to `base` reproduces `edited`
+    /// (key order inside components is not significant).
     public func makeOverrides(from base: SceneFile, to edited: SceneFile) -> [JSONValue] {
         func tgt(_ id: String) -> JSONValue { .object(JSONObject([("entity", .string(id))])) }
         var ops: [JSONValue] = []

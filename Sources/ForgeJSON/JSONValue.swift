@@ -2,8 +2,8 @@
 
 import Foundation
 
-/// Número JSON guardado como **texto**: nada é perdido na leitura e cada campo pode ser interpretado como
-/// `Int64`, `Double` ou `Float` direto do texto (sem arredondar duas vezes).
+/// JSON number stored as **text**: nothing is lost on read and each field can be interpreted as
+/// `Int64`, `Double` or `Float` straight from the text (no double rounding).
 public struct JSONNumber: Equatable, Sendable {
     public let text: String
 
@@ -12,17 +12,17 @@ public struct JSONNumber: Equatable, Sendable {
     public init(double: Double) { text = NumberFormat.canonical(double) }
     public init(float: Float) { text = NumberFormat.canonical(float) }
 
-    /// Só literais inteiros (sem `.`, `e`, `E`) dentro de ±2⁵³.
+    /// Integer literals only (no `.`, `e`, `E`) within +/-2^53.
     public var int64: Int64? {
         guard !text.contains(where: { ".eE".contains($0) }), let v = Int64(text) else { return nil }
         return v
     }
     public var double: Double? { Double(text) }
-    /// Direto do texto: `Float("0.1")`, não `Float(Double("0.1"))`.
+    /// Straight from the text: `Float("0.1")`, not `Float(Double("0.1"))`.
     public var float: Float? { Float(text) }
 }
 
-/// Objeto com a **ordem das chaves preservada**.
+/// Object that **preserves key order**.
 public struct JSONObject: Equatable, Sendable {
     public private(set) var keys: [String] = []
     public private(set) var values: [JSONValue] = []
@@ -46,7 +46,7 @@ public struct JSONObject: Equatable, Sendable {
         }
     }
 
-    /// Para o leitor: acrescenta sem procurar (o chamador já garantiu chave única).
+    /// For the reader: appends without searching (the caller already guaranteed a unique key).
     mutating func appendUnchecked(_ key: String, _ value: JSONValue) { keys.append(key); values.append(value) }
 }
 

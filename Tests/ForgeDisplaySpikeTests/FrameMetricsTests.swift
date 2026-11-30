@@ -35,7 +35,7 @@ import Testing
 
     @Test func gapsCountEveryMissedVsync() {
         let nominal = 1.0 / 60
-        // ticks 0, 1, 2, depois um salto de 4 períodos (3 perdidos), depois 1 salto de 2 (1 perdido).
+        // ticks 0, 1, 2, then a jump of 4 periods (3 missed), then a jump of 2 (1 missed).
         let ticks = [0, 1, 2, 6, 8].map { Double($0) * nominal }
         let s = FrameAnalysis.summarize(records: ticks.map { record(tick: $0) }, events: [], nominalInterval: nominal)
         #expect(s.droppedTicks == 4)
@@ -46,13 +46,13 @@ import Testing
         let r = record(tick: 10.000, callback: 10.003, presented: 10.020)
         let s = FrameAnalysis.summarize(records: [r], events: [], nominalInterval: 1.0 / 60)
         #expect(abs(s.callbackDelay.mean - 3) < 1e-9)       // vsync → callback
-        #expect(abs(s.presentLatency.mean - 17) < 1e-9)     // callback → tela
+        #expect(abs(s.presentLatency.mean - 17) < 1e-9)     // callback → screen
         #expect(s.presentedFrames == 1)
     }
 
     @Test func unpresentedFramesAreExcludedFromLatencyAndMismatch() {
         let a = record(tick: 0, presented: 0.02, texture: (50, 50), expected: (100, 100))
-        let b = record(tick: 1, presented: 0, texture: (50, 50), expected: (100, 100))   // nunca apresentado
+        let b = record(tick: 1, presented: 0, texture: (50, 50), expected: (100, 100))   // never presented
         let s = FrameAnalysis.summarize(records: [a, b], events: [], nominalInterval: 1)
         #expect(s.presentedFrames == 1 && s.sizeMismatchFrames == 1 && s.presentLatency.count == 1)
     }
@@ -66,13 +66,13 @@ import Testing
 
     @Test func resizeLatencyIsTheFirstPresentedFrameWithTheNewSizeAfterTheEvent() {
         let events = [
-            ResizeEvent(time: 1.0, width: 200, height: 100),    // atendido por um quadro em 1.050
-            ResizeEvent(time: 2.0, width: 300, height: 100),    // nenhum quadro 300×100 depois: superado
+            ResizeEvent(time: 1.0, width: 200, height: 100),    // served by a frame at 1.050
+            ResizeEvent(time: 2.0, width: 300, height: 100),    // no 300×100 frame afterwards: superseded
         ]
         let records = [
-            record(tick: 0.9, presented: 0.95, texture: (200, 100)),     // antes do evento: não vale
-            record(tick: 1.0, presented: 1.020, texture: (100, 100)),    // tamanho antigo
-            record(tick: 1.03, presented: 1.050, texture: (200, 100)),   // atende
+            record(tick: 0.9, presented: 0.95, texture: (200, 100)),     // before the event: does not count
+            record(tick: 1.0, presented: 1.020, texture: (100, 100)),    // old size
+            record(tick: 1.03, presented: 1.050, texture: (200, 100)),   // serves it
             record(tick: 1.06, presented: 1.080, texture: (200, 100)),
         ]
         let s = FrameAnalysis.summarize(records: records, events: events, nominalInterval: 1.0 / 60)

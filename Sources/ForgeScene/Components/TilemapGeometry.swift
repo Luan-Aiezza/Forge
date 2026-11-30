@@ -3,8 +3,8 @@
 import Foundation
 import ForgeMath
 
-/// Posição de cada célula conforme a forma do tile (3.8). Tudo em coordenadas locais do mapa, Y para baixo; o "centro"
-/// é o centro da caixa do tile de `tileSize`.
+/// Position of each cell according to the tile shape. Everything is in map-local coordinates, Y down; the "center"
+/// is the center of the `tileSize` tile box.
 public enum TilemapGeometry {
     public static func center(x: Int, y: Int, shape: TileShape, tileSize t: SIMD2<Float>) -> SIMD2<Float> {
         let fx = Float(x), fy = Float(y)
@@ -16,18 +16,18 @@ public enum TilemapGeometry {
         }
     }
 
-    /// Canto superior esquerdo da caixa do tile.
+    /// Top-left corner of the tile box.
     public static func origin(x: Int, y: Int, shape: TileShape, tileSize t: SIMD2<Float>) -> SIMD2<Float> {
         center(x: x, y: y, shape: shape, tileSize: t) - t / 2
     }
 
-    /// Célula que contém o ponto local `p` (pode estar fora da grade). Quadrada e isométrica são exatas; hexagonal
-    /// escolhe o centro mais próximo entre os candidatos vizinhos (a distância ao centro é o critério do hexágono regular).
+    /// Cell containing local point `p` (may be outside the grid). Square and isometric are exact; hexagonal
+    /// picks the nearest center among neighboring candidates (distance to center is the regular-hexagon criterion).
     public static func cell(at p: SIMD2<Float>, shape: TileShape, tileSize t: SIMD2<Float>) -> (x: Int, y: Int) {
         switch shape {
         case .square: return (Int((p.x / t.x).rounded(.down)), Int((p.y / t.y).rounded(.down)))
         case .isometric:
-            let a = p.x / (t.x / 2), b = p.y / (t.y / 2)   // a = x − y, b = x + y + 1 (no centro); no losango, a faixa de x+y é [b−1, b+1)
+            let a = p.x / (t.x / 2), b = p.y / (t.y / 2)   // a = x − y, b = x + y + 1 (at the center); in the diamond, the x+y range is [b−1, b+1)
             return (Int(((a + b) / 2).rounded(.down)), Int(((b - a) / 2).rounded(.down)))
         case .hexagonalPointy, .hexagonalFlat:
             let guess = shape == .hexagonalPointy
@@ -38,7 +38,7 @@ public enum TilemapGeometry {
             for dy in -1...1 {
                 for dx in -1...1 {
                     let c = center(x: guess.x + dx, y: guess.y + dy, shape: shape, tileSize: t)
-                    // distância normalizada pela caixa para o hexágono não ser achatado
+                    // distance normalized by the box so the hexagon is not flattened
                     let d = ((c.x - p.x) / t.x) * ((c.x - p.x) / t.x) + ((c.y - p.y) / t.y) * ((c.y - p.y) / t.y)
                     if d < bestD { bestD = d; best = (guess.x + dx, guess.y + dy) }
                 }
@@ -47,7 +47,7 @@ public enum TilemapGeometry {
         }
     }
 
-    /// Faixa de células (inclusive, já limitada à grade) que pode tocar o retângulo local; conservadora para formas não quadradas.
+    /// Inclusive cell range (already clamped to the grid) that may touch the local rectangle; conservative for non-square shapes.
     public static func visibleRange(in rect: Rect2, columns: Int, rows: Int, shape: TileShape, tileSize t: SIMD2<Float>) -> (x0: Int, x1: Int, y0: Int, y1: Int)? {
         guard columns > 0, rows > 0 else { return nil }
         let (minX, minY, maxX, maxY) = (rect.position.x, rect.position.y, rect.end.x, rect.end.y)
@@ -56,7 +56,7 @@ public enum TilemapGeometry {
         switch shape {
         case .square: break
         case .isometric:
-            // o losango estica a faixa em diagonal: x e y variam juntos; cobre a caixa pela soma e pela diferença
+            // the diamond stretches the range diagonally: x and y vary together; cover the box by sum and difference
             let sums = corners.map { $0.x + $0.y }, diffs = corners.map { $0.x - $0.y }
             let lo = sums.min()! - 2, hi = sums.max()! + 2, dlo = diffs.min()! - 2, dhi = diffs.max()! + 2
             x0 = (lo + dlo) / 2 - 1; x1 = (hi + dhi) / 2 + 1; y0 = (lo - dhi) / 2 - 1; y1 = (hi - dlo) / 2 + 1

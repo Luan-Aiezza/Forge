@@ -8,7 +8,7 @@ import ForgeTesting
 
 @Suite struct SpriteInstanceLayout {
     @Test func isExactly128BytesWithTheGodotFieldOffsets() {
-        // Mesmo layout do InstanceData do Godot (renderer_canvas_render_rd.h:359), com static_assert == 128.
+        // Same layout as Godot's canvas InstanceData (128 bytes).
         #expect(MemoryLayout<SpriteInstance>.size == 128)
         #expect(MemoryLayout<SpriteInstance>.stride == 128)
         #expect(MemoryLayout<SpriteInstance>.alignment == 16)
@@ -27,7 +27,7 @@ import ForgeTesting
     }
 
     @Test func rotationIsPositiveFromXToYAndClockwiseOnScreen() {
-        // ADR 0014: +90° leva +X para +Y (Y para baixo = sentido horário na tela).
+        // +90° takes +X to +Y (Y down = clockwise on screen).
         var s = SpriteInstance()
         s.setTransform(position: .zero, rotation: .pi / 2)
         let rotatedX = s.worldX
@@ -64,7 +64,7 @@ import ForgeTesting
 
     @Test func zOrdersWithinALayerAndLayersDoNotMix() {
         var sorter = SpriteSorter()
-        // z maior fica por cima; camada maior fica por cima de qualquer z da camada menor.
+        // Higher z goes on top; a higher layer goes on top of any z of the lower layer.
         let order = sorter.sortedOrder(layers: [1, 0, 1, 0], z: [-4000, 4000, 7, -1])
         #expect(order == [3, 1, 0, 2])
     }
@@ -73,7 +73,7 @@ import ForgeTesting
         var sorter = SpriteSorter()
         #expect(sorter.sortedOrder(layers: [], z: []).isEmpty)
         #expect(sorter.sortedOrder(layers: [0, 0], z: [Int16.max, Int16.min]) == [1, 0])
-        #expect(sorter.sortedOrder(layers: [0, 0, 0], z: [Int16.max, 4096, 4095]) == [2, 0, 1])   // 4096 e o limitado empatam
+        #expect(sorter.sortedOrder(layers: [0, 0, 0], z: [Int16.max, 4096, 4095]) == [2, 0, 1])   // 4096 and the clamped value tie
     }
 
     @Test func farApartLayersUseTheSparsePathAndStillSortCorrectly() {
@@ -104,7 +104,7 @@ import ForgeTesting
     @Test func batchingNeverReordersSoAnInterleavedTextureBreaksTheBatch() {
         let states = [state(0), state(1), state(0), state(1)]
         #expect(SpriteBatcher.batches(order: [0, 1, 2, 3], states: states).count == 4)
-        // Se a ordem de desenho agrupasse por textura, seriam 2: mas isso mudaria a mistura entre sobrepostos.
+        // Grouping by texture would give 2 batches, but that would change the blending of overlapping sprites.
         #expect(SpriteBatcher.batches(order: [0, 2, 1, 3], states: states).count == 2)
     }
 
@@ -126,29 +126,29 @@ import ForgeTesting
         let fixed = AlphaBorder.fixed(image([(5, 5, .init(r: 200, g: 100, b: 50, a: 255))]))
         #expect(fixed[6, 5] == .init(r: 200, g: 100, b: 50, a: 0))
         #expect(fixed[5, 4] == .init(r: 200, g: 100, b: 50, a: 0))
-        #expect(fixed[5, 5] == .init(r: 200, g: 100, b: 50, a: 255))   // opaco não muda
+        #expect(fixed[5, 5] == .init(r: 200, g: 100, b: 50, a: 255))   // opaque does not change
     }
 
     @Test func radiusIsFour() {
         let fixed = AlphaBorder.fixed(image([(1, 1, .init(r: 9, g: 9, b: 9, a: 255))], width: 16, height: 16))
-        #expect(fixed[5, 1].r == 9)    // distância 4: alcança
-        #expect(fixed[6, 1].r == 0)    // distância 5: não alcança
-        #expect(fixed[4, 4].r == 9)    // (3,3): dist² = 18 > 16, mas dentro do quadrado: por dist² real
+        #expect(fixed[5, 1].r == 9)    // distance 4: reaches
+        #expect(fixed[6, 1].r == 0)    // distance 5: does not reach
+        #expect(fixed[4, 4].r == 9)    // (3,3): dist² = 18 > 16, but inside the square: uses the real dist²
     }
 
     @Test func thresholdIsTwenty() {
         let weak = image([(5, 5, .init(r: 9, g: 9, b: 9, a: 19))])
-        #expect(AlphaBorder.fixed(weak)[6, 5].r == 0)             // alfa 19 não conta como opaco
+        #expect(AlphaBorder.fixed(weak)[6, 5].r == 0)             // alpha 19 does not count as opaque
         let strong = image([(5, 5, .init(r: 9, g: 9, b: 9, a: 20))])
-        #expect(AlphaBorder.fixed(strong)[6, 5].r == 9)           // alfa 20 conta
-        #expect(AlphaBorder.fixed(weak)[5, 5].a == 19)            // e o próprio pixel fraco (alfa < 20) é tratado como transparente
+        #expect(AlphaBorder.fixed(strong)[6, 5].r == 9)           // alpha 20 counts
+        #expect(AlphaBorder.fixed(weak)[5, 5].a == 19)            // and the weak pixel itself (alpha < 20) is treated as transparent
     }
 
     @Test func nearestOpaquePixelWins() {
         let img = image([(3, 5, .init(r: 255, g: 0, b: 0, a: 255)), (8, 5, .init(r: 0, g: 0, b: 255, a: 255))])
         let fixed = AlphaBorder.fixed(img)
-        #expect(fixed[4, 5].r == 255 && fixed[4, 5].b == 0)   // mais perto do vermelho
-        #expect(fixed[7, 5].b == 255 && fixed[7, 5].r == 0)   // mais perto do azul
+        #expect(fixed[4, 5].r == 255 && fixed[4, 5].b == 0)   // closer to red
+        #expect(fixed[7, 5].b == 255 && fixed[7, 5].r == 0)   // closer to blue
     }
 
     @Test func premultiplyScalesRGBByAlpha() {

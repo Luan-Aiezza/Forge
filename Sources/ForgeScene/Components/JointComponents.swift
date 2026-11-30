@@ -3,10 +3,10 @@
 import ForgeCore
 import ForgeMath
 
-// Juntas 2D (`PinJoint2D`, `DampedSpringJoint2D`, `GrooveJoint2D`). A posição da entidade da junta é o ponto de ancoragem; `bodyA`/`bodyB`
-// apontam para entidades com `collider` (ids no arquivo). Valem na criação: mexer nos campos recria a junta.
+// 2D joints (`PinJoint2D`, `DampedSpringJoint2D`, `GrooveJoint2D`). The joint entity's position is the anchor point; `bodyA`/`bodyB`
+// point to entities with a `collider` (file ids). Read at creation: editing fields recreates the joint.
 
-/// Prende um ponto de dois corpos (`bodyB` vazio = prende ao mundo), com maciez, limite angular e motor.
+/// Pins a point on two bodies (empty `bodyB` pins to the world), with softness, angular limit and motor.
 @Component("pinJoint")
 public struct PinJointComponent: Equatable {
     public var bodyA: Entity?
@@ -20,7 +20,7 @@ public struct PinJointComponent: Equatable {
     public init() {}
 }
 
-/// Mola amortecida: A na posição da entidade, B a `length` pixels para baixo (eixo Y local) — `restLength` 0 = esse comprimento.
+/// Damped spring: A at the entity position, B `length` pixels below (local Y axis); `restLength` 0 = that length.
 @Component("springJoint")
 public struct SpringJointComponent: Equatable {
     public var bodyA: Entity?
@@ -32,7 +32,7 @@ public struct SpringJointComponent: Equatable {
     public init() {}
 }
 
-/// Trilho: B desliza ao longo do segmento de `length` pixels (eixo Y local) preso a A; `initialOffset` = onde B começa nele.
+/// Groove: B slides along a segment of `length` pixels (local Y axis) attached to A; `initialOffset` = where B starts on it.
 @Component("grooveJoint")
 public struct GrooveJointComponent: Equatable {
     public var bodyA: Entity?

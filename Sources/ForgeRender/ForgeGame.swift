@@ -7,14 +7,14 @@ import ForgeScene
 import Metal
 import SwiftUI
 
-/// Sistema escrito como função: `ForgeGame(scene: "Level1") { world, dt in … }`.
+/// System written as a function: `ForgeGame(scene: "Level1") { world, dt in ... }`.
 public struct ClosureSystem: System {
     let body: (inout World, Double) -> Void
     public init(_ body: @escaping (inout World, Double) -> Void) { self.body = body }
     public mutating func update(_ world: inout World, _ context: inout SystemContext) { body(&world, context.dt) }
 }
 
-/// "Hello sprite" em poucas linhas (3.3):
+/// Minimal "hello sprite":
 ///
 /// ```swift
 /// @main struct Hello: App {
@@ -22,11 +22,11 @@ public struct ClosureSystem: System {
 /// }
 /// ```
 ///
-/// Procura `Level1.forge.json` (e `forge.project.json`, se existir) nos recursos do `bundle`; os assets saem da mesma pasta.
+/// Looks for `Level1.forge.json` (and `forge.project.json`, if present) in the `bundle` resources; assets come from the same folder.
 public struct ForgeGame: View {
     @State private var model: Model
 
-    /// `update` roda a cada quadro de render (com o `dt` já escalado); `fixedUpdate`, a cada passo fixo.
+    /// `update` runs every render frame (with `dt` already scaled); `fixedUpdate` runs every fixed step.
     public init(scene: String, bundle: Bundle = .main, update: ((inout World, Double) -> Void)? = nil, fixedUpdate: ((inout World, Double) -> Void)? = nil) {
         _model = State(initialValue: Model(scene: scene, bundle: bundle, update: update, fixedUpdate: fixedUpdate))
     }
@@ -35,7 +35,7 @@ public struct ForgeGame: View {
         if let runtime = model.runtime {
             ForgeView(runtime: runtime)
         } else {
-            Text(model.error ?? "Não foi possível iniciar o jogo.").padding()
+            Text(model.error ?? "Could not start the game.").padding()
         }
     }
 

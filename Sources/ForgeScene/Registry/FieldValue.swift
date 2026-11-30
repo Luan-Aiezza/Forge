@@ -2,7 +2,7 @@
 
 import ForgeCore
 
-/// Valor de um campo, sem tipo estático. É o que o inspetor, a animação e o live edit trocam com o registro.
+/// A field value without a static type; what the inspector, animation and live edit exchange with the registry.
 public enum FieldValue: Equatable, Sendable {
     case bool(Bool)
     case int(Int64)
@@ -11,7 +11,7 @@ public enum FieldValue: Equatable, Sendable {
     case vec2(SIMD2<Float>)
     case color(SIMD4<Float>)
     case entityRef(Entity?)
-    /// Caminho vazio = sem asset (`null` no arquivo).
+    /// An empty path means no asset (`null` in the file).
     case assetRef(AssetRef)
 
     public var type: FieldType {
@@ -28,12 +28,12 @@ public enum FieldValue: Equatable, Sendable {
     }
 }
 
-/// Tipos de campo (enum fechado, ADR 0010). `enumeration` carrega os casos nas dicas.
+/// Field types (closed set). `enumeration` carries its cases in the descriptor.
 public enum FieldType: String, Sendable, CaseIterable {
     case bool, int, float, string, vec2, color, entityRef, assetRef, enumeration
 }
 
-/// Tipo Swift que sabe converter de/para `FieldValue`.
+/// A Swift type that converts to and from `FieldValue`.
 public protocol FieldConvertible: Sendable {
     static var fieldType: FieldType { get }
     var fieldValue: FieldValue { get }
@@ -63,7 +63,7 @@ extension Float: FieldConvertible {
     public init?(fieldValue: FieldValue) {
         switch fieldValue {
         case .float(let v): self = v
-        case .int(let v): self = Float(v)   // um inteiro vale como float (inspetor, JSON `1`)
+        case .int(let v): self = Float(v)   // an integer is accepted as a float (inspector, JSON `1`)
         default: return nil
         }
     }
@@ -100,7 +100,7 @@ extension AssetRef: FieldConvertible {
     public var isNone: Bool { path.isEmpty }
 }
 
-/// Enum de string: o caso vira texto no arquivo e uma lista no inspetor.
+/// String enum: the case is a string in the file and a dropdown in the inspector.
 public protocol FieldEnum: FieldConvertible, RawRepresentable, CaseIterable where RawValue == String {}
 extension FieldEnum {
     public static var fieldType: FieldType { .enumeration }
@@ -111,7 +111,7 @@ extension FieldEnum {
     }
 }
 
-/// Subcampos (`tint.a`, `position.x`) e índices: o que a animação e o inspetor usam.
+/// Subfields (`tint.a`, `position.x`), used by animation and the inspector.
 extension FieldValue {
     static let vec2Names = ["x", "y"]
     static let colorNames = ["r", "g", "b", "a"]

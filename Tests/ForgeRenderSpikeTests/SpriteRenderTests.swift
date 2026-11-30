@@ -6,8 +6,8 @@ import Testing
 import ForgeTesting
 @testable import ForgeRenderSpike
 
-/// Renderiza sprites na GPU. Sem Metal, os testes são ignorados.
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+/// Renders sprites on the GPU. Without Metal, the tests are skipped.
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct SpriteRenderTests {
     struct Scene {
         var instances: [SpriteInstance] = []
@@ -51,22 +51,22 @@ struct SpriteRenderTests {
     @Test func nearestSamplingAtIntegerScaleIsExactlyTheCPUReference() throws {
         let checker = TestAtlas.checker(8, cell: 2, red, blue)
         var scene = Scene()
-        scene.add(SpriteInstance(position: SIMD2(4, 4), size: SIMD2(32, 32)), SpriteState(texture: 0))   // 4× de ampliação
+        scene.add(SpriteInstance(position: SIMD2(4, 4), size: SIMD2(32, 32)), SpriteState(texture: 0))   // 4× magnification
         let gpu = try render(scene, textures: [checker], width: 48, height: 48)
         let cpu = reference(scene, textures: [checker], width: 48, height: 48)
         #expect(ImageComparison.compare(gpu, cpu, tolerance: .exact).passes, "\(ImageComparison.compare(gpu, cpu, tolerance: .exact))")
-        // Cada célula de 2 texels vira 8×8 pixels: conferência direta, sem usar a referência.
+        // Each 2-texel cell becomes 8×8 pixels: direct check, without using the reference.
         #expect(gpu[4 + 3, 4 + 3] == .init(r: 255, g: 0, b: 0, a: 255))
         #expect(gpu[4 + 8, 4 + 3] == .init(r: 0, g: 0, b: 255, a: 255))
     }
 
     @Test func negativeSourceSizeMirrorsTheSprite() throws {
         var tile = RGBAImage(width: 4, height: 4, fill: black)
-        tile[0, 0] = white   // marca no canto superior esquerdo
+        tile[0, 0] = white   // mark in the top-left corner
         var plain = Scene(), flippedX = Scene(), flippedY = Scene()
         let base = SpriteInstance(position: SIMD2(0, 0), size: SIMD2(4, 4))
         plain.add(base, SpriteState(texture: 0))
-        var fx = base; fx.srcRect = SIMD4(0, 0, -1, 1)   // a origem continua sendo o canto esquerdo da região
+        var fx = base; fx.srcRect = SIMD4(0, 0, -1, 1)   // the origin is still the left corner of the region
         flippedX.add(fx, SpriteState(texture: 0))
         var fy = base; fy.srcRect = SIMD4(0, 0, 1, -1)
         flippedY.add(fy, SpriteState(texture: 0))
@@ -74,27 +74,27 @@ struct SpriteRenderTests {
         let b = try render(flippedX, textures: [tile], width: 4, height: 4)
         let c = try render(flippedY, textures: [tile], width: 4, height: 4)
         #expect(a[0, 0] == .init(r: 255, g: 255, b: 255, a: 255))
-        #expect(b[3, 0] == .init(r: 255, g: 255, b: 255, a: 255) && b[0, 0].r == 0)   // espelhado em X
-        #expect(c[0, 3] == .init(r: 255, g: 255, b: 255, a: 255) && c[0, 0].r == 0)   // espelhado em Y
+        #expect(b[3, 0] == .init(r: 255, g: 255, b: 255, a: 255) && b[0, 0].r == 0)   // mirrored in X
+        #expect(c[0, 3] == .init(r: 255, g: 255, b: 255, a: 255) && c[0, 0].r == 0)   // mirrored in Y
     }
 
     @Test func drawOrderFollowsLayerThenZThenInsertionNeverTheTexture() throws {
-        // Dois sprites sobrepostos em texturas diferentes, inseridos de trás para frente em z.
+        // Two overlapping sprites with different textures, inserted back to front in z.
         let redTile = TestAtlas.solid(4, red), blueTile = TestAtlas.solid(4, blue)
         var scene = Scene()
-        scene.add(SpriteInstance(position: SIMD2(0, 0), size: SIMD2(8, 8)), SpriteState(texture: 0), z: 10)   // vermelho, z alto
-        scene.add(SpriteInstance(position: SIMD2(4, 4), size: SIMD2(8, 8)), SpriteState(texture: 1), z: 0)    // azul, z baixo
+        scene.add(SpriteInstance(position: SIMD2(0, 0), size: SIMD2(8, 8)), SpriteState(texture: 0), z: 10)   // red, high z
+        scene.add(SpriteInstance(position: SIMD2(4, 4), size: SIMD2(8, 8)), SpriteState(texture: 1), z: 0)    // blue, low z
         let image = try render(scene, textures: [redTile, blueTile], width: 16, height: 16)
-        #expect(image[6, 6] == .init(r: 255, g: 0, b: 0, a: 255))   // o de z maior vence na sobreposição
+        #expect(image[6, 6] == .init(r: 255, g: 0, b: 0, a: 255))   // the higher z wins in the overlap
         #expect(image[10, 10] == .init(r: 0, g: 0, b: 255, a: 255))
 
-        // Mesmo z: vale a ordem de inserção (o último fica por cima).
+        // Same z: insertion order decides (the last one is on top).
         var tie = Scene()
         tie.add(SpriteInstance(position: SIMD2(0, 0), size: SIMD2(8, 8)), SpriteState(texture: 0))
         tie.add(SpriteInstance(position: SIMD2(4, 4), size: SIMD2(8, 8)), SpriteState(texture: 1))
         #expect(try render(tie, textures: [redTile, blueTile], width: 16, height: 16)[6, 6] == .init(r: 0, g: 0, b: 255, a: 255))
 
-        // Camada maior fica por cima, mesmo com z menor.
+        // A higher layer goes on top, even with a lower z.
         var layered = Scene()
         layered.add(SpriteInstance(position: SIMD2(0, 0), size: SIMD2(8, 8)), SpriteState(texture: 0), layer: 1, z: -100)
         layered.add(SpriteInstance(position: SIMD2(4, 4), size: SIMD2(8, 8)), SpriteState(texture: 1), layer: 0, z: 4000)
@@ -110,7 +110,7 @@ struct SpriteRenderTests {
             fractional.states = [SpriteState(texture: 0)]; fractional.layers = [0]; fractional.z = [0]
             let a = try render(integer, textures: [tile], width: 24, height: 16)
             let b = try render(fractional, textures: [tile], width: 24, height: 16, pixelSnap: true)
-            #expect(ImageComparison.compare(a, b, tolerance: .exact).passes, "posição \(fx), \(fy)")
+            #expect(ImageComparison.compare(a, b, tolerance: .exact).passes, "position \(fx), \(fy)")
         }
     }
 
@@ -120,7 +120,7 @@ struct SpriteRenderTests {
         scene.add(SpriteInstance(position: SIMD2(2, 2), size: SIMD2(4, 4)), SpriteState(texture: 0))
         let moved = try render(scene, textures: [tile], width: 32, height: 32, canvas: CanvasTransform(translation: SIMD2(10, 4), scale: 2))
         #expect(moved[14, 8] == .init(r: 255, g: 255, b: 255, a: 255))      // (2·2+10, 2·2+4)
-        #expect(moved[21, 15] == .init(r: 255, g: 255, b: 255, a: 255))     // fim do sprite ampliado
+        #expect(moved[21, 15] == .init(r: 255, g: 255, b: 255, a: 255))     // end of the magnified sprite
         #expect(moved[22, 8].r == 0 && moved[14, 7].r == 0)
     }
 
@@ -128,11 +128,11 @@ struct SpriteRenderTests {
         let tile = TestAtlas.solid(8, white)
         var scene = Scene()
         var s = SpriteInstance(position: .zero, size: SIMD2(8, 8))
-        s.dstRect = SIMD4(-4, -4, 8, 8)               // origem no centro
+        s.dstRect = SIMD4(-4, -4, 8, 8)               // origin at the center
         s.setTransform(position: SIMD2(16, 16), rotation: .pi / 2)
         scene.add(s, SpriteState(texture: 0))
         let image = try render(scene, textures: [tile], width: 32, height: 32)
-        for (x, y) in [(12, 12), (19, 12), (12, 19), (19, 19)] { #expect(image[x, y].r == 255, "canto \(x),\(y)") }
+        for (x, y) in [(12, 12), (19, 12), (12, 19), (19, 19)] { #expect(image[x, y].r == 255, "corner \(x),\(y)") }
         #expect(image[11, 16].r == 0 && image[20, 16].r == 0)
     }
 
@@ -153,7 +153,7 @@ struct SpriteRenderTests {
             var s = SpriteInstance(
                 position: SIMD2(Float(next(96)), Float(next(96))), size: SIMD2(8 * scale, 8 * scale),
                 src: atlas.srcRect(next(3)), modulation: SIMD4(1, 1, 1, Float(next(4) + 1) / 4))
-            if next(5) == 0 { s.srcRect.z = -s.srcRect.z }   // espelha em X
+            if next(5) == 0 { s.srcRect.z = -s.srcRect.z }   // mirror in X
             scene.add(s, SpriteState(texture: 0), layer: Int32(next(2)), z: Int16(next(5) - 2))
         }
         let gpu = try render(scene, textures: [atlas.image], width: 128, height: 128)
@@ -162,7 +162,7 @@ struct SpriteRenderTests {
         #expect(diff.passes, "\(diff)")
     }
 
-    // MARK: - Decisões de formato (ADR 0013)
+    // MARK: - Alpha border and atlas padding
 
     @Test func linearFilteringBleedsAcrossAtlasTilesWithoutPaddingAndNotWithIt() throws {
         func rightmostBlue(padding: Int) throws -> UInt8 {
@@ -171,16 +171,16 @@ struct SpriteRenderTests {
             scene.add(SpriteInstance(position: SIMD2(2, 2), size: SIMD2(24, 24), src: atlas.srcRect(0)),
                       SpriteState(texture: 0, filter: .linear))
             let image = try render(scene, textures: [atlas.image], width: 32, height: 32)
-            return image[2 + 23, 14].b          // última coluna do sprite vermelho
+            return image[2 + 23, 14].b          // last column of the red sprite
         }
         let withoutPadding = try rightmostBlue(padding: 0)
         let withPadding = try rightmostBlue(padding: 1)
-        #expect(withoutPadding > 40, "sem gutter o azul do vizinho vaza: b = \(withoutPadding)")
-        #expect(withPadding == 0, "com gutter replicado não vaza: b = \(withPadding)")
+        #expect(withoutPadding > 40, "without a gutter the neighbor's blue bleeds: b = \(withoutPadding)")
+        #expect(withPadding == 0, "with a replicated gutter it does not bleed: b = \(withPadding)")
     }
 
     @Test func straightAlphaNeedsTheAlphaBorderFixToAvoidADarkHalo() throws {
-        // Disco vermelho sobre transparente com RGB preto, ampliado 3,7× com filtro linear sobre branco.
+        // Red disc over transparent with black RGB, magnified 3.7× with linear filter over white.
         let disk = TestAtlas.disk(16, radius: 6, red)
         func minRed(_ texture: RGBAImage, blend: SpriteBlend) throws -> UInt8 {
             var scene = Scene()
@@ -194,10 +194,10 @@ struct SpriteRenderTests {
         let raw = try minRed(disk, blend: .mix)
         let fixed = try minRed(AlphaBorder.fixed(disk), blend: .mix)
         let premultiplied = try minRed(AlphaBorder.premultiplied(disk), blend: .premultiplied)
-        // Sobre fundo branco e disco vermelho (R = 255 em todo lugar), qualquer R < 255 é contorno escuro.
-        #expect(raw < 215, "sem correção há contorno escuro: R mínimo = \(raw)")
-        #expect(fixed >= 250, "com fix_alpha_border o contorno some: R mínimo = \(fixed)")
-        #expect(premultiplied >= 250, "alfa pré-multiplicado também: R mínimo = \(premultiplied)")
+        // Over a white background and a red disc (R = 255 everywhere), any R < 255 is a dark outline.
+        #expect(raw < 215, "without the fix there is a dark outline: min R = \(raw)")
+        #expect(fixed >= 250, "with fix_alpha_border the outline disappears: min R = \(fixed)")
+        #expect(premultiplied >= 250, "premultiplied alpha too: min R = \(premultiplied)")
     }
 
     @Test func premultipliedTextureWithPremultipliedBlendMatchesStraightWithMixOnNearest() throws {
@@ -251,7 +251,7 @@ struct SpriteRenderTests {
         let indexed = try draw(SpriteRendererOptions())
         #expect(ImageComparison.compare(indexed, try draw(SpriteRendererOptions(topology: .sixVertices)), tolerance: .exact).passes)
         #expect(ImageComparison.compare(indexed, try draw(SpriteRendererOptions(solidFragment: true)), tolerance: .exact).passes)
-        // Cobertura completa: nenhum pixel do retângulo 10×9 fica de fora (o defeito do triangle strip deixava um corte em V).
+        // Full coverage: no pixel of the 10×9 rectangle is left out (the triangle strip defect left a V-shaped cut).
         var covered = 0
         for y in 0..<16 { for x in 0..<16 where indexed[x, y].r == 255 { covered += 1 } }
         #expect(covered == 90)

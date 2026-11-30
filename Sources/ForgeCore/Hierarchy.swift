@@ -1,54 +1,52 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Pai de uma entidade na hierarquia.
+/// Parent of an entity in the hierarchy.
 public struct Parent: Component, Equatable {
     public var entity: Entity
     public init(_ entity: Entity) { self.entity = entity }
 }
 
-/// Posição da entidade entre os irmãos. Tê-lo é o que coloca a entidade **na árvore**: entidades sem
-/// `ChildOrder` ficam fora da lista de processamento ordenada. Raízes (sem `Parent`) também a têm.
+/// Position among siblings. Having it is what puts an entity **in the tree**: entities without
+/// `ChildOrder` are left out of the ordered processing list. Roots (no `Parent`) have it too.
 public struct ChildOrder: Component, Equatable {
     public var index: Int
     public init(index: Int) { self.index = index }
 }
 
-/// Marcador: o `ready` desta entidade já executou (acontece **uma única vez**, como `_ready`).
+/// Marker: this entity's `ready` already ran (it happens **once**, like `_ready`).
 public struct Ready: Component {
     public init() {}
 }
 
-/// Cache da hierarquia, reconstruído sob demanda quando `hierarchyVersion` muda.
+/// Hierarchy cache, rebuilt on demand when `hierarchyVersion` changes.
 struct HierarchyCache {
     var version: UInt64
     var roots: [Entity] = []
     var children: [Entity: [Entity]] = [:]
-    /// Lista em pré-ordem (pai antes dos filhos, irmãos na ordem). `nil` = precisa recalcular.
+    /// Pre-order list (parent before children, siblings in order). `nil` = needs recomputing.
     var preOrder: [Entity]?
 }
 
-// MARK: - Hierarquia
-
 extension World {
-    /// `false` enquanto uma propagação (`enterTree`) está em curso: mutar a hierarquia nesse momento
-    /// é erro de programação (como `add_child` com o pai ocupado no Godot, `node.cpp:1721`).
+    /// `false` while a propagation (`enterTree`) is running: mutating the hierarchy then is a
+    /// programmer error (like `add_child` on a busy parent in Godot, `node.cpp:1721`).
     public var canMutateHierarchy: Bool { hierarchyLockDepth == 0 }
 
-    /// Pai declarado da entidade, ou `nil` se for raiz ou estiver fora da árvore.
+    /// Declared parent of the entity, or `nil` if it is a root or outside the tree.
     public func parent(of entity: Entity) -> Entity? {
         get(Parent.self, for: entity)?.entity
     }
 
-    /// Filhos de `entity` na ordem dos irmãos. `nil` devolve as raízes.
+    /// Children of `entity` in sibling order. `nil` returns the roots.
     public mutating func children(of entity: Entity?) -> [Entity] {
         ensureHierarchy()
         guard let entity else { return hierarchyCache?.roots ?? [] }
         return hierarchyCache?.children[entity] ?? []
     }
 
-    /// Todas as entidades da árvore em **pré-ordem**: o pai antes dos filhos e os irmãos na ordem
-    /// em que valem. É a ordem de processamento dos sistemas sensíveis a ordem (seguir alvo,
-    /// propagar transform, desenhar). Mantida em cache; só é recalculada se a hierarquia mudou.
+    /// All entities in the tree in **pre-order**: parent before children, siblings in their order.
+    /// This is the processing order for order-sensitive systems (follow target, propagate
+    /// transform, draw). Cached; only recomputed when the hierarchy changed.
     public mutating func treeOrder() -> [Entity] {
         ensureHierarchy()
         if let cached = hierarchyCache?.preOrder { return cached }
@@ -57,7 +55,7 @@ extension World {
         return order
     }
 
-    /// `true` se `ancestor` é pai, avô… de `entity`.
+    /// `true` if `ancestor` is a parent, grandparent, ... of `entity`.
     public func isAncestor(_ ancestor: Entity, of entity: Entity) -> Bool {
         var current = parent(of: entity)
         var hops = 0
@@ -69,16 +67,16 @@ extension World {
         return false
     }
 
-    /// Coloca `child` na árvore sob `newParent` (`nil` = raiz) na posição `index` entre os irmãos
-    /// (`nil` = no fim). Cria o `ChildOrder` de quem ainda não o tem. Custa O(irmãos).
+    /// Puts `child` in the tree under `newParent` (`nil` = root) at position `index` among the
+    /// siblings (`nil` = at the end). Creates `ChildOrder` for entities that lack it. O(siblings).
     ///
-    /// - Precondition: a hierarquia não está travada; `child` e `newParent` existem; sem ciclos.
+    /// - Precondition: the hierarchy is not locked; `child` and `newParent` exist; no cycles.
     public mutating func setParent(_ child: Entity, to newParent: Entity?, at index: Int? = nil) {
-        precondition(canMutateHierarchy, "setParent durante a propagação da hierarquia")
-        precondition(isAlive(child), "setParent: entidade inexistente")
+        precondition(canMutateHierarchy, "setParent during hierarchy propagation")
+        precondition(isAlive(child), "setParent: entity does not exist")
         if let newParent {
-            precondition(isAlive(newParent), "setParent: pai inexistente")
-            precondition(newParent != child && !isAncestor(child, of: newParent), "setParent: ciclo na hierarquia")
+            precondition(isAlive(newParent), "setParent: parent does not exist")
+            precondition(newParent != child && !isAncestor(child, of: newParent), "setParent: hierarchy cycle")
         }
 
         ensureHierarchy()
@@ -86,11 +84,11 @@ extension World {
         ensureInTree(child)
         ensureHierarchy()
 
-        // Pega o cache para mutar sem copiar (referência única).
+        // Take the cache out so it can be mutated without copying (unique reference).
         var cache = hierarchyCache ?? HierarchyCache(version: hierarchyVersion)
         hierarchyCache = nil
 
-        // Lista de irmãos atual do filho (a única que contém o filho).
+        // Current sibling list of the child (the only one that contains it).
         let declared = get(Parent.self, for: child)?.entity
         let oldKey: Entity? = (declared != nil && cache.children[declared!]?.contains(child) == true) ? declared : nil
         var oldList = Self.list(in: cache, of: oldKey)
@@ -122,10 +120,10 @@ extension World {
         hierarchyCache = cache
     }
 
-    /// Propaga o ciclo de vida de uma subárvore, na ordem do Godot (`node.cpp:323-389`):
-    /// `enter` em **pré-ordem** (pai antes dos filhos) e depois `ready` em **pós-ordem** (filhos
-    /// antes do pai), este **uma única vez** por entidade. A hierarquia fica travada durante os
-    /// callbacks: `setParent` e `destroy` de entidades da árvore viram erro de programação.
+    /// Propagates the lifecycle of a subtree in Godot's order (`node.cpp:323-389`): `enter` in
+    /// **pre-order** (parent before children), then `ready` in **post-order** (children before
+    /// parent), the latter **once** per entity. The hierarchy is locked during the callbacks:
+    /// `setParent` and `destroy` on tree entities are programmer errors.
     public mutating func enterTree(
         _ root: Entity,
         enter: (inout World, Entity) -> Void,
@@ -144,9 +142,9 @@ extension World {
         }
     }
 
-    // MARK: - Interno
+    // MARK: - Internal
 
-    /// Reconstrói o cache se a versão mudou.
+    /// Rebuilds the cache if the version changed.
     mutating func ensureHierarchy() {
         if let cache = hierarchyCache, cache.version == hierarchyVersion { return }
         var cache = HierarchyCache(version: hierarchyVersion)
@@ -173,12 +171,12 @@ extension World {
         hierarchyCache = cache
     }
 
-    /// Dá `ChildOrder` à entidade (como raiz) se ainda não tiver. Exige o cache válido.
+    /// Gives the entity a `ChildOrder` (as a root) if it has none. Requires a valid cache.
     private mutating func ensureInTree(_ entity: Entity) {
         if has(ChildOrder.self, entity) { return }
         writableStorage(ChildOrder.self).insert(ChildOrder(index: Int.max), for: entity)
         if has(Parent.self, entity) {
-            // Tinha `Parent` declarado por fora da API: reconstruir é o caminho seguro.
+            // `Parent` was declared outside the API: rebuilding is the safe path.
             hierarchyVersion &+= 1
             hierarchyCache = nil
         } else {
@@ -225,7 +223,7 @@ extension World {
         return out
     }
 
-    /// Filhos antes do pai, irmãos na ordem.
+    /// Children before parent, siblings in order.
     func subtreePostOrder(of root: Entity) -> [Entity] {
         var out: [Entity] = []
         var stack: [(entity: Entity, expanded: Bool)] = [(root, false)]
@@ -242,7 +240,7 @@ extension World {
         return out
     }
 
-    /// Retira a subárvore destruída do cache sem reconstruir tudo.
+    /// Removes the destroyed subtree from the cache without rebuilding everything.
     mutating func dropFromHierarchyCache(root: Entity, subtree: [Entity]) {
         guard var cache = hierarchyCache else { return }
         hierarchyCache = nil

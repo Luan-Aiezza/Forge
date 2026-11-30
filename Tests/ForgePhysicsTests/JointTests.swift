@@ -16,7 +16,7 @@ import ForgeScene
         let anchor = w.spawn(Transform(position: SIMD2(0, 0)), anchorC)
         let bob = w.spawn(Transform(position: SIMD2(60, 0)), box(10), dyn())
         var pin = PinJointComponent(); pin.bodyA = anchor; pin.bodyB = bob
-        _ = w.spawn(Transform(position: SIMD2(0, 0)), pin)    // ponto de pino no corpo estático
+        _ = w.spawn(Transform(position: SIMD2(0, 0)), pin)    // pin point on the static body
         let p = PhysicsWorld()
         var maxDist: Float = 0, minY: Float = 0
         for _ in 0..<240 {
@@ -26,8 +26,8 @@ import ForgeScene
             minY = max(minY, pos.y)
         }
         #expect(p.jointCount == 1)
-        #expect(maxDist < 60 * 1.08 && maxDist > 60 * 0.9, "o pêndulo mantém o raio de 60 (máx. \(maxDist))")
-        #expect(minY > 40, "balança para baixo (y máx. \(minY))")
+        #expect(maxDist < 60 * 1.08 && maxDist > 60 * 0.9, "the pendulum keeps its radius of 60 (max @\(maxDist))")
+        #expect(minY > 40, "swings downward (max y @\(minY))")
     }
 
     @Test func pinToTheWorldWorksWithoutBodyB() throws {
@@ -38,24 +38,24 @@ import ForgeScene
         let p = PhysicsWorld()
         run(&w, p, 3)
         let pos = try #require(w.get(Transform.self, for: bob)).position
-        #expect(abs(pos.length - 40) < 6, "preso ao mundo em (0, 0): raio \(pos.length)")
+        #expect(abs(pos.length - 40) < 6, "pinned to the world at (0, 0): radius @\(pos.length)")
     }
 
     @Test func springJointPullsTowardsRestLengthAndSettles() throws {
         var w = World()
         var c = Collider(); c.size = SIMD2(10, 10)
         let top = w.spawn(Transform(position: SIMD2(0, 0)), c)
-        var rb = dyn(); rb.gravityScale = 0; rb.density = 100   // massa 1 (a do Godot por padrão)
-        let weight = w.spawn(Transform(position: SIMD2(0, 120)), box(10), rb)   // longe: a mola (repouso 50) puxa para cima
+        var rb = dyn(); rb.gravityScale = 0; rb.density = 100   // mass 1 (Godot's default)
+        let weight = w.spawn(Transform(position: SIMD2(0, 120)), box(10), rb)   // far away: the spring (rest 50) pulls upward
         var spring = SpringJointComponent(); spring.bodyA = top; spring.bodyB = weight; spring.length = 120; spring.restLength = 50; spring.stiffness = 20; spring.damping = 1
         _ = w.spawn(Transform(position: SIMD2(0, 0)), spring)
         let p = PhysicsWorld()
         run(&w, p, 0.3)
         let early = try #require(w.get(Transform.self, for: weight)).position.y
-        #expect(early < 120, "a mola já puxou (\(early))")
+        #expect(early < 120, "the spring already pulled (\(early))")
         run(&w, p, 12)
         let settled = try #require(w.get(Transform.self, for: weight)).position.y
-        #expect(abs(settled - 50) < 6, "assenta perto do comprimento de repouso (\(settled))")
+        #expect(abs(settled - 50) < 6, "settles near the rest length (\(settled))")
     }
 
     @Test func grooveJointKeepsBOnTheRail() throws {
@@ -64,12 +64,12 @@ import ForgeScene
         let rail = w.spawn(Transform(position: SIMD2(0, 0)), c)
         let slider = w.spawn(Transform(position: SIMD2(0, 20)), box(10), dyn())
         var g = GrooveJointComponent(); g.bodyA = rail; g.bodyB = slider; g.length = 100; g.initialOffset = 20
-        _ = w.spawn(Transform(position: SIMD2(0, 0)), g)   // trilho vertical x = 0, de y = 0 a 100
+        _ = w.spawn(Transform(position: SIMD2(0, 0)), g)   // vertical groove at x = 0, from y = 0 to 100
         let p = PhysicsWorld()
         run(&w, p, 2)
         let pos = try #require(w.get(Transform.self, for: slider)).position
-        #expect(abs(pos.x) < 3, "não sai do trilho (x = \(pos.x))")
-        #expect(pos.y > 60 && pos.y <= 100 + 6, "desce pelo trilho pela gravidade e para no fim (y = \(pos.y))")
+        #expect(abs(pos.x) < 3, "does not leave the groove (x = \(pos.x))")
+        #expect(pos.y > 60 && pos.y <= 100 + 6, "slides down the groove under gravity and stops at the end (y = \(pos.y))")
     }
 
     @Test func removingTheJointComponentFreesTheBodies() throws {
@@ -83,7 +83,7 @@ import ForgeScene
         w.remove(PinJointComponent.self, from: j)
         run(&w, p, 2)
         #expect(p.jointCount == 0)
-        #expect(try #require(w.get(Transform.self, for: bob)).position.y > 200, "sem a junta, cai")
+        #expect(try #require(w.get(Transform.self, for: bob)).position.y > 200, "without the joint, it falls")
     }
 }
 
@@ -97,15 +97,15 @@ import ForgeScene
     @Test func concavePolygonKeepsItsVoidAndItsSolidParts() throws {
         var w = World()
         var poly = Collider(); poly.shape = .polygon
-        poly.points = "0 0\n100 0\n100 20\n20 20\n20 80\n0 80"   // "L": barra em cima, coluna à esquerda, vazio embaixo/à direita
+        poly.points = "0 0\n100 0\n100 20\n20 20\n20 80\n0 80"   // "L": bar on top, column on the left, empty below/right
         _ = w.spawn(Transform(position: SIMD2(0, 100)), poly)
         let onBar = ball(&w, at: SIMD2(60, 60)), inVoid = ball(&w, at: SIMD2(60, 160))
         let p = PhysicsWorld()
         for _ in 0..<120 { p.step(&w, dt: 1.0 / 60) }
         let y1 = try #require(w.get(Transform.self, for: onBar)).position.y
         let y2 = try #require(w.get(Transform.self, for: inVoid)).position.y
-        #expect(abs(y1 - 95) < 3, "pousa sobre a barra (y = \(y1))")
-        #expect(y2 > 400, "o vazio côncavo não é preenchido: a bola cai por ele (y = \(y2))")
+        #expect(abs(y1 - 95) < 3, "lands on the bar (y = \(y1))")
+        #expect(y2 > 400, "the concave void is not filled: the ball falls through it (y = \(y2))")
     }
 
     @Test func clockwiseAndCounterClockwiseVerticesBothWork() throws {
@@ -138,14 +138,14 @@ import ForgeScene
     @Test func castStopsAtTheFirstContactAndReportsIt() throws {
         var w = World()
         var wall = Collider(); wall.size = SIMD2(200, 20)
-        let wallE = w.spawn(Transform(position: SIMD2(0, 60)), wall)   // topo em y = 50
+        let wallE = w.spawn(Transform(position: SIMD2(0, 60)), wall)   // top at y = 50
         var cast = ShapeCast(); cast.shape = .circle; cast.radius = 8; cast.target = SIMD2(0, 100)
         let e = w.spawn(Transform(), cast)
         let p = PhysicsWorld()
         p.step(&w, dt: 1.0 / 60)
         let r = try #require(w.get(ShapeCast.self, for: e))
         #expect(r.isColliding && r.collider == wallE)
-        #expect(abs(r.point.y - 42) < 2, "o centro encosta com 8 px de raio: y ≈ 42 (veio \(r.point.y))")
+        #expect(abs(r.point.y - 42) < 2, "the center touches with an 8 px radius: y ≈ 42 (got \(r.point.y))")
         #expect(abs(r.fraction - 0.42) < 0.03)
     }
 
@@ -157,7 +157,7 @@ import ForgeScene
         let e = w.spawn(Transform(), cast)
         let p = PhysicsWorld()
         p.step(&w, dt: 1.0 / 60)
-        #expect(w.get(ShapeCast.self, for: e)?.isColliding == false, "a camada da parede não está na máscara")
+        #expect(w.get(ShapeCast.self, for: e)?.isColliding == false, "the wall's layer is not in the mask")
         cast.mask = 2; w.insert(cast, to: e)
         p.step(&w, dt: 1.0 / 60)
         #expect(w.get(ShapeCast.self, for: e)?.isColliding == true)

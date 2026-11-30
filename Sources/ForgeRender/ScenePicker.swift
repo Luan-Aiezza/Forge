@@ -5,9 +5,9 @@ import ForgeCore
 import ForgeMath
 import ForgeScene
 
-/// Picking (3.6): quais entidades estão sob um ponto da tela, da **mais à frente** para a de trás, na mesma ordem
-/// de desenho do renderer ((camada, z, ordem da árvore)). Considera `Sprite` (retângulo transformado), `Text` e
-/// `Tilemap` (só células não vazias). Sprites com alfa < 0,007 não são clicáveis (como não são desenhados).
+/// Picking: which entities are under a screen point, front-most first, in the same draw order
+/// as the renderer ((layer, z, tree order)). Considers `Sprite` (transformed rect), `Text` and
+/// `Tilemap` (non-empty cells only). Sprites with alpha < 0.007 are not clickable (as they are not drawn).
 public enum ScenePicker {
     public static func entities(at screenPoint: Vector2, in world: inout World, viewport: Vector2) -> [Entity] {
         TransformSystem.propagate(&world)
@@ -18,7 +18,7 @@ public enum ScenePicker {
         var hits: [(entity: Entity, layer: Int, z: Int, order: Int)] = []
         for (order, e) in entities.enumerated() {
             guard let g = world.get(GlobalTransform.self, for: e) else { continue }
-            let local = (toScreen * g.matrix).affineInverse.xform(screenPoint)   // ponto da tela no espaço local da entidade
+            let local = (toScreen * g.matrix).affineInverse.xform(screenPoint)   // screen point in the entity's local space
             if let s = world.get(Sprite.self, for: e), s.tint.w >= 0.007 {
                 let size = s.size == .zero ? Vector2(8, 8) : s.size
                 if Rect2(position: s.offset - size * 0.5, size: size).contains(local) { hits.append((e, s.layer, s.z, order)) }
@@ -33,12 +33,12 @@ public enum ScenePicker {
         return hits.sorted { a, b in (a.layer, a.z, a.order) > (b.layer, b.z, b.order) }.map(\.entity)
     }
 
-    /// A entidade mais à frente sob o ponto, ou `nil`.
+    /// The front-most entity under the point, or `nil`.
     public static func topEntity(at p: Vector2, in world: inout World, viewport: Vector2) -> Entity? { entities(at: p, in: &world, viewport: viewport).first }
 }
 
-/// Linhas e formas de depuração (3.6/3.14), desenhadas por cima da cena com o mesmo pipeline de sprites.
-/// Em espaço de **mundo** (seguem a câmera) ou de **tela** (fixas). Esvaziado a cada quadro com `clear()`.
+/// Debug lines and shapes, drawn on top of the scene with the same sprite pipeline.
+/// In world space (follow the camera) or screen space (fixed). Cleared every frame with `clear()`.
 public final class DebugDraw {
     public struct Item { var instance: SpriteInstance; var screenSpace: Bool }
     public private(set) var items: [Item] = []

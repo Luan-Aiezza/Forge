@@ -5,8 +5,8 @@ import Metal
 import Testing
 @testable import ForgeTesting
 
-/// Testes de render offscreen. Sem GPU Metal (por exemplo, runner de CI virtualizado) são ignorados.
-@Suite(.enabled(if: OffscreenContext.isAvailable, "requer uma GPU Metal"))
+/// Offscreen render tests. Skipped when there is no Metal GPU (e.g. a virtualized CI runner).
+@Suite(.enabled(if: OffscreenContext.isAvailable, "requires a Metal GPU"))
 struct OffscreenRenderTests {
     private let white = SIMD4<Float>(1, 1, 1, 1)
 
@@ -18,7 +18,7 @@ struct OffscreenRenderTests {
     private func isBlack(_ p: RGBAImage.Pixel) -> Bool { p == .init(r: 0, g: 0, b: 0, a: 255) }
 
     @Test func originIsTheTopLeftCornerAndYGrowsDownward() throws {
-        // ADR 0014: Y para baixo, origem no canto superior esquerdo.
+        // Y down, origin at the top-left corner.
         let image = try renderer().render([Quad(x: 0, y: 0, width: 8, height: 8, color: white)], width: 32, height: 32)
         #expect(isWhite(image[0, 0]) && isWhite(image[7, 7]))
         #expect(isBlack(image[8, 8]) && isBlack(image[31, 31]))
@@ -37,14 +37,14 @@ struct OffscreenRenderTests {
         for y in 0..<16 {
             for x in 0..<32 where isWhite(image[x, y]) {
                 covered += 1
-                #expect((10..<14).contains(x) && (5..<8).contains(y), "pixel branco fora do retângulo: \(x), \(y)")
+                #expect((10..<14).contains(x) && (5..<8).contains(y), "white pixel outside the rectangle: \(x), \(y)")
             }
         }
         #expect(covered == 12)
     }
 
     @Test func alphaBlendingIsDoneInSRGBSpaceWithSourceAlpha() throws {
-        // vermelho com alfa 0,5 sobre azul opaco → (0,5; 0; 0,5), sem linearizar (ADR 0013).
+        // Red at alpha 0.5 over opaque blue gives (0.5, 0, 0.5), with no linearization.
         let blue = MTLClearColor(red: 0, green: 0, blue: 1, alpha: 1)
         func draw(alpha: Float) throws -> RGBAImage {
             try renderer().render(
@@ -52,7 +52,7 @@ struct OffscreenRenderTests {
         }
         let half = try draw(alpha: 0.5)
         let p = half[1, 1]
-        #expect(abs(Int(p.r) - 128) <= 1 && p.g == 0 && abs(Int(p.b) - 128) <= 1 && p.a == 255, "veio \(p)")
+        #expect(abs(Int(p.r) - 128) <= 1 && p.g == 0 && abs(Int(p.b) - 128) <= 1 && p.a == 255, "got \(p)")
         let untouched = try draw(alpha: 0)
         #expect(untouched[1, 1] == .init(r: 0, g: 0, b: 255, a: 255))
         let opaque = try draw(alpha: 1)
@@ -60,13 +60,13 @@ struct OffscreenRenderTests {
     }
 
     @Test func alphaChannelUsesOneAndOneMinusSourceAlpha() throws {
-        // Sobre fundo transparente a mistura do Godot grava cor·alfa e alfa (não divide):
-        // vermelho com alfa 0,5 → (128, 0, 0, 128).
+        // Over a transparent background Godot's blend writes color*alpha and alpha (no division):
+        // red at alpha 0.5 gives (128, 0, 0, 128).
         let clear = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         let quad = Quad(x: 0, y: 0, width: 4, height: 4, color: SIMD4(1, 0, 0, 0.5))
         let image = try renderer().render([quad], width: 8, height: 8, background: clear)
         let p = image[1, 1]
-        #expect(abs(Int(p.r) - 128) <= 1 && p.g == 0 && p.b == 0 && abs(Int(p.a) - 128) <= 1, "veio \(p)")
+        #expect(abs(Int(p.r) - 128) <= 1 && p.g == 0 && p.b == 0 && abs(Int(p.a) - 128) <= 1, "got \(p)")
     }
 
     @Test func laterQuadsDrawOnTop() throws {
@@ -76,7 +76,7 @@ struct OffscreenRenderTests {
         ]
         let image = try renderer().render(quads, width: 16, height: 16)
         #expect(image[2, 2] == .init(r: 255, g: 0, b: 0, a: 255))
-        #expect(image[6, 6] == .init(r: 0, g: 255, b: 0, a: 255))   // sobreposição: o último vence
+        #expect(image[6, 6] == .init(r: 0, g: 255, b: 0, a: 255))   // overlap: the last one wins
         #expect(image[10, 10] == .init(r: 0, g: 255, b: 0, a: 255))
     }
 
@@ -116,7 +116,7 @@ struct OffscreenRenderTests {
         #expect(throws: OffscreenError.self) { _ = try context.render(width: 20_000, height: 10) { _ in } }
     }
 
-    // MARK: - Imagens de referência (golden)
+    // MARK: - Golden images
 
     @Test func opaqueGridMatchesItsGolden() throws {
         let image = try renderer().render(QuadScenes.opaqueGrid(), width: 64, height: 64)

@@ -3,7 +3,7 @@
 import Testing
 @testable import ForgeCore
 
-/// Modelo de referência: um dicionário simples que o `World` deve imitar.
+/// Reference model: a plain dictionary that `World` must mimic.
 private struct ModelEntity: Equatable {
     var position: Position?
     var velocity: Velocity?
@@ -36,7 +36,7 @@ private struct ModelWorld {
             #expect(!world.isAlive(entity), "\(ctx): dead handle")
             #expect(world.get(Position.self, for: entity) == nil, "\(ctx): dead handle component")
         }
-        // A consulta com dois componentes visita exatamente a interseção.
+        // The two-component query visits exactly the intersection.
         var visited = Set<Entity>()
         world.forEach(Position.self, Velocity.self) { e, _, _ in visited.insert(e) }
         let expected = Set(model.entities.filter { $0.value.position != nil && $0.value.velocity != nil }.keys)
@@ -53,7 +53,7 @@ private struct ModelWorld {
         for step in 0..<1500 {
             let alive = Array(model.entities.keys)
             switch Int.random(in: 0..<100, using: &rng) {
-            case 0..<22:   // spawn com componentes aleatórios
+            case 0..<22:   // spawn with random components
                 var m = ModelEntity()
                 let x = Float.random(in: -100...100, using: &rng)
                 let e = world.spawn()
@@ -68,7 +68,7 @@ private struct ModelWorld {
                 #expect(destroyed)
                 model.entities[e] = nil
                 model.dead.append(e)
-            case 34..<38:  // destroy de handle morto: no-op
+            case 34..<38:  // destroy of a dead handle: no-op
                 if let e = model.dead.randomElement(using: &rng) {
                     let destroyedAgain = world.destroy(e)
                     #expect(!destroyedAgain)
@@ -103,7 +103,7 @@ private struct ModelWorld {
                     #expect(removed == (model.entities[e]!.health != nil))
                     model.entities[e]!.health = nil
                 }
-            case 80..<90:  // update em massa
+            case 80..<90:  // bulk update
                 world.update(Position.self, Velocity.self) { _, p, v in p.x += v.dx }
                 for e in alive {
                     if var m = model.entities[e], let p = m.position, let v = m.velocity {
@@ -111,17 +111,17 @@ private struct ModelWorld {
                         model.entities[e] = m
                     }
                 }
-            default:       // snapshot (guardado para conferir o isolamento no fim)
+            default:       // snapshot (kept to check isolation at the end)
                 if snapshots.count < 5 { snapshots.append((world, model)) }
             }
             if step % 50 == 0 { check(world, model, seed: UInt64(seed), step: step) }
         }
         check(world, model, seed: UInt64(seed), step: 1500)
-        // Cada snapshot guardado continua igual ao modelo da hora em que foi tirado.
+        // Each stored snapshot still equals the model from the moment it was taken.
         for (snap, snapModel) in snapshots { check(snap, snapModel, seed: UInt64(seed), step: -1) }
     }
 
-    // MARK: - Hierarquia contra um modelo
+    // MARK: - Hierarchy against a model
 
     private struct ModelTree {
         var parent: [Entity: Entity?] = [:]
@@ -169,14 +169,14 @@ private struct ModelWorld {
 
         for step in 0..<600 {
             switch Int.random(in: 0..<100, using: &rng) {
-            case 0..<30:   // novo nó, sob um pai aleatório ou raiz
+            case 0..<30:   // new node, under a random parent or root
                 let e = world.spawn()
                 let parent = Bool.random(using: &rng) ? members.randomElement(using: &rng) : nil
                 let index = Bool.random(using: &rng) ? Int.random(in: -1...5, using: &rng) : nil
                 world.setParent(e, to: parent, at: index)
                 model.attach(e, to: parent, at: index)
                 members.append(e)
-            case 30..<65:  // reparent / reordenar
+            case 30..<65:  // reparent / reorder
                 guard let e = members.randomElement(using: &rng) else { break }
                 var newParent: Entity? = Bool.random(using: &rng) ? members.randomElement(using: &rng) : nil
                 if let p = newParent, p == e || model.isAncestor(e, of: p) { newParent = nil }
@@ -184,28 +184,28 @@ private struct ModelWorld {
                 world.setParent(e, to: newParent, at: index)
                 model.detach(e)
                 model.attach(e, to: newParent, at: index)
-            case 65..<85:  // destroy em cascata
+            case 65..<85:  // cascading destroy
                 guard let e = members.randomElement(using: &rng) else { break }
                 let gone = Set(model.destroySubtree(e))
                 let destroyed = world.destroy(e)
                 #expect(destroyed)
                 members.removeAll { gone.contains($0) }
                 for g in gone { #expect(!world.isAlive(g)) }
-            case 85..<93:  // invalida o cache por fora de `setParent`: obriga a reconstruir a partir dos componentes
+            case 85..<93:  // invalidates the cache outside `setParent`: forces a rebuild from the components
                 if let e = members.randomElement(using: &rng), let order = world.get(ChildOrder.self, for: e) {
                     world.insert(order, to: e)
                 }
                 _ = world.treeOrder()
-            default:       // ler: usa o cache entre as mutações
+            default:       // read: uses the cache between mutations
                 _ = world.treeOrder()
             }
             if step % 20 == 0 || step == 599 {
-                #expect(world.treeOrder() == model.preOrder(), "seed \(seed), op \(step): pré-ordem")
+                #expect(world.treeOrder() == model.preOrder(), "seed \(seed), op \(step): pre-order")
                 for m in members {
-                    #expect(world.children(of: m) == (model.order[m] ?? []), "seed \(seed), op \(step): filhos")
-                    #expect(world.parent(of: m) == (model.parent[m] ?? nil), "seed \(seed), op \(step): pai")
+                    #expect(world.children(of: m) == (model.order[m] ?? []), "seed \(seed), op \(step): children")
+                    #expect(world.parent(of: m) == (model.parent[m] ?? nil), "seed \(seed), op \(step): parent")
                 }
-                #expect(world.children(of: nil) == (model.order[nil] ?? []), "seed \(seed), op \(step): raízes")
+                #expect(world.children(of: nil) == (model.order[nil] ?? []), "seed \(seed), op \(step): roots")
             }
         }
     }
@@ -222,8 +222,8 @@ private func total(_ world: World) -> Double {
 }
 
 @Suite struct Concurrency {
-    /// Snapshots são lidos em outras threads enquanto a simulação continua escrevendo.
-    /// Rodar com `swift test --sanitize=thread` para detectar corrida de dados.
+    /// Snapshots are read on other threads while the simulation keeps writing.
+    /// Run with `swift test --sanitize=thread` to detect data races.
     @Test func snapshotsAreStableWhileTheSimulationKeepsWriting() async {
         var world = World()
         var ids: [Entity] = []
@@ -237,7 +237,7 @@ private func total(_ world: World) -> Double {
                     for _ in 0..<40 where total(snapshot) != expected { return false }
                     return true
                 }
-                // A simulação escreve em paralelo com as leituras: copy-on-write isola o snapshot.
+                // The simulation writes in parallel with the reads: copy-on-write isolates the snapshot.
                 world.update(Position.self, Velocity.self) { _, p, v in p.x += v.dx * 2 }
                 ids.append(world.spawn(Position(x: Float(round), y: 1), Velocity(dx: 3, dy: 0)))
                 world.destroy(ids.removeFirst())
@@ -262,7 +262,7 @@ private func total(_ world: World) -> Double {
             return out
         }
         #expect(results.allSatisfy { $0 == expected })
-        world.update(Position.self) { _, p in p.x = -1 }   // escrever depois não afeta os leitores
+        world.update(Position.self) { _, p in p.x = -1 }   // writing afterwards does not affect the readers
         #expect(total(snapshot) == expected)
     }
 }

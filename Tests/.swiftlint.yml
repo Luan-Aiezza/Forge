@@ -1,5 +1,5 @@
-# Testes: tuplas nomeadas para desestruturar árvores de exemplo e testes aleatórios contra um
-# modelo de referência (a complexidade vem de enumerar as operações) têm limites maiores.
+# Tests: named tuples that destructure example trees and randomized tests against a reference
+# model (the complexity comes from enumerating the operations) get higher limits.
 large_tuple:
   warning: 8
   error: 10
@@ -10,7 +10,7 @@ function_body_length:
   warning: 80
   error: 120
 
-# `String(decoding:as:)` sobre os bytes do nosso próprio escritor: a entrada é UTF-8 válido por construção.
+# `String(decoding:as:)` on the bytes of our own writer: the input is valid UTF-8 by construction.
 disabled_rules:
   - optional_data_string_conversion
 line_length:

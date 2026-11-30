@@ -1,43 +1,41 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Resultado de avançar o relógio em um quadro de render.
+/// Result of advancing the clock by one render frame.
 public struct FrameTime: Sendable, Equatable {
-    /// Delta para os sistemas `update`: o tempo do quadro já descontado do que foi descartado.
+    /// Delta for `update` systems: the frame time minus whatever was discarded.
     public var processStep: Double
-    /// Delta sem o desconto do descarte; é o que o render recebe (como em `Main::iteration`).
+    /// Delta without the discard adjustment; this is what rendering receives (as in `Main::iteration`).
     public var rawProcessStep: Double
-    /// Quantidade de passos fixos a executar neste quadro.
+    /// Number of fixed steps to run this frame.
     public var physicsSteps: Int
-    /// Fração do próximo passo fixo já decorrida, em `[0, 1)`; usada para interpolar o render.
+    /// Fraction of the next fixed step already elapsed, in `[0, 1)`; used to interpolate rendering.
     public var interpolationFraction: Double
-    /// Passos descartados por exceder `maxPhysicsStepsPerFrame`. O tempo correspondente é perdido
-    /// de propósito, para que um engasgo longo não gere uma espiral de recuperação.
+    /// Steps discarded for exceeding `maxPhysicsStepsPerFrame`. The corresponding time is lost on
+    /// purpose so a long hitch does not cause a catch-up spiral.
     public var discardedSteps: Int
 }
 
-/// Converte o tempo real de cada quadro em passos fixos de simulação.
+/// Converts each frame's real time into fixed simulation steps.
 ///
-/// É um port de `MainTimerSync::advance_core` e `advance_checked` do Godot
-/// (`main/main_timer_sync.cpp`, 4.8-dev): um histórico dos últimos 12 quadros mantém o número de
-/// passos por quadro **constante** quando o tempo oscila (uma tela de 144 Hz com física a 60 Hz
-/// não alterna 1, 2, 1, 2 passos). Ver `Docs/ECS.md`, "O quadro do Forge".
+/// Port of Godot's `MainTimerSync::advance_core` and `advance_checked` (`main/main_timer_sync.cpp`):
+/// a history of the last 12 frames keeps the number of steps per frame **constant** when timing
+/// jitters (a 144 Hz display with 60 Hz physics does not alternate 1, 2, 1, 2 steps).
 ///
-/// **Diferença em relação ao Godot:** o `DeltaSmoother` (que estima a taxa de atualização da tela a
-/// partir de intervalos de relógio) não foi portado. No Apple o `CADisplayLink` já entrega os
-/// timestamps do vsync; a necessidade de um suavizador será decidida no spike S2.
+/// Difference from Godot: `DeltaSmoother` (which estimates the display refresh rate from clock
+/// intervals) is not ported; on Apple platforms `CADisplayLink` already delivers vsync timestamps.
 public struct FixedStepClock: Sendable {
-    /// Quantos quadros de histórico o regularizador usa. O valor 12 é o que faz um monitor de
-    /// 144 Hz se comportar bem com física a 60 Hz (comentário em `main_timer_sync.h`).
+    /// Frames of history used by the regularizer. 12 is what makes a 144 Hz monitor behave well
+    /// with 60 Hz physics (see `main_timer_sync.h`).
     private static let controlSteps = 12
 
     public var physicsTicksPerSecond: Int
-    /// Limite de passos por quadro; o excedente é descartado. Padrão do Godot: 8.
+    /// Maximum steps per frame; the excess is discarded. Godot default: 8.
     public var maxPhysicsStepsPerFrame: Int
-    /// Fração de um passo que o relógio pode "ultrapassar" antes de mudar o número de passos
-    /// em relação ao padrão recente. Padrão do Godot: 0,5.
+    /// Fraction of a step the clock may overshoot before the step count changes relative to the
+    /// recent pattern. Godot default: 0.5.
     public var jitterFix: Double
-    /// Modo determinístico (equivale a `--fixed-fps` do Godot): ignora o tempo real, cada quadro
-    /// dura `1 / fixedFramesPerSecond` e nada é descartado. `nil` usa o tempo real.
+    /// Deterministic mode (like Godot's `--fixed-fps`): ignores real time, every frame lasts
+    /// `1 / fixedFramesPerSecond` and nothing is discarded. `nil` uses real time.
     public var fixedFramesPerSecond: Int?
 
     private var timeAccum = 0.0
@@ -51,9 +49,9 @@ public struct FixedStepClock: Sendable {
         jitterFix: Double = 0.5,
         fixedFramesPerSecond: Int? = nil
     ) {
-        precondition(physicsTicksPerSecond > 0, "physicsTicksPerSecond deve ser positivo")
-        precondition(maxPhysicsStepsPerFrame > 0, "maxPhysicsStepsPerFrame deve ser positivo")
-        precondition(fixedFramesPerSecond.map { $0 > 0 } ?? true, "fixedFramesPerSecond deve ser positivo")
+        precondition(physicsTicksPerSecond > 0, "physicsTicksPerSecond must be positive")
+        precondition(maxPhysicsStepsPerFrame > 0, "maxPhysicsStepsPerFrame must be positive")
+        precondition(fixedFramesPerSecond.map { $0 > 0 } ?? true, "fixedFramesPerSecond must be positive")
         self.physicsTicksPerSecond = physicsTicksPerSecond
         self.maxPhysicsStepsPerFrame = maxPhysicsStepsPerFrame
         self.jitterFix = jitterFix
@@ -62,13 +60,13 @@ public struct FixedStepClock: Sendable {
         typicalPhysicsSteps = Array(0..<Self.controlSteps)
     }
 
-    /// Duração de um passo fixo, em segundos.
+    /// Duration of one fixed step, in seconds.
     public var physicsStep: Double { 1.0 / Double(physicsTicksPerSecond) }
 
-    /// Avança o relógio com o tempo real decorrido desde o quadro anterior.
+    /// Advances the clock by the real time elapsed since the previous frame.
     ///
-    /// Valores não finitos ou negativos viram 0; atrasos acima de 1 hora são limitados a 1 hora
-    /// (o `Int` de passos não pode estourar).
+    /// Non-finite or negative values become 0; delays above 1 hour are clamped to 1 hour
+    /// (the step count `Int` must not overflow).
     public mutating func advance(realDelta: Double) -> FrameTime {
         var processStep = realDelta.isFinite ? min(max(realDelta, 0), 3600) : 0
         if let fps = fixedFramesPerSecond { processStep = 1.0 / Double(fps) }
@@ -92,7 +90,7 @@ public struct FixedStepClock: Sendable {
         )
     }
 
-    // MARK: - Port de MainTimerSync
+    // MARK: - MainTimerSync port
 
     private struct Raw {
         var processStep: Double
@@ -114,7 +112,7 @@ public struct FixedStepClock: Sendable {
         var consistentFrames: Int
     }
 
-    /// Melhor estimativa do número médio de passos por quadro e por quantos quadros ela é consistente.
+    /// Best estimate of the average steps per frame and for how many frames it stays consistent.
     private func averagePhysicsSteps() -> AverageSteps {
         var lower = Double(typicalPhysicsSteps[0])
         var upper = lower + 1
@@ -133,11 +131,11 @@ public struct FixedStepClock: Sendable {
     private struct TypicalBounds {
         var min: Int
         var max: Int
-        /// O histórico é inconsistente e os valores típicos devem ser refeitos.
+        /// The history is inconsistent and the typical values must be rebuilt.
         var needsUpdate: Bool
     }
 
-    /// Limites de passos "típicos" para este quadro, dado o histórico.
+    /// "Typical" step bounds for this frame, given the history.
     private func typicalBounds() -> TypicalBounds {
         var minTypical = typicalPhysicsSteps[0]
         var maxTypical = minTypical + 1
@@ -160,7 +158,7 @@ public struct FixedStepClock: Sendable {
         let bounds = typicalBounds()
         var updateTypical = bounds.needsUpdate
 
-        // Mantém o número de passos consistente com os quadros anteriores.
+        // Keep the step count consistent with previous frames.
         if steps < bounds.min {
             let maxPossible = Int((timeAccum * ticks + jitterFix).rounded(.down))
             if maxPossible < bounds.min {
@@ -203,29 +201,29 @@ public struct FixedStepClock: Sendable {
 
     private mutating func advanceChecked(physicsStep: Double, processStep input: Double) -> Raw {
         var processStep = input
-        // O Godot calcula este mínimo em `float`; replicado para dar o mesmo resultado.
+        // Godot computes this minimum in `float`; replicated to get the same result.
         var minOutputStep = Float(processStep / 8)
         minOutputStep = max(minOutputStep, 1e-6)
 
-        // Compensa o déficit do quadro anterior.
+        // Compensate for the previous frame's deficit.
         processStep += timeDeficit
 
         let core = advanceCore(physicsStep: physicsStep, processStep: processStep)
         var outStep = core.processStep
         var outSteps = core.steps
 
-        // As correções abaixo alteram `outStep`; guardar a diferença fixa para sincronizar `timeAccum`.
+        // The corrections below change `outStep`; keep the fixed difference to resync `timeAccum`.
         let processMinusAccum = outStep - timeAccum
 
-        // 1ª (menos importante): manter o passo consistente com a média recente de passos.
+        // 1st (least important): keep the step consistent with the recent average step count.
         let average = averagePhysicsSteps()
         if average.consistentFrames > 3 {
             Self.clamp(&outStep, average.min * physicsStep, average.max * physicsStep)
         }
-        // 2ª: |déficit| < jitterFix · passo.
+        // 2nd: |deficit| < jitterFix * step.
         let maxClockDeviation = jitterFix * physicsStep
         Self.clamp(&outStep, processStep - maxClockDeviation, processStep + maxClockDeviation)
-        // 3ª: `timeAccum` entre 0 e um passo.
+        // 3rd: `timeAccum` between 0 and one step.
         Self.clamp(&outStep, processMinusAccum, processMinusAccum + physicsStep)
 
         if outStep < Double(minOutputStep) { outStep = Double(minOutputStep) }

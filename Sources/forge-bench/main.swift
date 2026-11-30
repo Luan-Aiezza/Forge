@@ -3,14 +3,14 @@
 import Foundation
 import ForgeTesting
 
-// forge-bench: roda os benchmarks, grava a linha de base e acusa regressão.
+// forge-bench: runs the benchmarks, records the baseline and flags regressions.
 //
-//   swift run -c release forge-bench                 roda e mostra os números
-//   swift run -c release forge-bench --record        grava a linha de base desta máquina
-//   swift run -c release forge-bench --check         compara com a linha de base; sai com 1 se houver regressão
+//   swift run -c release forge-bench                 runs and prints the numbers
+//   swift run -c release forge-bench --record        records this machine's baseline
+//   swift run -c release forge-bench --check         compares with the baseline; exits 1 on regression
 //
-// Benchmarks só são comparáveis na mesma máquina e em build release. A linha de base guarda uma
-// entrada por máquina (modelo, chip e núcleos).
+// Benchmarks are only comparable on the same machine in a release build. The baseline keeps one
+// entry per machine (model, chip and core count).
 
 struct Options {
     var record = false
@@ -47,11 +47,11 @@ func parse(_ args: [String]) -> Options? {
 }
 
 let usage = """
-uso: forge-bench [--record | --check] [--warn-only] [--filter texto] [--list]
-                 [--baseline caminho] [--tolerance 0.25] [--allow-debug]
+usage: forge-bench [--record | --check] [--warn-only] [--filter text] [--list]
+                   [--baseline path] [--tolerance 0.25] [--allow-debug]
 """
 
-/// Sobe a partir do diretório atual até achar o `Package.swift`.
+/// Walks up from the current directory until it finds `Package.swift`.
 func packageRoot() -> URL {
     var url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     while url.path != "/" {
@@ -67,55 +67,55 @@ func format(_ ms: Double) -> String { String(format: "%9.3f", ms) }
 
 func verdictMark(_ verdict: BaselineVerdict) -> String {
     switch verdict {
-    case .regression: "  REGRESSÃO"
-    case .improved: "  melhorou"
+    case .regression: "  REGRESSION"
+    case .improved: "  improved"
     case .ok, .noBaseline: ""
     }
 }
 
 func report(_ comparisons: [BaselineComparison], hasBaseline: Bool) {
     let nameWidth = (comparisons.map(\.name.count).max() ?? 10) + 2
-    print("\(padded("benchmark", nameWidth))   mediana ms      p95 ms   vs base")
+    print("\(padded("benchmark", nameWidth))   median ms      p95 ms   vs base")
     for c in comparisons {
         var line = "\(padded(c.name, nameWidth)) \(format(c.current.median))  \(format(c.current.p95))"
         if let ratio = c.ratio {
             line += String(format: "   %+5.1f%%", (ratio - 1) * 100) + verdictMark(c.verdict)
         } else if hasBaseline {
-            line += "   (sem base)"
+            line += "   (no baseline)"
         }
         print(line)
     }
 }
 
-/// Decide o código de saída de `--check`.
+/// Decides the exit code of `--check`.
 func evaluate(_ comparisons: [BaselineComparison], options: Options) -> Int32 {
     let regressions = comparisons.filter { $0.verdict == .regression }
     let missing = comparisons.filter { $0.verdict == .noBaseline }.count
-    if missing > 0 { print("\naviso: \(missing) benchmark(s) sem linha de base nesta máquina (rode --record).") }
+    if missing > 0 { print("\nwarning: \(missing) benchmark(s) without a baseline on this machine (run --record).") }
     guard !regressions.isEmpty else {
-        print("\nsem regressões.")
+        print("\nno regressions.")
         return 0
     }
-    print("\n\(regressions.count) regressão(ões) acima de \(Int(options.tolerance * 100))%.")
+    print("\n\(regressions.count) regression(s) above \(Int(options.tolerance * 100))%.")
     return options.warnOnly ? 0 : 1
 }
 
 func execute(_ options: Options, cases: [BenchmarkCase], machine: MachineInfo) throws -> Int32 {
     let hasGPU = OffscreenContext.isAvailable
-    if !hasGPU { print("aviso: sem GPU Metal; benchmarks de GPU ignorados.") }
+    if !hasGPU { print("warning: no Metal GPU; GPU benchmarks skipped.") }
     let results = cases.filter { hasGPU || !$0.requiresGPU }.map { $0.run() }
 
     let baselineURL = options.baselinePath.map { URL(fileURLWithPath: $0) }
         ?? packageRoot().appendingPathComponent("Benchmarks/baseline.json")
     var baseline = try BenchmarkBaseline.load(from: baselineURL)
-    print("\nmáquina: \(machine.model), \(machine.chip), \(machine.cores) núcleos, macOS \(machine.osVersion)\n")
+    print("\nmachine: \(machine.model), \(machine.chip), \(machine.cores) cores, macOS \(machine.osVersion)\n")
     let comparisons = baseline.compare(results, machine: machine, policy: RegressionPolicy(tolerance: options.tolerance))
     report(comparisons, hasBaseline: baseline.machines[machine.identifier] != nil)
 
     if options.record {
         baseline.record(results, machine: machine)
         try baseline.save(to: baselineURL)
-        print("\nlinha de base gravada em \(baselineURL.path)")
+        print("\nbaseline recorded at \(baselineURL.path)")
     }
     return options.check ? evaluate(comparisons, options: options) : 0
 }
@@ -135,15 +135,15 @@ func main() -> Int32 {
     let machine = MachineInfo.current
     if machine.isDebugBuild {
         if options.record || options.check, !options.allowDebug {
-            print("erro: build de debug. Use `swift run -c release forge-bench` (ou --allow-debug para ignorar).")
+            print("error: debug build. Use `swift run -c release forge-bench` (or --allow-debug to override).")
             return 2
         }
-        print("aviso: build de debug; os números não são comparáveis.")
+        print("warning: debug build; the numbers are not comparable.")
     }
     do {
         return try execute(options, cases: cases, machine: machine)
     } catch {
-        print("erro: \(error)")
+        print("error: \(error)")
         return 2
     }
 }

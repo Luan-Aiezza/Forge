@@ -2,10 +2,10 @@
 
 import ForgeCore
 
-/// Entidade que sobrevive à troca de cena (HUD, música, estado de jogo), como um nó "autoload" do Godot.
+/// Marks an entity that survives scene changes (HUD, music, game state), like a Godot autoload node.
 public struct Persistent: Component, Equatable { public init() {} }
 
-/// `SceneManager` mínimo (3.7): carregar, trocar e recarregar a cena corrente num `World`.
+/// Loads, switches and reloads the current scene in a `World`.
 public struct SceneManager {
     public private(set) var current: SceneFile?
     public private(set) var loaded = LoadedScene()
@@ -13,8 +13,8 @@ public struct SceneManager {
 
     public init(registry: ComponentRegistry = .standard()) { self.registry = registry }
 
-    /// Troca de cena: destrói tudo que não é `Persistent` (a subárvore inteira de quem não é) e instancia a nova.
-    /// Devolve os diagnósticos da instanciação.
+    /// Destroys everything not `Persistent` (including the whole subtree of non-persistent entities), then instantiates the new scene.
+    /// Returns the instantiation diagnostics.
     @discardableResult
     public mutating func change(to scene: SceneFile, in world: inout World) -> [Diagnostic] {
         var doomed: [Entity] = []
@@ -25,7 +25,7 @@ public struct SceneManager {
         return loaded.diagnostics
     }
 
-    /// Recarrega a cena corrente do zero (estado de jogo não persistente se perde).
+    /// Reloads the current scene from scratch; non-persistent game state is lost.
     @discardableResult
     public mutating func reload(in world: inout World) -> [Diagnostic] {
         guard let scene = current else { return [] }

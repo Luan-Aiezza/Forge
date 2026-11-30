@@ -2,17 +2,17 @@
 
 import ForgeJSON
 
-/// Relatório de conversão (2.3): o que virou o quê, o que foi ignorado de propósito, o que não se sabe converter.
+/// Conversion report: what was converted, what was deliberately ignored, and what could not be converted.
 public struct ConversionReport: Sendable, Equatable {
     public enum Status: String, Sendable { case converted, warning, ignored }
 
     public struct Entry: Sendable, Equatable {
         public var status: Status
-        /// Caminho do nó no arquivo de origem (`MyScene/Label[0]`), ou `$` para o documento.
+        /// Node path in the source file (`MyScene/Label[0]`), or `$` for the document.
         public var path: String
         public var className: String
         public var message: String
-        /// `true` na linha que resume um nó (a base da cobertura); `false` nos detalhes (avisos, ignorados).
+        /// `true` for the line summarizing a node (the basis of coverage); `false` for details (warnings, ignored).
         public var isNode: Bool
     }
 
@@ -25,7 +25,7 @@ public struct ConversionReport: Sendable, Equatable {
 
     public func count(_ s: Status) -> Int { entries.filter { $0.status == s }.count }
 
-    /// Fração de nós convertidos (inteiros ou com aviso) sobre os nós vistos.
+    /// Fraction of seen nodes that were converted (cleanly or with a warning).
     public var coverage: Double {
         let nodes = entries.filter(\.isNode)
         guard !nodes.isEmpty else { return 1 }
@@ -38,7 +38,7 @@ public struct ConversionReport: Sendable, Equatable {
         for e in entries where !e.isNode || e.status != .converted {
             out += "\(e.status.rawValue): \(e.path) [\(e.className)] \(e.message)\n"
         }
-        out += "\(count(.converted)) convertido(s), \(count(.warning)) aviso(s), \(count(.ignored)) ignorado(s); cobertura de nós \(Int(coverage * 100))%\n"
+        out += "\(count(.converted)) converted, \(count(.warning)) warning(s), \(count(.ignored)) ignored; node coverage \(Int(coverage * 100))%\n"
         return out
     }
 

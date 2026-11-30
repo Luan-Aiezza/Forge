@@ -19,7 +19,7 @@ struct RSprite: Equatable {
     var layer: Int = 0
     var target: Entity?
     @Prop(usage: .readOnly) var frameCount: Int = 0
-    var computed: Int { layer * 2 }          // não é campo
+    var computed: Int { layer * 2 }          // not a field
     static let shared = 0
     var changes = 0
     mutating func didMutate(field: String) { changes += 1 }
@@ -54,7 +54,7 @@ private func makeRegistry() throws -> ComponentRegistry {
         let e = w.spawn(RSprite(), Health())
         try r.set(FieldPath("sprite.opacity")!, of: e, in: &w, to: .float(0.25))
         try r.set(FieldPath("sprite.tint.a")!, of: e, in: &w, to: .float(0.5))
-        try r.set(FieldPath("image.position.y")!, of: e, in: &w, to: .int(7))   // alias + inteiro vira float
+        try r.set(FieldPath("image.position.y")!, of: e, in: &w, to: .int(7))   // alias + an integer is accepted as a float
         try r.set(FieldPath("sprite.blend")!, of: e, in: &w, to: .string("add"))
         let s = try #require(w.get(RSprite.self, for: e))
         #expect(s.opacity == 0.25 && s.tint == SIMD4(1, 1, 1, 0.5) && s.position == SIMD2(0, 7) && s.blend == .add)
@@ -108,12 +108,12 @@ private func makeRegistry() throws -> ComponentRegistry {
     @Test func schemaIsDeterministicAndDescribesEverything() throws {
         let r1 = try makeRegistry()
         var r2 = ComponentRegistry()
-        try r2.register(Health.self); try r2.register(RSprite.self)   // ordem de registro diferente
+        try r2.register(Health.self); try r2.register(RSprite.self)   // different registration order
         let a = String(decoding: JSONWriter.write(r1.exportSchema()), as: UTF8.self)
         let b = String(decoding: JSONWriter.write(r2.exportSchema()), as: UTF8.self)
         #expect(a == b)
         #expect(a.contains("\"assetKind\": \"texture\"") && a.contains("\"cases\"") && a.contains("\"usage\": \"readOnly\""))
-        // ida e volta pelo parser
+        // Round trip through the parser
         #expect(try JSONParser.parse(Array(a.utf8)) == r1.exportSchema())
     }
 
@@ -125,8 +125,8 @@ private func makeRegistry() throws -> ComponentRegistry {
         let t0 = ContinuousClock.now
         for e in es { try r.set(path, of: e, in: &w, to: .float(0.5)) }
         let ms = (ContinuousClock.now - t0) / .milliseconds(1)
-        print("S8: 10 mil sets por FieldPath = \(ms) ms")
-        #expect(ms < 500)   // debug + testes em paralelo; medição de referência no SPIKES.md
+        print("10k sets by FieldPath = \(ms) ms")
+        #expect(ms < 500)   // debug build with tests running in parallel
     }
 }
 
@@ -134,7 +134,7 @@ private func makeRegistry() throws -> ComponentRegistry {
 struct Health2 { var x: Float = 0 }
 
 @Suite struct Gate1Tests {
-    /// Gate 1: `export-schema` reproduz o registro.
+    /// `export-schema` reproduces the registry.
     @Test func exportedSchemaReproducesTheRegistry() throws {
         let r = ComponentRegistry.standard()
         let schema = try JSONParser.parse(JSONWriter.write(r.exportSchema()))
@@ -143,7 +143,7 @@ struct Health2 { var x: Float = 0 }
         for c in comps {
             guard case .object(let co) = c, case .string(let name)? = co["name"], case .array(let fields)? = co["fields"],
                   let d = r.descriptor(named: name) else {
-                Issue.record("componente")
+                Issue.record("component")
                 continue
             }
             #expect(fields.count == d.fields.count)

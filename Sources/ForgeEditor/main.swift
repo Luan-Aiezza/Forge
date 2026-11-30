@@ -21,15 +21,15 @@ struct EditorRoot: View {
         }
         .toolbar {
             ToolbarItemGroup {
-                Button("Desfazer", systemImage: "arrow.uturn.backward") { model.undo() }.disabled(!model.document.canUndo).keyboardShortcut("z")
-                Button("Refazer", systemImage: "arrow.uturn.forward") { model.redo() }.disabled(!model.document.canRedo).keyboardShortcut("z", modifiers: [.command, .shift])
+                Button("Undo", systemImage: "arrow.uturn.backward") { model.undo() }.disabled(!model.document.canUndo).keyboardShortcut("z")
+                Button("Redo", systemImage: "arrow.uturn.forward") { model.redo() }.disabled(!model.document.canRedo).keyboardShortcut("z", modifiers: [.command, .shift])
                 Toggle("Snap", isOn: $model.snapEnabled)
-                Button(model.playing ? "Parar" : "Play", systemImage: model.playing ? "stop.fill" : "play.fill") { model.togglePlay() }
-                Button("Salvar", systemImage: "square.and.arrow.down") { model.save() }.keyboardShortcut("s")
+                Button(model.playing ? "Stop" : "Play", systemImage: model.playing ? "stop.fill" : "play.fill") { model.togglePlay() }
+                Button("Save", systemImage: "square.and.arrow.down") { model.save() }.keyboardShortcut("s")
             }
         }
         .sheet(isPresented: $model.showAddNode) { AddNodeView(model: model) }
-        .navigationTitle((model.document.fileURL?.lastPathComponent ?? "Sem título") + (model.document.isDirty ? " •" : ""))
+        .navigationTitle((model.document.fileURL?.lastPathComponent ?? "Untitled") + (model.document.isDirty ? " •" : ""))
     }
 }
 
@@ -47,7 +47,7 @@ struct EditorApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if let model { EditorRoot(model: model) } else { Text("Não foi possível abrir o documento.").padding() }
+            if let model { EditorRoot(model: model) } else { Text("Could not open the document.").padding() }
         }
     }
 }

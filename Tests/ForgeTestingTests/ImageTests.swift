@@ -10,7 +10,7 @@ import Testing
         #expect(image[2, 1] == .init(r: 1, g: 2, b: 3, a: 4))
         image[1, 0] = .init(r: 9, g: 8, b: 7, a: 6)
         #expect(image[1, 0] == .init(r: 9, g: 8, b: 7, a: 6))
-        #expect(image.pixels[4..<8] == [9, 8, 7, 6])   // linhas de cima para baixo, RGBA
+        #expect(image.pixels[4..<8] == [9, 8, 7, 6])   // rows top to bottom, RGBA
     }
 
     @Test func opaquePngRoundTripIsExact() throws {
@@ -23,7 +23,7 @@ import Testing
     }
 
     @Test func semiTransparentPngKeepsStraightAlpha() throws {
-        // Alpha reto: a cor sob um pixel quase transparente não pode ser perdida na ida e volta.
+        // Straight alpha: the color under a nearly transparent pixel must survive a round trip.
         var image = RGBAImage(width: 4, height: 1)
         image[0, 0] = .init(r: 200, g: 100, b: 50, a: 128)
         image[1, 0] = .init(r: 255, g: 0, b: 0, a: 10)
@@ -34,7 +34,7 @@ import Testing
             let a = image[x, 0], b = decoded[x, 0]
             #expect(a.a == b.a)
             #expect(abs(Int(a.r) - Int(b.r)) <= 1 && abs(Int(a.g) - Int(b.g)) <= 1 && abs(Int(a.b) - Int(b.b)) <= 1,
-                    "pixel \(x): \(a) × \(b)")
+                    "pixel \(x): \(a) vs \(b)")
         }
         #expect(decoded[3, 0].a == 0)
     }
@@ -45,7 +45,7 @@ import Testing
     }
 
     @Test func invalidPngThrows() {
-        #expect(throws: ImageFileError.self) { _ = try RGBAImage(pngData: Data("não é png".utf8)) }
+        #expect(throws: ImageFileError.self) { _ = try RGBAImage(pngData: Data("not a png".utf8)) }
     }
 }
 
@@ -68,7 +68,7 @@ import Testing
 
     @Test func fractionOfDifferingPixelsIsRespected() {
         var other = base
-        other[0, 0] = .init(r: 200, g: 100, b: 100)   // 1 de 16 pixels = 6,25%
+        other[0, 0] = .init(r: 200, g: 100, b: 100)   // 1 of 16 pixels = 6.25%
         let strict = ImageTolerance(maxChannelDelta: 0, maxDifferingPixelFraction: 0.05)
         let loose = ImageTolerance(maxChannelDelta: 0, maxDifferingPixelFraction: 0.07)
         #expect(!ImageComparison.compare(other, base, tolerance: strict).passes)
@@ -80,7 +80,7 @@ import Testing
 
     @Test func metricsMatchAHandComputedExample() {
         var other = base
-        other[2, 3] = .init(r: 110, g: 100, b: 100)   // um canal difere de 10 em 64 amostras
+        other[2, 3] = .init(r: 110, g: 100, b: 100)   // one channel differs by 10 across 64 samples
         let m = ImageComparison.compare(other, base, tolerance: .exact).metrics
         #expect(m.max == 10)
         #expect(abs(m.mean - 10.0 / 64) < 1e-12)
@@ -106,7 +106,7 @@ import Testing
         other[3, 0] = .init(r: 255, g: 0, b: 0)
         let visual = ImageComparison.visualDiff(other, base, tolerance: .exact)
         #expect(visual[3, 0] == .init(r: 255, g: 0, b: 255))
-        #expect(visual[0, 0] == .init(r: 33, g: 33, b: 33))   // referência esmaecida
+        #expect(visual[0, 0] == .init(r: 33, g: 33, b: 33))   // dimmed reference
     }
 }
 
@@ -123,10 +123,10 @@ import Testing
         let root = try makeDirectory()
         let store = GoldenStore(
             directory: root.appendingPathComponent("g"), resultsDirectory: root.appendingPathComponent("r"), updateMode: false)
-        let outcome = try store.verify(image(10), named: "cena")
-        guard case .missing = outcome else { Issue.record("esperado .missing, veio \(outcome)"); return }
+        let outcome = try store.verify(image(10), named: "scene")
+        guard case .missing = outcome else { Issue.record("expected .missing, got \(outcome)"); return }
         #expect(!outcome.isSuccess)
-        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("g/cena.png").path))
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("g/scene.png").path))
         #expect("\(outcome)".contains("FORGE_UPDATE_GOLDEN=1"))
     }
 
@@ -134,23 +134,23 @@ import Testing
         let root = try makeDirectory()
         let results = root.appendingPathComponent("r")
         let updating = GoldenStore(directory: root.appendingPathComponent("g"), resultsDirectory: results, updateMode: true)
-        #expect(try updating.verify(image(10), named: "cena") == .updated)
+        #expect(try updating.verify(image(10), named: "scene") == .updated)
 
         let checking = GoldenStore(directory: root.appendingPathComponent("g"), resultsDirectory: results, updateMode: false)
-        let outcome = try checking.verify(image(10), named: "cena")
+        let outcome = try checking.verify(image(10), named: "scene")
         #expect(outcome.isSuccess)
-        guard case .matched = outcome else { Issue.record("esperado .matched"); return }
+        guard case .matched = outcome else { Issue.record("expected .matched"); return }
     }
 
     @Test func mismatchWritesActualAndDiffImages() throws {
         let root = try makeDirectory()
         let results = root.appendingPathComponent("r")
         _ = try GoldenStore(directory: root.appendingPathComponent("g"), resultsDirectory: results, updateMode: true)
-            .verify(image(10), named: "cena")
+            .verify(image(10), named: "scene")
         let store = GoldenStore(
             directory: root.appendingPathComponent("g"), resultsDirectory: results, updateMode: false)
-        let outcome = try store.verify(image(200), named: "cena", tolerance: .exact)
-        guard case .mismatch(let diff, let actual, let diffURL) = outcome else { Issue.record("esperado .mismatch"); return }
+        let outcome = try store.verify(image(200), named: "scene", tolerance: .exact)
+        guard case .mismatch(let diff, let actual, let diffURL) = outcome else { Issue.record("expected .mismatch"); return }
         #expect(diff.differingPixels == 64)
         #expect(FileManager.default.fileExists(atPath: actual.path))
         #expect(FileManager.default.fileExists(atPath: diffURL.path))
@@ -161,33 +161,33 @@ import Testing
         let root = try makeDirectory()
         let results = root.appendingPathComponent("r")
         _ = try GoldenStore(directory: root.appendingPathComponent("g"), resultsDirectory: results, updateMode: true)
-            .verify(image(100), named: "cena")
+            .verify(image(100), named: "scene")
         let store = GoldenStore(directory: root.appendingPathComponent("g"), resultsDirectory: results, updateMode: false)
-        #expect(try store.verify(image(102), named: "cena", tolerance: .gpu).isSuccess)
-        #expect(try !store.verify(image(110), named: "cena", tolerance: .gpu).isSuccess)
+        #expect(try store.verify(image(102), named: "scene", tolerance: .gpu).isSuccess)
+        #expect(try !store.verify(image(110), named: "scene", tolerance: .gpu).isSuccess)
     }
 
     @Test func differentSizeIsAMismatch() throws {
         let root = try makeDirectory()
-        _ = try GoldenStore(directory: root.appendingPathComponent("g"), updateMode: true).verify(image(1), named: "cena")
+        _ = try GoldenStore(directory: root.appendingPathComponent("g"), updateMode: true).verify(image(1), named: "scene")
         let store = GoldenStore(
             directory: root.appendingPathComponent("g"), resultsDirectory: root.appendingPathComponent("r"), updateMode: false)
-        let outcome = try store.verify(RGBAImage(width: 4, height: 4), named: "cena")
+        let outcome = try store.verify(RGBAImage(width: 4, height: 4), named: "scene")
         #expect(!outcome.isSuccess)
     }
 
     @Test func resultsDirectoryCanBeSetByEnvironment() {
-        let path = FileManager.default.temporaryDirectory.appendingPathComponent("destino-\(UUID().uuidString)").path
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("target-\(UUID().uuidString)").path
         setenv("FORGE_GOLDEN_RESULTS", path, 1)
         defer { unsetenv("FORGE_GOLDEN_RESULTS") }
         let store = GoldenStore(directory: FileManager.default.temporaryDirectory, updateMode: false)
         #expect(store.resultsDirectory.path == path)
         let explicit = GoldenStore(
             directory: FileManager.default.temporaryDirectory, resultsDirectory: URL(fileURLWithPath: "/x"), updateMode: false)
-        #expect(explicit.resultsDirectory.path == "/x")   // o argumento explícito vence
+        #expect(explicit.resultsDirectory.path == "/x")   // the explicit argument wins
     }
 
-    @Test(arguments: ["", "../fuga", "a/b", ".oculto", "com espaço", "ç"])
+    @Test(arguments: ["", "../escape", "a/b", ".hidden", "with space", "ç"])
     func unsafeNamesAreRejected(name: String) {
         let store = GoldenStore(directory: FileManager.default.temporaryDirectory, updateMode: false)
         #expect(throws: GoldenStore.StoreError.self) { _ = try store.url(for: name) }

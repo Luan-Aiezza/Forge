@@ -3,9 +3,9 @@
 import Foundation
 import SpriteKit
 
-// 2.0 — fixtures redistribuíveis: monta cenas com SpriteKit e grava com NSKeyedArchiver.
-// Uso: swift run sks-fixture-gen <pasta-de-saída>
-// Os arquivos gerados aqui (Fixtures/sks/own) podem ir para o git; os templates da Apple não.
+// Redistributable fixtures: builds scenes with SpriteKit and archives them with NSKeyedArchiver.
+// Usage: swift run sks-fixture-gen <output-folder>
+// The files generated here (Fixtures/sks/own) can be committed; Apple's templates cannot.
 
 let outDir = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "Fixtures/sks/own")
 try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
@@ -16,7 +16,7 @@ func write(_ root: Any, _ name: String) throws {
     print("\(name): \(data.count) bytes")
 }
 
-// MARK: basic.sks — o que o importador P0 precisa
+// MARK: basic.sks
 
 let basic = SKScene(size: CGSize(width: 800, height: 600))
 basic.backgroundColor = SKColor(red: 0.1, green: 0.2, blue: 0.3, alpha: 1)
@@ -46,7 +46,7 @@ let group = SKNode()
 group.name = "group"
 group.position = CGPoint(x: 400, y: 300)
 basic.addChild(group)
-let label = SKLabelNode(text: "Placar 100")
+let label = SKLabelNode(text: "Score 100")
 label.name = "score"
 label.fontName = "Helvetica"
 label.fontSize = 24
@@ -68,7 +68,7 @@ basic.camera = camera
 
 try write(basic, "basic.sks")
 
-// MARK: kitchen_sink.sks — classes que o importador ainda NÃO converte (devem virar aviso, nunca crash)
+// MARK: kitchen_sink.sks: classes the importer does not convert (must produce a warning, never a crash)
 
 let sink = SKScene(size: CGSize(width: 1024, height: 768))
 sink.anchorPoint = CGPoint(x: 0.5, y: 0.5)
@@ -121,7 +121,7 @@ sink.addChild(a); sink.addChild(b)
 
 try write(sink, "kitchen_sink.sks")
 
-// MARK: tilemap.sks — 2 grupos, células conhecidas (para decodificar `_rawTiles`)
+// MARK: tilemap.sks: 2 groups, known cells (to decode `_rawTiles`)
 
 let tmScene = SKScene(size: CGSize(width: 320, height: 240))
 func group(_ name: String) -> SKTileGroup {
@@ -130,16 +130,16 @@ func group(_ name: String) -> SKTileGroup {
     return g
 }
 let grass = group("grass"), water = group("water")
-let set = SKTileSet(tileGroups: [grass, water]); set.name = "terreno"
+let set = SKTileSet(tileGroups: [grass, water]); set.name = "terrain"
 let map = SKTileMapNode(tileSet: set, columns: 3, rows: 2, tileSize: CGSize(width: 16, height: 16))
-map.name = "mapa"; map.position = CGPoint(x: 100, y: 100); map.anchorPoint = CGPoint(x: 0, y: 0)
+map.name = "map"; map.position = CGPoint(x: 100, y: 100); map.anchorPoint = CGPoint(x: 0, y: 0)
 map.setTileGroup(grass, forColumn: 0, row: 0)
 map.setTileGroup(water, forColumn: 1, row: 0)
 map.setTileGroup(grass, forColumn: 2, row: 1)
 tmScene.addChild(map)
 try write(tmScene, "tilemap.sks")
 
-// MARK: actions.sks — um nó por tipo de ação (para mapear as chaves)
+// MARK: actions.sks: one node per action type (to map the keys)
 
 let actScene = SKScene(size: CGSize(width: 320, height: 240))
 @MainActor func actor(_ name: String, _ action: SKAction) {

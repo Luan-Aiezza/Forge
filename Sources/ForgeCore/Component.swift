@@ -1,5 +1,5 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Dados puros anexados a entidades. Use `struct`s: o armazenamento é um array denso por tipo,
-/// e valores permitem que `World` seja copiado (snapshot) com copy-on-write.
+/// Plain data attached to entities. Use structs: storage is a dense array per type, and value
+/// semantics let `World` be copied (snapshot) with copy-on-write.
 public protocol Component: Sendable {}

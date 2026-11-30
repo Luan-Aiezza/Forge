@@ -2,14 +2,14 @@
 
 import ForgeMath
 
-/// Trecho de texto com estilo: `RichText` vira uma lista deles (`BBCode.parse`).
+/// A styled run of text: `RichText` becomes a list of these (`BBCode.parse`).
 public struct TextRun: Equatable, Sendable {
     public var text: String
     public var color: SIMD4<Float>?
     public var underline: Bool
     public var bold = false
     public var italic = false
-    /// Começa numa linha nova (`[br]` ou `\n` antes dele).
+    /// Starts on a new line (`[br]` or `\n` before it).
     public var newLine: Bool
 }
 
@@ -20,7 +20,7 @@ public enum BBCode {
         "cyan": SIMD4(0.2, 0.9, 0.9, 1), "magenta": SIMD4(0.9, 0.3, 0.9, 1),
     ]
 
-    /// `#rgb`, `#rrggbb`, `#rrggbbaa` ou um nome conhecido.
+    /// `#rgb`, `#rrggbb`, `#rrggbbaa` or a known name.
     public static func color(_ s: String) -> SIMD4<Float>? {
         let t = s.trimmingCharacters(in: .whitespaces).lowercased()
         if let c = names[t] { return c }
@@ -33,7 +33,7 @@ public enum BBCode {
         return SIMD4(Float(r), Float(g), Float(b), Float(a)) / 255
     }
 
-    /// Tags desconhecidas ou mal fechadas viram texto comum; `[/color]` sem abertura é ignorada.
+    /// Unknown or unclosed tags become plain text; an unmatched `[/color]` is ignored.
     public static func parse(_ source: String) -> [TextRun] {
         var runs: [TextRun] = []
         var colors: [SIMD4<Float>] = []

@@ -1,9 +1,9 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Handle de entidade: índice + geração. Reusar o índice de uma entidade destruída incrementa a geração,
-/// então handles antigos deixam de ser válidos em vez de apontar para a entidade nova.
+/// Entity handle: index + generation. Reusing the index of a destroyed entity bumps the generation,
+/// so stale handles become invalid instead of pointing at the new entity.
 ///
-/// Não é o ID estável da cena (texto, serializável): esse mapeamento vive em `ForgeScene`.
+/// Not the stable scene ID (text, serializable): that mapping lives in `ForgeScene`.
 public struct Entity: Hashable, Sendable {
     public let index: UInt32
     public let generation: UInt32

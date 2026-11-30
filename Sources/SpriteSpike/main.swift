@@ -5,9 +5,9 @@ import Metal
 import ForgeRenderSpike
 import ForgeTesting
 
-// SpriteSpike — S1: sprites com textura, atlas, ordenação (camada, z, ordem) por counting sort,
-// alpha reto × pré-multiplicado, filtro nearest × linear, instância de 128 bytes sem vertex buffer.
-// Uso: swift run -c release SpriteSpike
+// SpriteSpike: textured sprites, atlas, (layer, z, order) sorting by counting sort,
+// straight vs premultiplied alpha, nearest vs linear filter, 128-byte instance without a vertex buffer.
+// Usage: swift run -c release SpriteSpike
 
 let width = 1920, height = 1080
 
@@ -23,7 +23,7 @@ func scene(count: Int, textures: Int = 1, zRange: Int = 5, layers: Int = 1, rota
     func unit() -> Float { Float(next() % 100_000) / 100_000 }
     var instances: [SpriteInstance] = [], states: [SpriteState] = []
     var layerValues: [Int32] = [], zValues: [Int16] = []
-    // Atlas 512×512 com 8×8 tiles de 64 (só para os UVs; o conteúdo vem do spike).
+    // 512×512 atlas with 8×8 tiles of 64 (only the UVs matter; the content is synthetic).
     for _ in 0..<count {
         let tile = Int(next() % 64)
         let src = SIMD4<Float>(Float(tile % 8) / 8, Float(tile / 8) / 8, 1.0 / 8, 1.0 / 8)
@@ -51,7 +51,7 @@ func atlasImage() -> RGBAImage {
 
 // MARK: - CPU
 
-print("== CPU: ordenar, preencher instâncias, agrupar em batches (mediana de 20 quadros) ==")
+print("== CPU: sort, fill instances, group into batches (median of 20 frames) ==")
 for count in [10_000, 100_000, 1_000_000] {
     for layers in [1, 4] {
         let data = scene(count: count, layers: layers)
@@ -66,7 +66,7 @@ for count in [10_000, 100_000, 1_000_000] {
         let batches = Benchmark.measure("b", warmup: 2, iterations: 12) {
             _ = SpriteBatcher.batches(order: order, states: data.states)
         }
-        print(String(format: "%9d sprites, %d camada(s): counting %@  comparação %@  (%.1f×)  batching %@",
+        print(String(format: "%9d sprites, %d layer(s): counting %@  comparison %@  (%.1f×)  batching %@",
                      count, layers, ms(counting.stats.median), ms(comparison.stats.median),
                      comparison.stats.median / counting.stats.median, ms(batches.stats.median)))
     }
@@ -75,7 +75,7 @@ for count in [10_000, 100_000, 1_000_000] {
 // MARK: - GPU
 
 guard let context = OffscreenContext() else {
-    print("\nsem GPU Metal: parando.")
+    print("\nno Metal GPU: stopping.")
     exit(0)
 }
 print("\n== GPU \(context.device.name), \(width)×\(height) ==")
@@ -92,7 +92,7 @@ func measure(
     let data = scene(count: count, textures: textures, zRange: zRange, rotated: rotated)
     var sorter = SpriteSorter()
     var order = sorter.sortedOrder(layers: data.layers, z: data.z)
-    if sortedByTexture { order.sort { data.states[Int($0)].texture < data.states[Int($1)].texture } }   // PROIBIDO no Forge: só para medir
+    if sortedByTexture { order.sort { data.states[Int($0)].texture < data.states[Int($1)].texture } }   // never done in the engine: only to measure
     let states = data.states.map { SpriteState(texture: $0.texture, blend: blend, filter: filter) }
     var drawCalls = 0
     var cpuSamples: [Double] = []
@@ -107,42 +107,42 @@ func measure(
         return gpuMs
     }
     let cpu = BenchmarkStats(samples: Array(cpuSamples.dropFirst(3)))
-    print(String(format: "%-46@ GPU %@   quadro CPU+GPU %@   %d draw call(s)", label as NSString,
+    print(String(format: "%-46@ GPU %@   frame CPU+GPU %@   %d draw call(s)", label as NSString,
                  ms(gpu.stats.median), ms(cpu.median), drawCalls))
 }
 
-print("-- referência: o MetalSpike (cor sólida, sem textura) media 0,35 ms (10k) e 1,9 ms (100k) no M4 --")
+print("-- reference: MetalSpike (solid color, no texture) measured 0.35 ms (10k) and 1.9 ms (100k) on an M4 --")
 for count in [10_000, 100_000] {
-    measure("\(count / 1000)k nearest, mix, indexado", count: count)
-    measure("\(count / 1000)k nearest, mix, 6 vértices", count: count, topology: .sixVertices)
+    measure("\(count / 1000)k nearest, mix, indexed", count: count)
+    measure("\(count / 1000)k nearest, mix, 6 vertices", count: count, topology: .sixVertices)
     measure("\(count / 1000)k linear, mix", count: count, filter: .linear)
-    measure("\(count / 1000)k nearest, premultiplicado", count: count, blend: .premultiplied)
-    measure("\(count / 1000)k nearest, rotacionados", count: count, rotated: true)
+    measure("\(count / 1000)k nearest, premultiplied", count: count, blend: .premultiplied)
+    measure("\(count / 1000)k nearest, rotated", count: count, rotated: true)
 }
 
-print("\n-- isolando a causa da diferença para o MetalSpike (100k) --")
+print("\n-- isolating the cause of the difference from MetalSpike (100k) --")
 let atlas = atlasImage()
-measure("100k instância 128B, fragment SÓLIDO (sem textura)", count: 100_000, solid: true)
-measure("100k instância 128B, textura nearest", count: 100_000)
+measure("100k instance 128B, SOLID fragment (no texture)", count: 100_000, solid: true)
+measure("100k instance 128B, nearest texture", count: 100_000)
 if let compact = CompactExperiment.gpuMilliseconds(context: context, count: 100_000, atlas: atlas, width: width, height: height) {
-    print(String(format: "%-46@ GPU %@   (instância 48B, sem matriz, textura nearest)", "100k instância COMPACTA" as NSString, ms(compact)))
+    print(String(format: "%-46@ GPU %@   (instance 48B, no matrix, nearest texture)", "100k COMPACT instance" as NSString, ms(compact)))
 }
-measure("10k instância 128B, fragment sólido", count: 10_000, solid: true)
+measure("10k instance 128B, solid fragment", count: 10_000, solid: true)
 
-print("\n-- tabela de texturas (a textura sai da chave do batch; índice na instância) --")
-measure("10k, 4 texturas, por estado (quebra batch)", count: 10_000, textures: 4)
-measure("10k, 4 texturas, TABELA de texturas", count: 10_000, textures: 4, textureTable: true)
-measure("100k, 4 texturas, por estado (quebra batch)", count: 100_000, textures: 4)
-measure("100k, 4 texturas, TABELA de texturas", count: 100_000, textures: 4, textureTable: true)
+print("\n-- texture table (the texture leaves the batch key; index in the instance) --")
+measure("10k, 4 textures, per state (breaks batch)", count: 10_000, textures: 4)
+measure("10k, 4 textures, texture TABLE", count: 10_000, textures: 4, textureTable: true)
+measure("100k, 4 textures, per state (breaks batch)", count: 100_000, textures: 4)
+measure("100k, 4 textures, texture TABLE", count: 100_000, textures: 4, textureTable: true)
 
-print("\n-- custo de quebrar batches: 10k sprites, 1 atlas × 4 texturas intercaladas por z (não pode reordenar) --")
-measure("10k, 1 textura (1 batch)", count: 10_000, textures: 1)
-measure("10k, 4 texturas, ordem de desenho real", count: 10_000, textures: 4)
-measure("10k, 4 texturas, ordenado por textura (PROIBIDO)", count: 10_000, textures: 4, sortedByTexture: true)
+print("\n-- cost of breaking batches: 10k sprites, 1 atlas × 4 textures interleaved by z (cannot reorder) --")
+measure("10k, 1 texture (1 batch)", count: 10_000, textures: 1)
+measure("10k, 4 textures, real draw order", count: 10_000, textures: 4)
+measure("10k, 4 textures, sorted by texture (not allowed)", count: 10_000, textures: 4, sortedByTexture: true)
 
-// MARK: - Decisões de formato (ADR 0013)
+// MARK: - Alpha border and atlas bleeding
 
-print("\n== Borda de alfa: disco vermelho sobre transparente com RGB preto, 3,7× linear, fundo branco ==")
+print("\n== Alpha border: red disc over transparent with black RGB, 3.7× linear, white background ==")
 func minRed(_ texture: RGBAImage, blend: SpriteBlend) -> Int {
     guard let renderer = try? SpriteRenderer(context: context) else { return -1 }
     _ = renderer.makeTexture(texture)
@@ -156,12 +156,12 @@ func minRed(_ texture: RGBAImage, blend: SpriteBlend) -> Int {
     return minimum
 }
 let disk = TestAtlas.disk(16, radius: 6, .init(r: 255, g: 0, b: 0))
-print("R mínimo (255 = sem contorno escuro)")
-print("  alfa reto, sem correção          : \(minRed(disk, blend: .mix))")
-print("  alfa reto + fix_alpha_border     : \(minRed(AlphaBorder.fixed(disk), blend: .mix))")
-print("  pré-multiplicado                 : \(minRed(AlphaBorder.premultiplied(disk), blend: .premultiplied))")
+print("min R (255 = no dark outline)")
+print("  straight alpha, no fix            : \(minRed(disk, blend: .mix))")
+print("  straight alpha + fix_alpha_border : \(minRed(AlphaBorder.fixed(disk), blend: .mix))")
+print("  premultiplied                     : \(minRed(AlphaBorder.premultiplied(disk), blend: .premultiplied))")
 
-print("\n== Vazamento entre tiles do atlas: tile vermelho 8×8 ao lado de um azul, ampliado 3× com filtro linear ==")
+print("\n== Atlas tile bleeding: red 8×8 tile next to a blue one, magnified 3× with linear filter ==")
 for padding in [0, 1] {
     let atlas = TestAtlas(tiles: [TestAtlas.solid(8, .init(r: 255, g: 0, b: 0)), TestAtlas.solid(8, .init(r: 0, g: 0, b: 255))],
                           tileSize: 8, columns: 2, padding: padding)
@@ -172,6 +172,6 @@ for padding in [0, 1] {
     if let image = try? context.render(width: 32, height: 32, encode: { e in
         renderer.encode(instances: s, states: states, order: [0], viewport: (32, 32), into: e)
     }).image {
-        print("  gutter de \(padding) px: azul na última coluna do sprite vermelho = \(image[2 + 23, 14].b) (de 255)")
+        print("  gutter of \(padding) px: blue in the last column of the red sprite = \(image[2 + 23, 14].b) (of 255)")
     }
 }

@@ -4,9 +4,9 @@ import Foundation
 import ForgeJSON
 import ForgeScene
 
-/// Operações do painel de hierarquia (E.3): criar, apagar, duplicar, reparentar, renomear, reordenar.
+/// Hierarchy panel operations: create, delete, duplicate, reparent, rename, reorder.
 extension EditorDocument {
-    /// Id novo, único no documento: `e_` + 8 caracteres.
+    /// A fresh id unique in the document: `e_` + 8 characters.
     public func makeID() -> String {
         let alphabet = Array("abcdefghijklmnopqrstuvwxyz0123456789")
         while true {
@@ -15,7 +15,7 @@ extension EditorDocument {
         }
     }
 
-    /// `"Nome"`, ou `"Nome 2"`, `"Nome 3"`… se já existe entre os irmãos (como o Godot ao adicionar um nó).
+    /// `"Name"`, or `"Name 2"`, `"Name 3"`... if a sibling already has it (like Godot when adding a node).
     public func uniqueName(_ base: String, under parent: String?, excluding id: String? = nil) -> String {
         let taken = Set(scene.entities.filter { $0.parent == parent && $0.id != id }.compactMap(\.name))
         if !taken.contains(base) { return base }
@@ -24,9 +24,9 @@ extension EditorDocument {
         return "\(base) \(n)"
     }
 
-    /// Cria uma entidade como último filho de `parent` (ou raiz) com os componentes dados (nome → campos).
+    /// Creates an entity as the last child of `parent` (or a root) with the given components (name -> fields).
     @discardableResult
-    public func addEntity(name: String = "Entidade", parent: String? = nil, components: [(String, JSONObject)] = []) throws -> String {
+    public func addEntity(name: String = "Entity", parent: String? = nil, components: [(String, JSONObject)] = []) throws -> String {
         let id = makeID()
         let rec = EntityRecord(id: id, name: uniqueName(name, under: parent), parent: parent, components: JSONObject(components.map { ($0.0, .object($0.1)) }))
         try perform(.spawn(rec, index: nil))
@@ -34,7 +34,7 @@ extension EditorDocument {
         return id
     }
 
-    /// Apaga a seleção (cada subárvore inteira) num único passo de desfazer.
+    /// Deletes the selection (each whole subtree) in a single undo step.
     public func deleteSelection() throws {
         let roots = selectionRoots
         guard !roots.isEmpty else { return }
@@ -42,8 +42,8 @@ extension EditorDocument {
         select([])
     }
 
-    /// Duplica as subárvores selecionadas logo depois de cada original, com ids novos. Referências entre entidades
-    /// **dentro** da cópia são remapeadas; as que apontam para fora continuam apontando para fora (como `duplicate` do Godot).
+    /// Duplicates the selected subtrees right after each original, with new ids. References between entities
+    /// **inside** the copy are remapped; references pointing outside stay pointing outside (like Godot's `duplicate`).
     @discardableResult
     public func duplicateSelection() throws -> [String] {
         var created: [String] = []
@@ -72,7 +72,7 @@ extension EditorDocument {
             created.append(map[root]!)
         }
         guard !commands.isEmpty else { return [] }
-        // o `working` já recebeu as cópias; aplica no documento real como um passo só
+        // `working` already has the copies; apply them to the real document as one step.
         try perform(.batch(commands))
         select(created)
         return created
@@ -92,8 +92,8 @@ extension EditorDocument {
 
     public enum DropPosition: Equatable { case inside, before, after }
 
-    /// Regra do arrastar-e-soltar: dá para soltar `ids` em `target` na posição pedida? (não pode soltar uma entidade
-    /// dentro de si mesma nem de um descendente, nem ao lado de si mesma como alvo único.)
+    /// Drag-and-drop rule: can `ids` be dropped on `target` at the given position? An entity cannot be dropped
+    /// onto itself or one of its descendants.
     public func canDrop(_ ids: [String], on target: String, _ position: DropPosition) -> Bool {
         let roots = ids.filter { scene.contains($0) }
         guard !roots.isEmpty, scene.contains(target) else { return false }
@@ -104,10 +104,10 @@ extension EditorDocument {
         return true
     }
 
-    /// Solta `ids` (as raízes, na ordem atual do documento) em `target`: dentro (último filho), antes ou depois dele.
-    /// Tudo num passo só de desfazer; uma entidade que já está no lugar certo não gera comando.
+    /// Drops `ids` (the roots, in current document order) on `target`: inside (as last child), before or after it.
+    /// One undo step; an entity already in the right place produces no command.
     public func drop(_ ids: [String], on target: String, _ position: DropPosition) throws {
-        guard canDrop(ids, on: target, position) else { throw EditorError.invalidValue(path: "drop", expected: "alvo válido") }
+        guard canDrop(ids, on: target, position) else { throw EditorError.invalidValue(path: "drop", expected: "valid target") }
         let set = Set(ids)
         let roots = scene.entities.map(\.id).filter { id in
             guard set.contains(id) else { return false }
@@ -117,7 +117,7 @@ extension EditorDocument {
         }
         var work = scene
         var commands: [EditCommand] = []
-        var anchor: String?   // irmão depois do qual vai a próxima entidade (mantém a ordem relativa do grupo)
+        var anchor: String?   // sibling after which the next entity goes (keeps the group's relative order)
         for id in roots {
             let cmd: EditCommand
             switch position {
@@ -144,19 +144,19 @@ extension EditorDocument {
         try perform(.reparent(entity: id, parent: parent, after: sibling))
     }
 
-    /// Move a entidade uma posição entre os irmãos (`-1` sobe, `+1` desce). Nada acontece nas pontas.
+    /// Moves the entity one position among its siblings (`-1` up, `+1` down). No-op at the ends.
     public func nudge(_ id: String, by delta: Int) throws {
         guard let e = scene.entity(id) else { return }
         let sibs = scene.children(of: e.parent)
         guard let i = sibs.firstIndex(of: id) else { return }
         let target = i + delta
         guard target >= 0, target < sibs.count else { return }
-        // vira o `after` do irmão que ficará imediatamente antes
+        // becomes the `after` of the sibling that will sit immediately before it
         let without = sibs.filter { $0 != id }
         try perform(.reparent(entity: id, parent: e.parent, after: target == 0 ? nil : without[target - 1]))
     }
 
-    /// Renomeia (nome de exibição; o `id` não muda), garantindo unicidade entre irmãos.
+    /// Renames (the display name; the `id` is unchanged), keeping names unique among siblings.
     public func rename(_ id: String, to name: String) throws {
         guard let e = scene.entity(id) else { return }
         let unique = uniqueName(name, under: e.parent, excluding: id)

@@ -3,7 +3,7 @@
 import AVFoundation
 import os
 
-/// Som carregado: amostras mono em memória estável (a thread de áudio guarda só o ponteiro).
+/// A loaded sound: mono samples in stable memory (the audio thread only holds the pointer).
 public final class Sound: @unchecked Sendable {
     public let frameCount: Int
     public let sampleRate: Double
@@ -23,13 +23,13 @@ public final class Sound: @unchecked Sendable {
 
 public struct VoiceID: Hashable, Sendable { public let raw: UInt32 }
 
-/// Mixer de áudio (3.12, decisão do S9): `AVAudioSourceNode` com vozes em slots fixos e **buses**.
+/// Audio mixer: an `AVAudioSourceNode` with voices in fixed slots and **buses**.
 ///
-/// - Bus 0 é o **Master** (existe sempre); os outros são nomeados, com volume, mute e `send` para outro bus
-///   (o destino precisa ter índice **menor**, o que impede ciclos por construção).
-/// - `maxPolyphony` por fonte: ao passar do limite, a voz **mais antiga** da fonte é cortada (política do Godot).
-/// - `isPaused`: silêncio sem avançar as vozes (pausar o jogo pausa o áudio pausável).
-/// - Tempo real: sem alocação, sem retain/release, comandos por fila fixa com `try_lock` na thread de áudio.
+/// - Bus 0 is **Master** (always present); the others are named, with volume, mute and a `send` to another bus
+///   (the target must have a **lower** index, which rules out cycles by construction).
+/// - `maxPolyphony` per source: past the limit, the source's **oldest** voice is cut (Godot's policy).
+/// - `isPaused`: silence without advancing voices (pausing the game pauses pausable audio).
+/// - Real time: no allocation, no retain/release; commands go through a fixed queue taken with `try_lock` on the audio thread.
 public final class ForgeMixer: @unchecked Sendable {
     public static let maxVoices = 128
     public static let maxBuses = 16
@@ -69,13 +69,13 @@ public final class ForgeMixer: @unchecked Sendable {
     private var queueCount = 0
     private var nextID: UInt32 = 1
     private var droppedCommands = 0
-    private var busNames: [String] = [mainBusName]            // só a main
+    private var busNames: [String] = [mainBusName]            // main thread only
     private let voices = UnsafeMutablePointer<Voice>.allocate(capacity: maxVoices)
     private let buses = UnsafeMutablePointer<Bus>.allocate(capacity: maxBuses)
     private let local = UnsafeMutablePointer<Command>.allocate(capacity: queueCapacity)
-    private let scratch: UnsafeMutablePointer<Float>         // maxBuses × 2 canais × 4096 quadros
+    private let scratch: UnsafeMutablePointer<Float>         // maxBuses x 2 channels x 4096 frames
     static let scratchFrames = 4096
-    private var paused = false                               // só a thread de áudio
+    private var paused = false                               // audio thread only
     private var ageCounter: UInt32 = 0
     private var retained: [Sound] = []
     public private(set) var node: AVAudioSourceNode!
@@ -99,9 +99,9 @@ public final class ForgeMixer: @unchecked Sendable {
 
     deinit { queue.deallocate(); voices.deallocate(); buses.deallocate(); local.deallocate(); scratch.deallocate() }
 
-    // MARK: buses (main)
+    // MARK: buses (main thread)
 
-    /// Cria um bus (ou devolve o existente). `send` precisa existir antes (índice menor). `nil` se não couber.
+    /// Creates a bus (or returns the existing one). `send` must already exist (lower index). `nil` if there is no room.
     @discardableResult
     public func addBus(_ name: String, send: String = ForgeMixer.mainBusName, volume: Float = 1) -> Int? {
         lock.lock(); defer { lock.unlock() }
@@ -123,12 +123,12 @@ public final class ForgeMixer: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         if let i = busNames.firstIndex(of: name) { enqueue(Command(op: .busMute, bus: i, flag: muted)) }
     }
-    /// Pausa o áudio **pausável** (vozes tocadas com `pausable: true`); as outras seguem.
+    /// Pauses **pausable** audio (voices played with `pausable: true`); the others keep playing.
     public func setPaused(_ paused: Bool) { lock.lock(); enqueue(Command(op: .pause, flag: paused)); lock.unlock() }
 
-    // MARK: vozes (main)
+    // MARK: voices (main thread)
 
-    /// - `source`: identifica quem toca (um `AudioSource`); `maxPolyphony` conta só as vozes dessa fonte (0 = sem limite).
+    /// - `source`: identifies the player (an `AudioSource`); `maxPolyphony` counts only that source's voices (0 = unlimited).
     @discardableResult
     public func play(_ sound: Sound, bus: String = ForgeMixer.mainBusName, source: UInt32 = 0, maxPolyphony: Int = 0, gain: Float = 1,
                      pan: Float = 0, loop: Bool = false, delayFrames: Int = 0, pausable: Bool = true) -> VoiceID {
@@ -141,7 +141,7 @@ public final class ForgeMixer: @unchecked Sendable {
         return VoiceID(raw: id)
     }
 
-    /// Muda ganho e pan de uma voz que já toca (som posicional que acompanha a fonte e o ouvinte).
+    /// Changes gain and pan of a playing voice (positional sound following source and listener).
     public func setVoice(_ id: VoiceID, gain: Float, pan: Float) {
         lock.lock(); enqueue(Command(op: .voice, id: id.raw, gain: gain, pan: pan)); lock.unlock()
     }
@@ -150,14 +150,14 @@ public final class ForgeMixer: @unchecked Sendable {
     public func stopAll() { lock.lock(); enqueue(Command(op: .stopAll)); lock.unlock() }
     public var dropped: Int { lock.lock(); defer { lock.unlock() }; return droppedCommands }
 
-    private func enqueue(_ c: Command) {   // com o lock tomado
+    private func enqueue(_ c: Command) {   // lock held
         if queueCount == Self.queueCapacity { droppedCommands += 1; return }
         queue[queueCount] = c; queueCount += 1
     }
 
-    // MARK: thread de áudio
+    // MARK: audio thread
 
-    /// Pública para o teste chamar sem o motor; o `AVAudioSourceNode` chama a mesma função.
+    /// Public so tests can call it without the engine; the `AVAudioSourceNode` calls the same function.
     public func render(frames: Int, _ abl: UnsafeMutablePointer<AudioBufferList>) {
         let list = UnsafeMutableAudioBufferListPointer(abl)
         guard list.count >= 2, let lp = list[0].mData?.assumingMemoryBound(to: Float.self),
@@ -173,7 +173,7 @@ public final class ForgeMixer: @unchecked Sendable {
             let s = voices[v].samples!
             var pos = voices[v].position, delay = voices[v].delay
             let count = voices[v].count, loop = voices[v].loop
-            let a = (voices[v].pan + 1) * .pi / 4   // pan de igual potência
+            let a = (voices[v].pan + 1) * .pi / 4   // equal-power pan
             let gl = voices[v].gain * cos(a), gr = voices[v].gain * sin(a)
             let b = voices[v].bus
             let l = scratch + (b * 2) * Self.scratchFrames, r = l + Self.scratchFrames
@@ -189,7 +189,7 @@ public final class ForgeMixer: @unchecked Sendable {
             }
             voices[v].position = pos; voices[v].delay = delay
         }
-        // buses de trás para frente: cada um soma no destino (índice menor); o Master termina por último
+        // Buses back to front: each sums into its target (lower index); Master finishes last.
         for b in stride(from: Self.maxBuses - 1, through: 1, by: -1) where buses[b].active {
             let g: Float = buses[b].muted ? 0 : buses[b].volume
             let l = scratch + (b * 2) * Self.scratchFrames, r = l + Self.scratchFrames
@@ -205,7 +205,7 @@ public final class ForgeMixer: @unchecked Sendable {
 
     private func applyCommands() {
         var n = 0
-        if lock.lockIfAvailable() {   // sem bloquear: se a main está escrevendo, tenta no próximo bloco
+        if lock.lockIfAvailable() {   // never block: if the main thread is writing, try again next block
             n = queueCount
             if n > 0 { local.update(from: queue, count: n); queueCount = 0 }
             lock.unlock()
@@ -222,7 +222,7 @@ public final class ForgeMixer: @unchecked Sendable {
                     active += 1
                     if oldest < 0 || voices[v].age < voices[oldest].age { oldest = v }
                 }
-                if active >= c.maxPolyphony, oldest >= 0 { voices[oldest].samples = nil }   // corta a mais antiga
+                if active >= c.maxPolyphony, oldest >= 0 { voices[oldest].samples = nil }   // cut the oldest
             }
             guard let slot = (0..<Self.maxVoices).first(where: { voices[$0].samples == nil }) else { return }
             ageCounter &+= 1

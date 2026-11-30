@@ -2,14 +2,14 @@
 
 import Foundation
 
-/// Rasterizador de referência em CPU para `Quad`s alinhados aos pixels: um oráculo independente da GPU.
+/// CPU reference rasterizer for pixel-aligned `Quad`s: a GPU-independent oracle.
 ///
-/// Reproduz o estado de mistura do `QuadRenderer` (e do `BLEND_MODE_MIX` do Godot):
-/// `cor = src.rgb · src.a + dst.rgb · (1 − src.a)` e `alfa = src.a + dst.a · (1 − src.a)`, no espaço
-/// sRGB e sem pré-multiplicar a saída. O alvo é de 8 bits, então o destino é **quantizado depois de
-/// cada quad**, como na GPU (cada draw lê o que o anterior gravou).
+/// Reproduces `QuadRenderer`'s blend state (and Godot's `BLEND_MODE_MIX`):
+/// `color = src.rgb * src.a + dst.rgb * (1 - src.a)`, `alpha = src.a + dst.a * (1 - src.a)`, in sRGB
+/// with no output premultiplication. The target is 8-bit, so the destination is **quantized after
+/// each quad**, as on the GPU (each draw reads what the previous one wrote).
 ///
-/// Só vale para retângulos cujas bordas caem em coordenadas inteiras (cobertura exata de pixels).
+/// Only valid for rectangles whose edges fall on integer coordinates (exact pixel coverage).
 public enum QuadReference {
     public static func render(
         _ quads: [Quad], width: Int, height: Int,
@@ -40,7 +40,6 @@ public enum QuadReference {
         return RGBAImage(width: width, height: height, pixels: bytes)
     }
 
-    /// Arredonda para o valor mais próximo representável em 8 bits (unorm8).
     private static func quantize(_ c: SIMD4<Float>) -> SIMD4<Float> {
         let clamped = c.clamped(lowerBound: SIMD4(repeating: 0), upperBound: SIMD4(repeating: 1))
         return (clamped * 255).rounded(.toNearestOrEven) / 255

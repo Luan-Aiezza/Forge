@@ -2,17 +2,17 @@
 
 import Foundation
 
-/// Formato canônico de números: **a menor representação decimal que faz ida e volta exata** (a de
-/// `description` do Swift é exata e mínima), reescrita sem `.0`, sem `+` e sem zeros à esquerda no expoente,
-/// `-0` como `0`. Notação fixa para `10⁻⁴ ≤ |v| < 10¹⁵` e científica fora disso (limiares do `grisu2` do Godot).
+/// Canonical number format: **the shortest decimal representation that round-trips exactly** (Swift's
+/// `description` is exact and minimal), rewritten without `.0`, without `+` and without leading zeros in the
+/// exponent, `-0` as `0`. Fixed notation for `1e-4 <= |v| < 1e15` and scientific outside it (thresholds of Godot's `grisu2`).
 public enum NumberFormat {
-    public static let maxFixedExponent = 15      // `digits10` de double, como no Godot
+    public static let maxFixedExponent = 15      // double's `digits10`, as in Godot
     public static let minFixedExponent = -4
 
     public static func canonical(_ value: Double) -> String { format(value.isFinite, value == 0, value.sign == .minus, "\(value.magnitude)") }
     public static func canonical(_ value: Float) -> String { format(value.isFinite, value == 0, value.sign == .minus, "\(value.magnitude)") }
 
-    /// Nome de `description` → (dígitos sem zeros nas pontas, posição da vírgula decimal `n`): valor = 0,DIGITOS × 10ⁿ.
+    /// Splits a `description` into (digits without leading/trailing zeros, decimal point position `n`): value = 0.DIGITS x 10^n.
     static func decompose(_ description: String) -> (digits: String, point: Int) {
         var mantissa = Substring(description)
         var exponent = 0
@@ -29,8 +29,8 @@ public enum NumberFormat {
     }
 
     private static func format(_ finite: Bool, _ zero: Bool, _ negative: Bool, _ description: String) -> String {
-        precondition(finite, "NaN e infinito não são permitidos em arquivos (ADR 0002)")
-        if zero { return "0" }                       // `-0` vira `0`
+        precondition(finite, "NaN and infinity are not allowed in files")
+        if zero { return "0" }                       // `-0` becomes `0`
         let (digits, n) = decompose(description)
         return layout(digits: digits, point: n, negative: negative)
     }
@@ -53,11 +53,11 @@ public enum NumberFormat {
         return out
     }
 
-    /// Reescreve o texto de um número lido no formato canônico (`1.0` → `1`, `-0` → `0`, `1E+2` → `100`).
+    /// Rewrites the text of a number read in canonical format (`1.0` -> `1`, `-0` -> `0`, `1E+2` -> `100`).
     public static func canonical(text: String) -> String {
         if !text.contains(where: { ".eE".contains($0) }), let i = Int64(text) { return String(i) }
-        // Caminho rápido: até 15 dígitos significativos o texto **já é** a menor representação do double mais
-        // próximo (dois decimais distintos de ≤ 15 dígitos nunca caem no mesmo double), então basta reformatar.
+        // Fast path: up to 15 significant digits the text **already is** the shortest representation of the nearest
+        // double (two distinct decimals of <= 15 digits never land on the same double), so just reformat.
         let negative = text.hasPrefix("-")
         let (digits, point) = decompose(negative ? String(text.dropFirst()) : text)
         if digits.isEmpty { return "0" }
@@ -66,7 +66,7 @@ public enum NumberFormat {
         return canonical(d)
     }
 
-    /// Oráculo independente: o menor número de dígitos `p` tal que `%.{p-1}e` faz ida e volta, e esses dígitos.
+    /// Independent oracle: the smallest digit count `p` such that `%.{p-1}e` round-trips, and those digits.
     public static func shortestByBruteForce(_ value: Double) -> (digits: String, point: Int) {
         for p in 1...17 {
             let s = String(format: "%.\(p - 1)e", value.magnitude)

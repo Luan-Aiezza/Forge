@@ -15,17 +15,17 @@ import ForgeScene
 
     @Test func aBoxFallsAndRestsOnStaticGround() throws {
         var w = World()
-        _ = w.spawn(Transform(position: SIMD2(0, 100)), box(400, 20))                                  // chão: topo em y = 90
+        _ = w.spawn(Transform(position: SIMD2(0, 100)), box(400, 20))                                  // floor: top at y = 90
         let b = w.spawn(Transform(position: SIMD2(0, 0)), box(20, 20), dynamic())
         let p = PhysicsWorld()
         run(&w, p, seconds: 0.2)
         let early = try #require(w.get(Transform.self, for: b)).position.y
-        #expect(early > 5 && early < 40, "ainda caindo (y = \(early))")
+        #expect(early > 5 && early < 40, "still falling (y = \(early))")
         run(&w, p, seconds: 2)
         let y = try #require(w.get(Transform.self, for: b)).position.y
-        #expect(abs(y - 80) < 1.5, "repousa sobre o chão: centro em ≈ 80 (veio \(y))")
+        #expect(abs(y - 80) < 1.5, "rests on the floor: center at ≈ 80 (got \(y))")
         let t = try #require(w.get(Transform.self, for: b))
-        #expect(abs(t.position.x) < 0.5 && abs(t.rotation) < 0.01, "sem deriva nem giro")
+        #expect(abs(t.position.x) < 0.5 && abs(t.rotation) < 0.01, "no drift or spin")
         #expect(p.bodyCount == 2)
     }
 
@@ -44,7 +44,7 @@ import ForgeScene
                 if y > 83 { touched = true }
                 if touched { minY = min(minY, y) }
             }
-            return 85 - minY   // altura que subiu depois de tocar o chão (o chão fica em y ≈ 85 para a bola)
+            return 85 - minY   // height risen after touching the floor (the floor is at y ≈ 85 for the ball)
         }
         #expect(peakAfterBounce(0.9) > peakAfterBounce(0.1) + 10)
     }
@@ -53,21 +53,21 @@ import ForgeScene
         var w = World()
         _ = w.spawn(Transform(position: SIMD2(0, 100)), box(400, 20, layers: 2))
         let hits = w.spawn(Transform(position: SIMD2(-50, 0)), box(20, 20, mask: 2), dynamic())
-        let ghost = w.spawn(Transform(position: SIMD2(50, 0)), box(20, 20, mask: 4), dynamic())    // não enxerga a camada 2
+        let ghost = w.spawn(Transform(position: SIMD2(50, 0)), box(20, 20, mask: 4), dynamic())    // does not see layer 2
         run(&w, PhysicsWorld(), seconds: 2)
         #expect(abs(w.get(Transform.self, for: hits)!.position.y - 80) < 1.5)
-        #expect(w.get(Transform.self, for: ghost)!.position.y > 300, "atravessa o chão")
+        #expect(w.get(Transform.self, for: ghost)!.position.y > 300, "passes through the floor")
     }
 
     @Test func childBodiesWriteBackInTheParentsSpace() throws {
         var w = World()
         _ = w.spawn(Transform(position: SIMD2(0, 100)), box(400, 20))
-        let parent = w.spawn(Transform(position: SIMD2(50, 0)))   // sem escala nem rotação: só um deslocamento
+        let parent = w.spawn(Transform(position: SIMD2(50, 0)))   // no scale or rotation: just an offset
         let child = w.spawn(Transform(position: SIMD2(0, 0)), box(20, 20), dynamic())
         w.setParent(child, to: parent)
         run(&w, PhysicsWorld(), seconds: 2)
         let local = try #require(w.get(Transform.self, for: child)).position
-        #expect(abs(local.x) < 0.5 && abs(local.y - 80) < 1.5, "posição local = mundo − pai (\(local))")
+        #expect(abs(local.x) < 0.5 && abs(local.y - 80) < 1.5, "local position = world − parent (\(local))")
         let g = try #require(w.get(GlobalTransform.self, for: child)).matrix.origin
         #expect(abs(g.x - 50) < 0.5 && abs(g.y - 80) < 1.5)
     }
@@ -80,8 +80,8 @@ import ForgeScene
             run(&w, PhysicsWorld(), seconds: 3)
             return w.get(Transform.self, for: e)!.rotation
         }
-        #expect(abs(finalRotation(lock: false)) < 0.05, "livre: assenta de lado, fica plana")
-        #expect(abs(finalRotation(lock: true) - 0.4) < 0.01, "travada: continua com 0,4 rad")
+        #expect(abs(finalRotation(lock: false)) < 0.05, "free: settles on its side, ends up flat")
+        #expect(abs(finalRotation(lock: true) - 0.4) < 0.01, "locked: stays at 0.4 rad")
     }
 
     @Test func teleportResetsVelocityAndEditsRebuildTheBody() throws {
@@ -91,13 +91,13 @@ import ForgeScene
         run(&w, p, seconds: 0.5)
         let body = try #require(p.body(for: e))
         #expect(body.linearVelocity.y > 100)
-        w.insert(Transform(position: SIMD2(300, -500)), to: e)         // teleporte pelo editor/código
+        w.insert(Transform(position: SIMD2(300, -500)), to: e)         // teleport via editor/code
         p.step(&w, dt: 1.0 / 60)
-        #expect(abs(w.get(Transform.self, for: e)!.position.x - 300) < 0.01 && p.body(for: e)!.linearVelocity.y < 30, "velocidade zerada")
+        #expect(abs(w.get(Transform.self, for: e)!.position.x - 300) < 0.01 && p.body(for: e)!.linearVelocity.y < 30, "velocity zeroed")
         let before = p.body(for: e)!
-        w.insert(box(40, 40), to: e)                                      // editar o colisor
+        w.insert(box(40, 40), to: e)                                      // edit the collider
         p.step(&w, dt: 1.0 / 60)
-        #expect(p.body(for: e) !== before && p.bodyCount == 1, "corpo recriado com a forma nova")
+        #expect(p.body(for: e) !== before && p.bodyCount == 1, "body recreated with the new shape")
     }
 
     @Test func destroyedAndTriggerEntitiesLeaveTheSolver() throws {
@@ -106,7 +106,7 @@ import ForgeScene
         let sensor = w.spawn(Transform(position: SIMD2(0, 100)), box(400, 20, trigger: true))
         let p = PhysicsWorld()
         p.step(&w, dt: 1.0 / 60)
-        #expect(p.bodyCount == 1 && p.body(for: sensor) == nil, "trigger não vira corpo")
+        #expect(p.bodyCount == 1 && p.body(for: sensor) == nil, "trigger does not become a body")
         w.destroy(ground)
         p.step(&w, dt: 1.0 / 60)
         #expect(p.bodyCount == 0)
@@ -119,21 +119,21 @@ import ForgeScene
         let b = w.spawn(Transform(position: SIMD2(0, 80)), box(10, 10), dynamic())
         let p = PhysicsWorld()
         run(&w, p, seconds: 0.5)
-        for _ in 0..<60 {                                              // a plataforma sobe 30 px em 1 s
+        for _ in 0..<60 {                                              // the platform rises 30 px in 1 s
             var t = w.get(Transform.self, for: platform)!
             t.position.y -= 0.5
             w.insert(t, to: platform)
             p.step(&w, dt: 1.0 / 60)
         }
         let y = w.get(Transform.self, for: b)!.position.y
-        #expect(y < 62, "a caixa subiu junto (y = \(y))")
+        #expect(y < 62, "the box rose along (y = \(y))")
     }
 
     @Test func projectGravityChangesTheFall() throws {
         var w = World()
         let e = w.spawn(Transform(), box(10, 10), dynamic { $0.linearDamping = 0 })
         let p = PhysicsWorld()
-        p.gravity = SIMD2(500, 0)                                       // para a direita
+        p.gravity = SIMD2(500, 0)                                       // to the right
         run(&w, p, seconds: 0.5)
         let t = w.get(Transform.self, for: e)!
         #expect(t.position.x > 40 && abs(t.position.y) < 1)

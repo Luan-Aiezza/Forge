@@ -5,7 +5,7 @@ import SwiftUI
 import QuartzCore
 import ForgeDisplaySpike
 
-// S2: mede loop de exibição, resize e latência. Uso: DisplaySpike [--interactive] [--seconds N]
+// Measures the display loop, resize and latency. Usage: DisplaySpike [--interactive] [--seconds N]
 
 let arguments = CommandLine.arguments
 let interactive = arguments.contains("--interactive")
@@ -45,7 +45,7 @@ final class Harness {
             backing: .buffered, defer: false)
         let root = ZStack(alignment: .topLeading) {
             MetalSurface(host: host)
-            Text("S2 spike").foregroundStyle(.white).padding(8)
+            Text("Display spike").foregroundStyle(.white).padding(8)
         }
         window.contentView = NSHostingView(rootView: root)
         window.level = .floating
@@ -70,7 +70,7 @@ final class Harness {
             timers.append(t)
         }
         if scenario == .stall40 {
-            // Trava a main por 40 ms a cada 100 ms (alerta, layout pesado de SwiftUI, GC de um app hospedeiro).
+            // Blocks the main thread for 40 ms every 100 ms (alert, heavy SwiftUI layout, host app GC).
             let t = Timer(timeInterval: 0.1, repeats: true) { _ in busyWait(milliseconds: 40) }
             RunLoop.main.add(t, forMode: .common)
             timers.append(t)
@@ -89,7 +89,7 @@ final class Harness {
         host.stop()
         timers.forEach { $0.invalidate() }
         timers.removeAll()
-        try? await Task.sleep(for: .milliseconds(200))    // deixa os handlers de apresentação chegarem
+        try? await Task.sleep(for: .milliseconds(200))    // lets the presentation handlers arrive
         let snap = log.snapshot
         var summary = FrameAnalysis.summarize(records: snap.records, events: snap.events, nominalInterval: 1.0 / 60)
         summary.setFrameSizePerFrame = Double(host.setFrameSizeCalls - callsBefore) / Double(max(1, summary.frames))
@@ -104,23 +104,22 @@ func fmt(_ d: Distribution) -> String {
 
 @MainActor
 func runAll() async {
-    guard let harness = Harness() else { print("sem Metal"); return }
+    guard let harness = Harness() else { print("no Metal"); return }
     harness.coalesce = coalesceOption
     let screen = NSScreen.main
-    print("Tela: \(screen?.frame.size ?? .zero) @\(screen?.backingScaleFactor ?? 0)x, "
-          + "\(screen?.maximumFramesPerSecond ?? 0) Hz. Cada medida dura \(seconds) s.")
+    print("Screen: \(screen?.frame.size ?? .zero) @\(screen?.backingScaleFactor ?? 0)x, "
+          + "\(screen?.maximumFramesPerSecond ?? 0) Hz. Each measurement lasts \(seconds) s.")
     let w = harness.window
-    print("Janela: visível=\(w.isVisible) oclusão-visível=\(w.occlusionState.contains(.visible)) tela=\(w.screen?.localizedName ?? "nenhuma") ativo=\(NSApp.isActive)")
-    print("Colunas: média/p99/máx em ms. tick=intervalo do vsync; atraso=vsync→callback; lat=callback→tela; "
-          + "acq=espera nextDrawable; perd=vsyncs perdidos; esticados=quadros com textura≠view; "
-          + "resize=setFrameSize→quadro correto; sfs/q=setFrameSize por quadro")
-    print("config".padding(toLength: 16, withPad: " ", startingAt: 0) + "cenário".padding(toLength: 12, withPad: " ", startingAt: 0)
-          + "dr  quadros  apres extra perd  tick                 atraso               lat                  acq                  esticados  resize(ok/total)  resize lat           sfs/q")
+    print("Columns: mean/p99/max in ms. tick=vsync interval; delay=vsync→callback; lat=callback→screen;  "
+          + "acq=nextDrawable wait; drop=dropped vsyncs; stretched=frames with texture≠view;  "
+          + "resize=setFrameSize→correct frame; sfs/q=setFrameSize per frame")
+    print("config".padding(toLength: 16, withPad: " ", startingAt: 0) + "scenario".padding(toLength: 12, withPad: " ", startingAt: 0)
+          + "dr  frames  shown extra drop  tick                 delay                 lat                  acq                  stretched  resize(ok/total)  resize lat           sfs/q")
     let rows: [Scenario] = interactive ? [.idle] : Scenario.allCases
     for scenario in rows where onlyScenarios?.contains(scenario.rawValue) ?? true {
         for config in DisplayConfig.allCases where onlyConfigs?.contains(config.rawValue) ?? true {
             for drawables in drawableCounts {
-                if interactive { print("\n>>> \(config.rawValue): arraste a borda da janela por \(Int(seconds)) s <<<") }
+                if interactive { print("\n>>> \(config.rawValue): drag the window edge for \(Int(seconds)) s <<<") }
                 let s = await harness.run(config: config, scenario: scenario, drawables: drawables, duration: seconds)
                 let resize = s.resizeEvents == 0 ? "-" : "\(s.resizeMatched)/\(s.resizeEvents)"
                 print(config.rawValue.padding(toLength: 16, withPad: " ", startingAt: 0)
@@ -137,13 +136,13 @@ func runAll() async {
     }
 }
 
-/// CVDisplayLink só para comparar o jitter do callback (roda em thread própria, fora da main).
+/// CVDisplayLink only to compare callback jitter (runs on its own thread, off the main thread).
 func measureCVDisplayLink(seconds: Double) {
     final class Box: @unchecked Sendable { var times: [Double] = []; let lock = NSLock() }
     let box = Box()
     var link: CVDisplayLink?
     CVDisplayLinkCreateWithActiveCGDisplays(&link)
-    guard let link else { print("CVDisplayLink indisponível"); return }
+    guard let link else { print("CVDisplayLink unavailable"); return }
     let ptr = Unmanaged.passRetained(box).toOpaque()
     CVDisplayLinkSetOutputCallback(link, { _, _, out, _, _, ctx in
         let b = Unmanaged<Box>.fromOpaque(ctx!).takeUnretainedValue()
@@ -156,7 +155,7 @@ func measureCVDisplayLink(seconds: Double) {
     box.lock.lock(); let t = box.times; box.lock.unlock()
     let deltas = zip(t.dropFirst(), t).map { ($0 - $1) * 1000 }
     let d = Distribution(deltas)
-    print(String(format: "CVDisplayLink: %d callbacks, intervalo média/desvio/p99/máx = %.3f/%.3f/%.3f/%.3f ms, perdidos(>1,5 quadro) = %d",
+    print(String(format: "CVDisplayLink: %d callbacks, interval mean/stddev/p99/max = %.3f/%.3f/%.3f/%.3f ms, dropped(>1.5 frame) = %d",
                  t.count, d.mean, d.stdev, d.p99, d.max, deltas.filter { $0 > 25 }.count))
 }
 

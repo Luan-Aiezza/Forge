@@ -3,7 +3,7 @@
 import ForgeCore
 import ForgeJSON
 
-/// `FieldValue` ⇄ JSON do arquivo de cena (ADR 0009). O JSON não carrega o tipo: o registro diz qual é.
+/// `FieldValue` to/from scene-file JSON. The JSON does not carry the type; the registry supplies it.
 extension FieldValue {
     public var json: JSONValue {
         switch self {
@@ -18,7 +18,7 @@ extension FieldValue {
         }
     }
 
-    /// `nil` se o JSON não tem a forma do tipo. Inteiro vale como `float`; `Float` é lido direto do texto.
+    /// `nil` if the JSON does not have the shape of the type. An integer is accepted as `float`; `Float` is parsed directly from the text.
     public init?(json: JSONValue, as type: FieldType) {
         func floats(_ n: Int) -> [Float]? {
             guard case .array(let a) = json, a.count == n else { return nil }

@@ -3,25 +3,25 @@
 import ForgeCore
 import ForgeMath
 
-/// Transformação no espaço do mundo, derivada de `Transform` + hierarquia (3.1).
+/// World-space transform, derived from `Transform` + hierarchy.
 public struct GlobalTransform: Component, Equatable {
     public var matrix: Transform2D
     public init(_ m: Transform2D = .identity) { matrix = m }
 }
 
 extension Transform {
-    /// Matriz local: `T(posição) · R(rotação) · S(escala)`, como o `Transform2D(rot, scale, skew, pos)` do Godot.
+    /// Local matrix: `T(position) · R(rotation) · S(scale)`, like Godot's `Transform2D(rot, scale, skew, pos)`.
     public var matrix: Transform2D { Transform2D(rotation: rotation, scale: scale, skew: 0, position: position) }
 }
 
 public enum TransformSystem {
-    /// Recalcula `GlobalTransform` de toda entidade com `Transform`, pais antes dos filhos (pré-ordem).
-    /// Uma entidade **sem** `Transform` entre duas que têm é transparente: o filho herda do ancestral mais
-    /// próximo que tem `Transform`. Devolve quantas entidades foram atualizadas.
+    /// Recomputes `GlobalTransform` for every entity with a `Transform`, parents before children (pre-order).
+    /// An entity **without** `Transform` between two that have one is transparent: the child inherits from the
+    /// nearest ancestor that has a `Transform`. Returns how many entities were updated.
     @discardableResult
     public static func propagate(_ world: inout World) -> Int {
         var order = world.treeOrder()
-        // `treeOrder` só lista quem participa da hierarquia: entidades soltas entram no fim (global = local)
+        // `treeOrder` only lists entities in the hierarchy: loose entities go last (global = local)
         let listed = Set(order)
         world.forEachEntity { if !listed.contains($0) { order.append($0) } }
         var updated = 0
@@ -30,7 +30,7 @@ public enum TransformSystem {
             var cur = w.parent(of: e)
             while let p = cur {
                 if let g = cache[p] { return g }
-                cur = w.parent(of: p)   // sem Transform: transparente
+                cur = w.parent(of: p)   // no Transform: transparent
             }
             return .identity
         }

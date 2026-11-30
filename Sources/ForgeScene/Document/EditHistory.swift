@@ -2,8 +2,8 @@
 
 import Foundation
 
-/// Desfazer/refazer por documento. Arrastes se fundem: `setField` no mesmo alvo dentro da janela vira um
-/// passo só (o inverso guardado é o do primeiro; o "para frente" é o do último). Relógio injetável.
+/// Per-document undo/redo. Drags merge: `setField` on the same target within the window becomes a single
+/// step (the stored inverse is the first one's; the forward command is the last one's). The clock is injected via `now`.
 public struct EditHistory: Sendable {
     public struct Step: Sendable { public var forward: EditCommand; public var inverse: EditCommand; var time: Double }
 
@@ -39,16 +39,16 @@ public struct EditHistory: Sendable {
 
     public mutating func redo(on scene: inout SceneFile, registry: ComponentRegistry? = nil) throws {
         guard let step = redoStack.last else { return }
-        // `forward` do passo de refazer é o inverso do original; o comando original está em `inverse`
+        // The redo step's `forward` is the original's inverse; the original command is in `inverse`
         _ = try step.inverse.apply(to: &scene, registry: registry)
         redoStack.removeLast()
-        undoStack.append(Step(forward: step.inverse, inverse: step.forward, time: step.time - 1e9))   // não funde com o próximo
+        undoStack.append(Step(forward: step.inverse, inverse: step.forward, time: step.time - 1e9))   // Backdated so it never merges with the next edit
     }
 
-    /// `setField` no mesmo alvo funde; um `batch` só de `setField` (arraste de várias entidades) funde se tocar os mesmos alvos.
+    /// `setField` on the same target merges; a `batch` made only of `setField`s (multi-entity drag) merges if it touches the same targets.
     private static func mergeKey(_ c: EditCommand) -> String? {
         switch c {
-        // remover o campo ("restaurar padrão") é uma ação deliberada: nunca se funde com a edição anterior
+        // Removing the field ("reset to default") is deliberate: never merges with the previous edit
         case .setField(let e, let comp, let f, let v) where v != nil: return "\(e)\u{0}\(comp)\u{0}\(f)"
         case .batch(let list) where !list.isEmpty:
             var keys: [String] = []

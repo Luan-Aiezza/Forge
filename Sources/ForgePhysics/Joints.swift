@@ -3,12 +3,12 @@
 import ForgeMath
 import Foundation
 
-// Port das juntas do GodotPhysics2D (`modules/godot_physics_2d/godot_joints_2d.cpp`, baseado nas restrições do Chipmunk, © 2007 Scott
-// Lembcke, licença MIT — ver THIRD_PARTY_NOTICES.md): `PinJoint2D`, `GrooveJoint2D` e `DampedSpringJoint2D`.
+// Port of the GodotPhysics2D joints (`modules/godot_physics_2d/godot_joints_2d.cpp`, based on Chipmunk constraints, © 2007 Scott
+// Lembcke, MIT license — see LICENSE): `PinJoint2D`, `GrooveJoint2D` and `DampedSpringJoint2D`.
 
-/// Qualquer restrição resolvida pelo solver por ilha: contatos (`BodyPair`) e juntas.
+/// Any constraint resolved by the per-island solver: contacts (`BodyPair`) and joints.
 protocol SolverConstraint: AnyObject {
-    /// Corpos ligados (o solver une ilhas por eles).
+    /// Linked bodies (the solver merges islands through them).
     var involved: [CollisionObject] { get }
     func setup(step: Float) -> Bool
     func preSolve(step: Float) -> Bool
@@ -16,12 +16,12 @@ protocol SolverConstraint: AnyObject {
 }
 
 private func crossV(_ a: Vec2, _ b: Vec2) -> Float { a.x * b.y - a.y * b.x }
-private func perp(_ v: Vec2, _ s: Float) -> Vec2 { Vec2(s * v.y, -s * v.x) }   // `custom_cross` do Godot
+private func perp(_ v: Vec2, _ s: Float) -> Vec2 { Vec2(s * v.y, -s * v.x) }   // Godot's `custom_cross`
 
-/// Base: força e viés máximos, viés de correção (0 = o do espaço).
+/// Base: max force and bias, correction bias (0 = the space's).
 public class Joint2D {
     public var maxForce: Float = .greatestFiniteMagnitude
-    /// 0 = usa `settings.constraintBias` do espaço.
+    /// 0 = use the space's `settings.constraintBias`.
     public var bias: Float = 0
     public var maxBias: Float = .greatestFiniteMagnitude
     unowned let space: Space
@@ -47,7 +47,7 @@ private func relativeVelocity(_ a: CollisionObject, _ b: CollisionObject?, _ rA:
     return -sum
 }
 
-/// `GodotPinJoint2D`: prende um ponto dos dois corpos (ou de um corpo e do mundo), com maciez, limite angular e motor.
+/// `GodotPinJoint2D`: pins a point of two bodies (or of a body and the world), with softness, angular limit and motor.
 public final class PinJoint: Joint2D, SolverConstraint {
     let a: CollisionObject, b: CollisionObject?
     var anchorA: Vec2, anchorB: Vec2
@@ -56,7 +56,7 @@ public final class PinJoint: Joint2D, SolverConstraint {
     public var angularLimitLower: Float = 0, angularLimitUpper: Float = 0
     public var motorEnabled = false
     public var motorTargetVelocity: Float = 0
-    private var m0 = Vec2.zero, m1 = Vec2.zero   // colunas de M = K⁻¹
+    private var m0 = Vec2.zero, m1 = Vec2.zero   // columns of M = K⁻¹
     private var rA = Vec2.zero, rB = Vec2.zero
     private var biasVec = Vec2.zero, p = Vec2.zero
     private var jnMax: Float = 0, iSum: Float = 0, biasVelocity: Float = 0, jAcc: Float = 0
@@ -139,7 +139,7 @@ public final class PinJoint: Joint2D, SolverConstraint {
                 jAcc = min(max(jOld + j, -jMax), jMax)
             }
             j = jAcc - jOld
-            a.angularVelocity += a.invInertia * (-j * a.invInertia)   // `apply_torque_impulse(−j · inv_inertia)` (o Godot aplica inv_inertia duas vezes)
+            a.angularVelocity += a.invInertia * (-j * a.invInertia)   // `apply_torque_impulse(−j · inv_inertia)` (Godot applies inv_inertia twice)
             b.angularVelocity += b.invInertia * (j * b.invInertia)
         }
         let rhs = biasVec - relVel - Vec2(softness, softness) * p
@@ -150,7 +150,7 @@ public final class PinJoint: Joint2D, SolverConstraint {
     }
 }
 
-/// `GodotDampedSpringJoint2D`: mola amortecida entre dois pontos.
+/// `GodotDampedSpringJoint2D`: damped spring between two points.
 public final class DampedSpringJoint: Joint2D, SolverConstraint {
     let a: CollisionObject, b: CollisionObject
     let anchorA: Vec2, anchorB: Vec2
@@ -201,7 +201,7 @@ public final class DampedSpringJoint: Joint2D, SolverConstraint {
     }
 }
 
-/// `GodotGrooveJoint2D`: o corpo B desliza pelo trilho (dois pontos) do corpo A.
+/// `GodotGrooveJoint2D`: body B slides along the groove (two points) of body A.
 public final class GrooveJoint: Joint2D, SolverConstraint {
     let a: CollisionObject, b: CollisionObject
     let groove1: Vec2, groove2: Vec2, anchorB: Vec2
@@ -236,7 +236,7 @@ public final class GrooveJoint: Joint2D, SolverConstraint {
             clamp = 0
             rA = ((-n.orthogonal * -td) + n * d) - a.transform.origin
         }
-        // tensor de massa
+        // mass tensor
         let mSum = a.invMass + b.invMass
         var k11 = mSum, k12: Float = 0, k21: Float = 0, k22 = mSum
         let r1 = rA - a.centerOfMass, r2 = rB - b.centerOfMass

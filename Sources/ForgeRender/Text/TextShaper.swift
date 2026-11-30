@@ -6,12 +6,12 @@ import Foundation
 
 public struct ShapedGlyph {
     public var glyph: CGGlyph
-    /// Posição da origem do glifo (X para a direita, Y para cima), em pixels.
+    /// Glyph origin position (X right, Y up), in pixels.
     public var x: Double
     public var y: Double
-    /// Índice (UTF-16) do primeiro caractere do cluster, para cursor e seleção.
+    /// (UTF-16) index of the cluster's first character, for cursor and selection.
     public var stringIndex: Int
-    /// Fonte do trecho: pode ser diferente da pedida (fallback, p. ex. emoji).
+    /// Font of the run: may differ from the requested one (fallback, e.g. emoji).
     public var font: CTFont
 }
 

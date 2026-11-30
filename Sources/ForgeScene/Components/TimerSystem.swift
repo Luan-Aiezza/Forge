@@ -3,8 +3,8 @@
 import ForgeCore
 
 public enum TimerSystem {
-    /// Avança todos os `timer`: aplica `autostart` uma vez, levanta `timedOut` por um passo ao chegar a zero e recomeça se não for `oneShot`.
-    /// Chamar uma vez por passo fixo, com o `dt` do passo.
+    /// Advances every `timer`: applies `autostart` once, raises `timedOut` for one step on reaching zero and restarts unless `oneShot`.
+    /// Call once per fixed step with the step's `dt`.
     public static func update(_ world: inout World, dt: Double) {
         var changed: [(Entity, CountdownTimer)] = []
         world.forEach(CountdownTimer.self) { e, t in
@@ -24,7 +24,7 @@ public enum TimerSystem {
         for (e, t) in changed { world.insert(t, to: e) }
     }
 
-    /// `Timer.start()` (com tempo opcional) e `stop()`.
+    /// `Timer.start()` (with optional time) and `stop()`.
     public static func start(_ e: Entity, in world: inout World, waitTime: Float? = nil) {
         guard var t = world.get(CountdownTimer.self, for: e) else { return }
         if let w = waitTime, w > 0 { t.waitTime = w }

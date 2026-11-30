@@ -1,9 +1,0 @@
-Copyright © 2026 Luan Aiezza.
-
-Este projeto (Forge) é de autoria de Luan Aiezza. Todos os arquivos de código-fonte levam o aviso de copyright no cabeçalho.
-A licença de uso e distribuição ainda não foi definida (etapa 0B.2 do plano); até lá, nenhuma licença é concedida a terceiros além
-do que a lei permite.
-
-Material de terceiros: o Forge **não** inclui código do Godot — ele foi usado como referência de comportamento (licença MIT do Godot).
-Quando um trecho for portado do Godot (por exemplo, partes de `core/math`, da física 2D ou da triangulação), a atribuição e o aviso de
-copyright do Godot precisam acompanhar esse trecho: ver `THIRD_PARTY_NOTICES.md`.

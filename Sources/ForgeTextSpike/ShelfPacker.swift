@@ -1,7 +1,7 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Port de `ShelfPackTexture::pack_rect` do Godot (`text_server_adv.h:160-221`): prateleiras de altura fixa,
-/// a primeira de mesma altura serve; senão a de menor desperdício; senão abre uma prateleira nova.
+/// Port of Godot's `ShelfPackTexture::pack_rect`: fixed-height shelves,
+/// the first with matching height wins; otherwise the one with least waste; otherwise opens a new shelf.
 public struct ShelfPacker {
     private struct Shelf { var x = 0, y = 0, w = 0, h = 0 }
 
@@ -14,7 +14,7 @@ public struct ShelfPacker {
     public var usedArea: Int { shelves.reduce(0) { $0 + $1.x * $1.h } }
     public var shelfCount: Int { shelves.count }
 
-    /// Devolve a origem do retângulo `w × h`, ou `nil` se não couber.
+    /// Returns the origin of the `w × h` rectangle, or `nil` if it does not fit.
     public mutating func pack(width w: Int, height h: Int) -> (x: Int, y: Int)? {
         var y = 0
         var bestIndex: Int?

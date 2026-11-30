@@ -3,7 +3,7 @@
 import Testing
 @testable import ForgeCore
 
-/// Registra a ordem em que as peças do quadro rodam.
+/// Records the order in which the frame's pieces run.
 final class Recorder: @unchecked Sendable {
     var events: [String] = []
 }
@@ -35,7 +35,7 @@ struct Flag: Component { var value: Int }
         let rec = Recorder()
         var sim = makeSimulation(rec)
         sim.step(frames: 1)
-        // A física simula DEPOIS do código do jogo; a troca de cena fica entre main e late do update.
+        // Physics simulates AFTER game code; the scene change sits between update's main and late.
         #expect(rec.events == [
             "prepare", "fixed.main", "fixed.late", "physics",
             "update.main", "scene", "update.late",
@@ -46,7 +46,7 @@ struct Flag: Component { var value: Int }
         let rec = Recorder()
         var sim = makeSimulation(rec)
         sim.clock = FixedStepClock()
-        for _ in 0..<40 { sim.advance(realDelta: 1.0 / 30) }   // aquece o regularizador: 2 passos/quadro
+        for _ in 0..<40 { sim.advance(realDelta: 1.0 / 30) }   // warm up the regularizer: 2 steps/frame
         rec.events.removeAll()
         let frame = sim.advance(realDelta: 1.0 / 30)
         #expect(frame.physicsSteps == 2)
@@ -79,9 +79,9 @@ struct Flag: Component { var value: Int }
         rec.events.removeAll()
         sim.isPaused = true
         sim.step(frames: 1)
-        // Um sistema `always` continua rodando, mas o servidor de física não simula: pausa vale para todos.
+        // An `always` system keeps running, but the physics server does not simulate: pause applies to everyone.
         #expect(rec.events == ["always", "whenPaused"])
-        #expect(sim.physicsFrames == 2)   // os passos fixos continuam a acontecer
+        #expect(sim.physicsFrames == 2)   // fixed steps keep happening
     }
 
     @Test func timeScaleChangesDtButNotTheNumberOfFixedSteps() {
@@ -123,7 +123,7 @@ struct Flag: Component { var value: Int }
         sim.updateSchedule.add(Killer(target: victim), stage: .main)
         sim.updateSchedule.add(Observer(target: victim, recorder: rec), stage: .late)
         sim.step(frames: 1)
-        // O pedido de `destroy` foi feito em `main`, mas o sistema `late` (timers/tweens) ainda a vê viva.
+        // The `destroy` request was made in `main`, but the `late` system (timers/tweens) still sees it alive.
         #expect(rec.events == ["alive"])
         #expect(!sim.world.isAlive(victim))
     }
@@ -184,7 +184,7 @@ struct Flag: Component { var value: Int }
         let before = sim.physicsFrames
         let frame = sim.advance(realDelta: 1.0)
         #expect(sim.physicsFrames - before == 8)
-        // O render recebe o passo sem desconto (como `Main::iteration`); `update` recebe o reduzido.
+        // Rendering receives the step without the discard adjustment (like `Main::iteration`); `update` gets the reduced one.
         #expect(sim.renderStep == frame.rawProcessStep)
         #expect(frame.processStep < frame.rawProcessStep)
     }

@@ -36,17 +36,17 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
 
     @Test func justPressedStampsUpdateOfTheFlushAndTheNextFixedStep() {
         var s = state()
-        // Quadro 5 terminou 4 passos fixos (physicsFrames = 4); flush no início do update 5.
+        // Frame 5 finished 4 fixed steps (physicsFrames = 4); flush at the start of update 5.
         s.flush([key(.space, true)], at: .beforeUpdate(completedPhysicsFrames: 4, processFrame: 5))
         #expect(s.justPressed("jump", .update(frame: 5)))
         #expect(!s.justPressed("jump", .update(frame: 6)) && !s.justPressed("jump", .update(frame: 4)))
-        #expect(s.justPressed("jump", .fixedUpdate(frame: 5)))          // primeiro passo do quadro 6
+        #expect(s.justPressed("jump", .fixedUpdate(frame: 5)))          // first step of frame 6
         #expect(!s.justPressed("jump", .fixedUpdate(frame: 4)) && !s.justPressed("jump", .fixedUpdate(frame: 6)))
     }
 
     @Test func agileFlushBeforeAFixedStepReactsInThatVeryStep() {
         var s = state()
-        // Passo fixo 7 acabou de começar (physicsFrames já = 7); 6 quadros de processo completos.
+        // Fixed step 7 just started (physicsFrames already = 7); 6 process frames complete.
         s.flush([key(.space, true)], at: .beforeFixedStep(physicsFrame: 7, completedProcessFrames: 6))
         #expect(s.justPressed("jump", .fixedUpdate(frame: 7)) && s.justPressed("jump", .update(frame: 7)))
     }
@@ -75,9 +75,9 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
         s.flush([.gamepadAxis(device: 0, axis: .leftX, value: 0.15)], at: at)
         #expect(!s.isPressed("right") && s.strength("right") == 0 && abs(s.rawStrength("right") - 0.15) < 1e-6)
         s.flush([.gamepadAxis(device: 0, axis: .leftX, value: 0.2)], at: at)
-        #expect(s.isPressed("right") && s.strength("right") == 0)             // exatamente no limite: pressionada, força 0
+        #expect(s.isPressed("right") && s.strength("right") == 0)             // exactly at the limit: pressed, strength 0
         s.flush([.gamepadAxis(device: 0, axis: .leftX, value: 0.6)], at: at)
-        #expect(abs(s.strength("right") - 0.5) < 1e-6)                        // (0,6 − 0,2) / 0,8
+        #expect(abs(s.strength("right") - 0.5) < 1e-6)                        // (0.6 - 0.2) / 0.8
         s.flush([.gamepadAxis(device: 0, axis: .leftX, value: 1)], at: at)
         #expect(s.strength("right") == 1)
         s.flush([.gamepadAxis(device: 0, axis: .leftX, value: -0.6)], at: at)
@@ -94,7 +94,7 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
         #expect(!s.hasFocus && s.physicalKeysDown.isEmpty && s.mouseButtonsDown.isEmpty && s.gamepadAxes.isEmpty)
         #expect(!s.isPressed("right") && !s.isPressed("jump") && s.releasedByFocusLoss == 2)
         #expect(s.justReleased("jump", .update(frame: 4)) && s.justReleased("jump", .fixedUpdate(frame: 4)))
-        // Voltar ao foco não ressuscita nada: a tecla que continua apertada só conta no próximo keyDown.
+        // Regaining focus resurrects nothing: a key that is still held only counts on the next keyDown.
         s.flush([.focus(true)], at: .beforeUpdate(completedPhysicsFrames: 3, processFrame: 5))
         #expect(s.hasFocus && !s.isPressed("jump"))
     }
@@ -135,7 +135,7 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
     }
 }
 
-/// O contrato de carimbos com a `Simulation` real (ForgeCore) e o relógio de passo fixo de verdade.
+/// The stamp contract against the real `Simulation` (ForgeCore) and the real fixed-step clock.
 @Suite struct InputWithSimulationTests {
     private final class Probe: @unchecked Sendable {
         var input = InputState()
@@ -150,7 +150,7 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
         var fixedFrames: [UInt64] = []
     }
 
-    /// Passo fixo: opcionalmente descarrega o input (agile), depois lê.
+    /// Fixed step: optionally flushes input (agile), then reads.
     private struct FixedSystem: System {
         let probe: Probe
         mutating func update(_ world: inout World, _ context: inout SystemContext) {
@@ -165,7 +165,7 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
         }
     }
 
-    /// Update: descarrega o input primeiro (prioridade menor), depois lê.
+    /// Update: flushes input first (lower priority), then reads.
     private struct UpdateFlush: System {
         let probe: Probe
         mutating func update(_ world: inout World, _ context: inout SystemContext) {
@@ -197,9 +197,9 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
     @Test func nonAgileFlushSeesThePressInTheUpdateOfThatFrameAndTheNextFixedStep() {
         var (sim, probe) = make(agile: false)
         sim.step(frames: 2)
-        probe.buffer.push(key(.space, true))           // chegou entre os quadros 2 e 3
+        probe.buffer.push(key(.space, true))           // arrived between frames 2 and 3
         sim.step(frames: 3)
-        // Quadro 3: o passo fixo roda ANTES do flush (não vê); o update vê. O passo fixo 4 é o primeiro que vê.
+        // Frame 3: the fixed step runs BEFORE the flush (does not see it); update does. Fixed step 4 is the first that sees it.
         #expect(probe.updateJustPressed == [3])
         #expect(probe.fixedJustPressed == [4])
     }
@@ -228,8 +228,8 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
         let t = sim.clock.physicsStep
         _ = sim.advance(realDelta: t)
         probe.buffer.push(key(.space, true))
-        _ = sim.advance(realDelta: t)                   // quadro normal: o flush acontece aqui, no update
-        // Agora quadros lentos até aparecer um com 2 ou mais passos (o relógio regulariza, então cresce aos poucos).
+        _ = sim.advance(realDelta: t)                   // normal frame: the flush happens here, in update
+        // Now slow frames until one has 2 or more steps (the clock regularizes, so it grows gradually).
         var multi: [UInt64] = []
         var multiplier = 1.5
         while multi.count < 2, multiplier < 12 {
@@ -238,8 +238,8 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
             multi = Array(probe.fixedFrames[before...])
             multiplier += 0.5
         }
-        #expect(multi.count >= 2, "nenhum quadro com 2 passos: \(probe.fixedFrames)")
-        // `justPressed` de física aconteceu exatamente uma vez, no primeiro passo depois do flush.
+        #expect(multi.count >= 2, "no frame with 2 steps: \(probe.fixedFrames)")
+        // Physics `justPressed` happened exactly once, on the first step after the flush.
         #expect(probe.fixedJustPressed.count == 1)
         #expect(probe.fixedJustPressed.first.map { probe.fixedFrames.contains($0) } == true)
     }
@@ -251,7 +251,7 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
             var presses = 0
             var down = false
             for frame in 0..<200 {
-                // No máximo um evento por quadro, para que cada carimbo seja inequívoco.
+                // At most one event per frame, so each stamp is unambiguous.
                 if frame % 3 == 0 {
                     probe.buffer.push(key(.space, !down))
                     if !down { presses += 1 }
@@ -265,7 +265,7 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
             #expect(probe.fixedJustPressed.count <= presses)
             #expect(Set(probe.fixedJustPressed).count == probe.fixedJustPressed.count)
             #expect(probe.fixedJustPressed.allSatisfy { probe.fixedFrames.contains($0) })
-            // Cada pressão que teve um passo fixo depois dela produziu um só `justPressed` de física.
+            // Each press that had a fixed step after it produced exactly one physics `justPressed`.
             #expect(probe.fixedJustPressed.count >= presses - 2)
         }
     }

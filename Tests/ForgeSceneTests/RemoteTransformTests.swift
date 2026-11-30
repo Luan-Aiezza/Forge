@@ -12,14 +12,14 @@ import ForgeMath
         var r = RemoteTransform()
         let source = w.spawn(Transform(position: SIMD2(10, 0)), r)
         w.setParent(source, to: holder)
-        let shifted = w.spawn(Transform(position: SIMD2(1000, 1000)))   // pai do alvo, em outro lugar
+        let shifted = w.spawn(Transform(position: SIMD2(1000, 1000)))   // target's parent, elsewhere
         let target = w.spawn(Transform())
         w.setParent(target, to: shifted)
         r.target = target
         w.insert(r, to: source)
         TransformSystem.propagate(&w)
         RemoteTransformSystem.update(&w)
-        #expect(w.get(Transform.self, for: target)?.position == SIMD2<Float>(110 - 1000, 50 - 1000), "posição global (110, 50) em espaço local do pai")
+        #expect(w.get(Transform.self, for: target)?.position == SIMD2<Float>(110 - 1000, 50 - 1000), "global position (110, 50) in the parent's local space")
         TransformSystem.propagate(&w)
         #expect(w.get(GlobalTransform.self, for: target)?.matrix.origin == SIMD2(110, 50))
     }
@@ -50,16 +50,16 @@ import ForgeMath
         TransformSystem.propagate(&w)
         CameraSystem.update(&w, dt: 1.0 / 60)
         let first = try #require(w.get(Camera.self, for: e)).smoothed.x
-        #expect(first > 0 && first < 100, "anda uma fração do caminho (\(first))")
+        #expect(first > 0 && first < 100, "moves a fraction of the way (\(first))")
         for _ in 0..<600 { CameraSystem.update(&w, dt: 1.0 / 60) }
         #expect(abs(try #require(w.get(Camera.self, for: e)).smoothed.x - 100) < 0.5)
-        // limites: vista 200×100 dentro de [0, 400] × [0, 300]
+        // limits: 200×100 view inside [0, 400] × [0, 300]
         var c = Camera(); c.limitEnabled = true; c.limitLeft = 0; c.limitTop = 0; c.limitRight = 400; c.limitBottom = 300
         #expect(CameraSystem.center(of: c, position: SIMD2(-50, 500), viewport: SIMD2(200, 100)) == SIMD2(100, 250))
         #expect(CameraSystem.center(of: c, position: SIMD2(200, 150), viewport: SIMD2(200, 100)) == SIMD2(200, 150))
-        c.limitRight = 150   // área menor que a vista: centraliza
+        c.limitRight = 150   // area smaller than the view: centers
         #expect(CameraSystem.center(of: c, position: SIMD2(0, 150), viewport: SIMD2(200, 100)).x == 75)
-        c.zoom = 2   // com zoom 2 a vista cobre metade do mundo
+        c.zoom = 2   // at zoom 2 the view covers half the world
         c.limitRight = 400
         #expect(CameraSystem.center(of: c, position: SIMD2(0, 150), viewport: SIMD2(200, 100)).x == 50)
     }
@@ -78,8 +78,8 @@ import ForgeMath
         UISystem.layout(&w)
         #expect(w.get(Transform.self, for: small)?.position == SIMD2(50, 20) && w.get(UIContainer.self, for: center)?.size == SIMD2(100, 40))
         #expect(w.get(Transform.self, for: items[0])?.position == SIMD2(20, 10))
-        #expect(w.get(Transform.self, for: items[1])?.position == SIMD2(70, 10), "40 + 10 + 40 = 90 ≤ 100: cabe na 1ª linha")
-        #expect(w.get(Transform.self, for: items[2])?.position == SIMD2<Float>(20, 20 + 10 + 15), "o terceiro quebra para a linha de baixo")
+        #expect(w.get(Transform.self, for: items[1])?.position == SIMD2(70, 10), "40 + 10 + 40 = 90 ≤ 100: fits on the 1st row")
+        #expect(w.get(Transform.self, for: items[2])?.position == SIMD2<Float>(20, 20 + 10 + 15), "the third wraps to the next row")
         #expect(w.get(UIContainer.self, for: flow)?.size == SIMD2(90, 60))
     }
 }

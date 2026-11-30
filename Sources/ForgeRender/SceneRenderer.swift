@@ -7,29 +7,29 @@ import ForgeMath
 import ForgeScene
 import Metal
 
-/// Pixels RGBA8 com alfa reto (ADR 0013).
+/// RGBA8 pixels with straight alpha.
 public struct TextureData: Sendable {
     public var width: Int, height: Int, rgba: [UInt8]
     public init(width: Int, height: Int, rgba: [UInt8]) { self.width = width; self.height = height; self.rgba = rgba }
-    /// Cor sólida (útil em testes e como textura de reserva).
+    /// Solid color (useful in tests and as a fallback texture).
     public static func solid(_ c: SIMD4<UInt8>, width: Int = 1, height: Int = 1) -> TextureData {
         TextureData(width: width, height: height, rgba: (0..<width * height).flatMap { _ in [c.x, c.y, c.z, c.w] })
     }
 }
 
-/// Renderiza um `World` (3.5 + 3.7): `Sprite` + `GlobalTransform` → instâncias de 128 bytes ordenadas por
-/// (camada, z, ordem da árvore) → batches → Metal. A câmera vem do componente `Camera` marcado `current`.
+/// Renders a `World`: `Sprite` + `GlobalTransform` to 128-byte instances sorted by
+/// (layer, z, tree order), then batches, then Metal. The camera comes from the `Camera` component marked `current`.
 public final class SceneRenderer { // swiftlint:disable:this type_body_length
     public struct Stats: Sendable, Equatable {
         public var sprites = 0, drawCalls = 0, culled = 0, missingTextures = 0
     }
 
     public let sprites: SpriteRenderer
-    /// Carrega o asset quando ele ainda não foi registrado (arquivo, catálogo…). `nil` = ausente.
+    /// Loads the asset when it has not been registered yet (file, catalog...). `nil` = missing.
     public var loader: ((AssetRef) -> TextureData?)?
-    /// Texto MSL de um asset de shader; `nil` = ausente.
+    /// MSL text of a shader asset; `nil` = missing.
     public var shaderLoader: ((AssetRef) -> String?)?
-    /// Erros de compilação/carga por caminho de shader (o sprite usa o shader padrão enquanto isso).
+    /// Compile/load errors per shader path (the sprite uses the default shader meanwhile).
     public private(set) var shaderErrors: [String: String] = [:]
     private var materialIDs: [String: Int] = [:]
     private var textureIDs: [String: Int] = [:]
@@ -37,15 +37,25 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
     private var sorter = SpriteSorter()
     lazy var text = TextPainter(device: sprites.device)
     public let particles = ParticleSystem()
-    /// Desenho de depuração do quadro (esvazie com `debug.clear()` quando quiser; fica por cima de tudo).
+    /// Per-frame debug drawing (clear it with `debug.clear()` when you want; drawn on top of everything).
     public let debug = DebugDraw()
-    private let shapeBuilder = ShapeBuilder()
+    let shapeBuilder = ShapeBuilder()
     var white: Int?
     private var grids: [Entity: (data: String, grid: TilemapGrid?)] = [:]
+    var groupTextures: [Entity: MTLTexture] = [:]
+    var groupTextureIDs: [Entity: Int] = [:]
+    var groupCommandQueue: MTLCommandQueue?
+    var meshCache: [String: [[MeshData.Vertex]]?] = [:]
+    /// Plays `videoPlayer` entities; set `video.resolver` to point at the folder that holds the video files.
+    public lazy var video = VideoSystem(sprites: sprites)
+    private var backBuffer: MTLTexture?
+    private var backBufferID: Int?
+    /// True while an enabled `backBufferCopy` exists: the host should call `captureBackBuffer` after each frame.
+    public private(set) var wantsBackBuffer = false
 
     public init(device: MTLDevice) throws { sprites = try SpriteRenderer(device: device) }
 
-    /// Registra a textura de um caminho de asset (substitui o carregamento por `loader`).
+    /// Registers the texture for an asset path (overrides loading through `loader`).
     @discardableResult
     public func register(_ path: String, _ data: TextureData) -> Int {
         let id = sprites.makeTexture(width: data.width, height: data.height, rgba: data.rgba)
@@ -53,7 +63,7 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
         return id
     }
 
-    /// Magenta 2×2 para asset ausente (como o "checker" de textura faltando nos motores).
+    /// 2x2 magenta for a missing asset (like the missing-texture checker in engines).
     private func missingTexture() -> Int {
         if let f = fallback { return f }
         let m = TextureData(width: 1, height: 1, rgba: [255, 0, 255, 255])
@@ -61,14 +71,19 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
         return fallback!
     }
 
-    /// Camada de desenho das luzes (acima de tudo da cena, abaixo da depuração).
+    /// Draw layer of the lights (above the whole scene, below debug drawing).
     static let lightLayer = Int32(900_000)
     private var glow: Int?
-    /// Do último quadro: janela (pixels) → canvas lógico, e canvas → mundo (para o ponteiro da UI).
+    /// From the last frame: window (pixels) to logical canvas, and canvas to world (for the UI pointer).
     public private(set) var pointerMapping: (windowToCanvas: Transform2D, canvasToWorld: Transform2D) = (.identity, .identity)
 
     func textureID(_ ref: AssetRef, _ stats: inout Stats) -> Int {
-        if ref.path == "builtin:white" {   // textura embutida: 1×1 branca, para retângulos de cor
+        if ref.path == "builtin:backbuffer" {   // previous frame (a plain white 1x1 until the first capture)
+            if let id = backBufferID { return id }
+            if white == nil { white = sprites.makeTexture(width: 1, height: 1, rgba: [255, 255, 255, 255]) }
+            return white!
+        }
+        if ref.path == "builtin:white" {   // built-in texture: 1x1 white, for color rectangles
             if white == nil { white = sprites.makeTexture(width: 1, height: 1, rgba: [255, 255, 255, 255]) }
             return white!
         }
@@ -78,48 +93,58 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
         return missingTexture()
     }
 
-    /// Material do usuário para o caminho; 0 (padrão) se vazio, ausente ou com erro (registrado em `shaderErrors`).
+    /// User material for the path; 0 (default) if empty, missing or failed (recorded in `shaderErrors`).
     private func materialID(_ ref: AssetRef) -> Int {
         guard !ref.isNone else { return 0 }
         if let id = materialIDs[ref.path] { return id }
         guard shaderErrors[ref.path] == nil else { return 0 }
-        guard let source = shaderLoader?(ref) else { shaderErrors[ref.path] = "shader não encontrado"; return 0 }
+        guard let source = shaderLoader?(ref) else { shaderErrors[ref.path] = "shader not found"; return 0 }
         switch sprites.makeMaterial(source: source) {
         case .success(let id): materialIDs[ref.path] = id; return id
         case .failure(let e): shaderErrors[ref.path] = e.description; return 0
         }
     }
 
-    /// Câmera atual do mundo (ou `nil`): centro, zoom e rotação.
-    public static func currentCamera(in world: World, viewport: SIMD2<Float>) -> Camera2DView? {
+    /// Current camera of the world (or `nil`): center, zoom and rotation.
+    public static func currentCamera(in world: World, viewport: SIMD2<Float>, allowed: Set<Entity>? = nil) -> Camera2DView? {
         var found: Camera2DView?
-        // câmera sem `Transform` fica na origem do mundo
+        // a camera without `Transform` sits at the world origin
         world.forEach(Camera.self) { e, cam in
-            guard found == nil, cam.current else { return }
+            guard found == nil, cam.current, allowed?.contains(e) ?? true else { return }
             let m = world.get(GlobalTransform.self, for: e)?.matrix ?? .identity
             found = Camera2DView(center: CameraSystem.center(of: cam, position: m.origin, viewport: viewport), zoom: SIMD2(cam.zoom, cam.zoom), rotation: m.rotation, viewportSize: viewport)
         }
         return found
     }
 
-    /// Codifica o quadro. Sem câmera `current`, o mundo aparece com a origem no canto superior esquerdo.
+    /// Encodes the frame. Without a `current` camera, the world appears with its origin at the top-left corner.
     @discardableResult
-    public func encode( // swiftlint:disable:this cyclomatic_complexity function_body_length
+    public func encode(
         world: inout World, viewport: (width: Int, height: Int), stretch: StretchPolicy? = nil, into encoder: MTLRenderCommandEncoder
     ) -> Stats {
+        encode(world: &world, viewport: viewport, stretch: stretch, into: encoder, scope: nil, scopeRoot: nil)
+    }
+
+    // swiftlint:disable:next cyclomatic_complexity function_body_length function_parameter_count
+    func encode(
+        world: inout World, viewport: (width: Int, height: Int), stretch: StretchPolicy?, into encoder: MTLRenderCommandEncoder,
+        scope: Set<Entity>?, scopeRoot: Entity?
+    ) -> Stats {
         var stats = Stats()
-        TransformSystem.propagate(&world)
-        // ordem de inserção = pré-ordem da árvore, depois entidades soltas
+        if scopeRoot == nil { TransformSystem.propagate(&world); video.update(&world) }   // offscreen passes get already-relative transforms
+        // insertion order = tree pre-order, then loose entities
         var entities = world.treeOrder()
         let listed = Set(entities)
         world.forEachEntity { if !listed.contains($0) { entities.append($0) } }
+        if let scope { entities = entities.filter { scope.contains($0) } }
+        prepareGroups(&world, entities: &entities, scopeRoot: scopeRoot, stats: &stats)
 
         var instances: [SpriteInstance] = []
         var states: [SpriteState] = []
         var layers: [Int32] = []
         var zs: [Int16] = []
         let window = SIMD2(Float(viewport.width), Float(viewport.height))
-        // política de stretch: o jogo vê `logical` (ex.: 320×180) e é desenhado na `screenRect` da janela
+        // stretch policy: the game sees `logical` (e.g. 320x180) and is drawn into the window's `screenRect`
         var fit = Transform2D.identity
         var vp = window
         if let stretch {
@@ -127,10 +152,10 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
             vp = r.logicalSize
             fit = Transform2D().translated(r.screenRect.position) * Transform2D().scaled(r.screenRect.size / r.logicalSize)
         }
-        let visible = Rect2(position: .zero, size: window)   // descarte em pixels da janela (depois do ajuste)
-        let camera = Self.currentCamera(in: world, viewport: vp)
+        let visible = Rect2(position: .zero, size: window)   // culling in window pixels (after fitting)
+        let camera = Self.currentCamera(in: world, viewport: vp, allowed: Set(entities))   // cameras inside a group only move that group
         let toScreen = fit * (camera?.worldToScreen ?? .identity)
-        /// Matriz de desenho: com `parallax`, a origem acompanha a câmera por `(1 − fator)`.
+        /// Draw matrix: with `parallax`, the origin follows the camera by `(1 - factor)`.
         func drawMatrix(_ e: Entity, _ g: GlobalTransform) -> Transform2D {
             guard let p = world.get(Parallax.self, for: e), let c = camera else { return g.matrix }
             var m = g.matrix
@@ -138,7 +163,7 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
             return m
         }
 
-        /// `CanvasLayer` do próprio nó ou de um ancestral: o nó é posicionado em pixels da tela, sem a câmera.
+        /// `CanvasLayer` of the node itself or an ancestor: the node is placed in screen pixels, without the camera.
         func canvasLayer(of e: Entity) -> Int? {
             var cur: Entity? = e
             var guardCount = 0
@@ -149,14 +174,15 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
             return nil
         }
         let screenToWorld = camera?.screenToWorld ?? .identity
-        /// Produto dos `canvasItem.modulate` da entidade e dos ancestrais.
+        if scopeRoot == nil { var any = false; world.forEach(BackBufferCopy.self) { _, b in if b.enabled { any = true } }; wantsBackBuffer = any }
+        /// Product of the `canvasItem.modulate` of the entity and its ancestors.
         func modulateOf(_ e: Entity) -> SIMD4<Float> {
             var m = SIMD4<Float>.one
             var cur: Entity? = e, n = 0
             while let c = cur, n < 256 { if let ci = world.get(CanvasItem.self, for: c) { m *= ci.modulate }; cur = world.parent(of: c); n += 1 }
             return m
         }
-        /// Interseção (em pixels da janela) das caixas dos `scrollContainer` ancestrais de `e`.
+        /// Intersection (in window pixels) of the boxes of the ancestor `scrollContainer`s of `e`.
         func scrollClip(of e: Entity, cull: Transform2D) -> SIMD4<Int32>? {
             var rect: Rect2?
             var cur = world.parent(of: e), n = 0
@@ -173,7 +199,7 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
         }
         pointerMapping = (fit.affineInverse, screenToWorld)
         var notifiers: [(Entity, VisibilityNotifier, Transform2D)] = []
-        // luz ambiente (`canvasModulate`) e as luzes de ponto que acendem sprites com `normalMap` (o shader soma, até 8)
+        // ambient light (`canvasModulate`) and point lights that light sprites with `normalMap` (the shader sums them, up to 8)
         sprites.ambient = SIMD3(1, 1, 1)
         sprites.lightData = []
         sprites.occluderSegments = []
@@ -202,11 +228,11 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
             let modulate = modulateOf(e)
             defer {
                 if modulate != .one { for i in start..<instances.count { instances[i].modulation *= modulate } }
-                if let clip = scrollClip(of: e, cull: cull) {   // dentro de um `scrollContainer`: recorta pela caixa dele
+                if let clip = scrollClip(of: e, cull: cull) {   // inside a `scrollContainer`: clip to its box
                     for i in start..<instances.count { states[i].clip = clip }
                 }
                 if let c = canvasValue {
-                    // `camera⁻¹ · M` faz o item passar pela câmera e sair no lugar de tela (`fit · M`); camadas maiores ficam por cima
+                    // `camera^-1 * M` sends the item through the camera and out at its screen place (`fit * M`); higher layers go on top
                     for i in start..<instances.count {
                         var inst = instances[i]
                         let m = screenToWorld * Transform2D(x: inst.worldX, y: inst.worldY, origin: inst.worldOrigin)
@@ -231,9 +257,9 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
                 }
                 continue
             }
-            if world.get(CanvasModulate.self, for: e) != nil { continue }   // vira `sprites.ambient` (o shader multiplica)
+            if world.get(CanvasModulate.self, for: e) != nil { continue }   // becomes `sprites.ambient` (the shader multiplies)
             if let l = world.get(Light2D.self, for: e), l.kind == .directional {
-                if l.enabled, l.energy > 0 {   // soma a cor na tela toda (como o `CanvasModulate`, mas aditivo)
+                if l.enabled, l.energy > 0 {   // adds the color over the whole screen (like `CanvasModulate`, but additive)
                     if white == nil { white = sprites.makeTexture(width: 1, height: 1, rgba: [255, 255, 255, 255]) }
                     var inst = SpriteInstance()
                     inst.dstRect = SIMD4(-1e7, -1e7, 2e7, 2e7); inst.srcRect = SIMD4(0, 0, 1, 1)
@@ -247,7 +273,7 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
                 if l.enabled, l.radius > 0, l.energy > 0 {
                     if glow == nil { glow = sprites.makeTexture(width: LightShape.size, height: LightShape.size, rgba: LightShape.glowPixels()) }
                     let gm = drawMatrix(e, g)
-                    if l.shadows, canvasValue == nil {   // com sombra: triângulos do polígono de visibilidade, texturizados pelo mundo
+                    if l.shadows, canvasValue == nil {   // with shadows: triangles of the visibility polygon, textured by world position
                         var segments: [LightShadows.Segment] = []
                         world.forEach(LightOccluder.self) { oe, occ in
                             guard let og = world.get(GlobalTransform.self, for: oe), let pts = shapeBuilder.list(occ.points)?.points, pts.count >= 2 else { return }
@@ -278,6 +304,25 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
                         layers.append(Self.lightLayer); zs.append(0)
                     } else { stats.culled += 1 }
                 }
+                continue
+            }
+            if let v = world.get(VideoPlayer.self, for: e), let g = world.get(GlobalTransform.self, for: e) {
+                if let frame = video.frame(of: e) {
+                    let gm = drawMatrix(e, g), size = v.size == .zero ? frame.size : v.size
+                    var inst = SpriteInstance()
+                    inst.worldX = gm.x; inst.worldY = gm.y; inst.worldOrigin = gm.origin
+                    inst.dstRect = SIMD4(-size.x / 2, -size.y / 2, size.x, size.y); inst.srcRect = SIMD4(0, 0, 1, 1)
+                    instances.append(inst); states.append(SpriteState(texture: frame.id, blend: .mix, filter: .linear))
+                    layers.append(Int32(clamping: v.layer)); zs.append(Int16(clamping: v.z))
+                }
+                continue
+            }
+            if let g = world.get(GlobalTransform.self, for: e), let items = emitMesh(world, e, drawMatrix(e, g), stats: &stats) {
+                for item in items { instances.append(item.0); states.append(item.1); layers.append(item.2); zs.append(item.3) }
+                continue
+            }
+            if let g = world.get(GlobalTransform.self, for: e), let items = emitGroup(world, e, drawMatrix(e, g)) {
+                for item in items { instances.append(item.0); states.append(item.1); layers.append(item.2); zs.append(item.3) }
                 continue
             }
             if let g = world.get(GlobalTransform.self, for: e), let items = emitUI(world, e, drawMatrix(e, g), white: &white, stats: &stats) {
@@ -322,13 +367,13 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
             } else {
                 inst.srcRect = SIMD4(0, 0, sprite.flipX ? -1 : 1, sprite.flipY ? -1 : 1)
             }
-            // alfa reto e sRGB (ADR 0013); o "premultiplied" do blend vale para a imagem, não para o tint
+            // straight alpha and sRGB; the blend's "premultiplied" applies to the image, not to the tint
             inst.modulation = sprite.tint
-            // descarte por retângulo envolvente (em tela)
+            // culling by bounding rect (screen space)
             let local = Rect2(position: SIMD2(inst.dstRect.x, inst.dstRect.y), size: size)
             let bounds = (cull * gm).xform(local)
             if !bounds.intersects(visible, includeBorders: true) { stats.culled += 1; continue }
-            if sprite.tint.w < 0.007 { stats.culled += 1; continue }   // corte de alfa como no Godot
+            if sprite.tint.w < 0.007 { stats.culled += 1; continue }   // alpha cutoff as in Godot
             let blend: SpriteBlend = switch sprite.blend {
             case .alpha: .mix
             case .premultiplied: .premultiplied
@@ -346,13 +391,13 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
             layers.append(Int32(clamping: sprite.layer))
             zs.append(Int16(clamping: sprite.z))
         }
-        // `visibilityNotifier`: está na tela se a caixa (em pixels da janela) toca a janela
+        // `visibilityNotifier`: on screen if the box (in window pixels) touches the window
         for (e, vn, m) in notifiers {
             let box = m.xform(Rect2(position: -vn.rect / 2, size: vn.rect))
             let on = box.intersects(visible, includeBorders: true)
             if on != vn.onScreen { var updated = vn; updated.onScreen = on; world.insert(updated, to: e) }
         }
-        // depuração: por cima de tudo (camada e z máximos); em espaço de tela ignora a câmera
+        // debug: on top of everything (max layer and z); in screen space it ignores the camera
         if !debug.items.isEmpty, white == nil { white = sprites.makeTexture(width: 1, height: 1, rgba: [255, 255, 255, 255]) }
         for item in debug.items where !item.screenSpace {
             instances.append(item.instance); states.append(SpriteState(texture: white!, blend: .mix, filter: .nearest))
@@ -367,7 +412,7 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
         let frame = sprites.encode(instances: instances, states: states, order: order, viewport: viewport, canvas: canvas, into: encoder)
         stats.sprites = frame.instances
         stats.drawCalls = frame.drawCalls
-        // linhas em espaço de tela: um segundo passe com câmera identidade
+        // screen-space lines: a second pass with an identity camera
         let screenItems = debug.items.filter(\.screenSpace)
         if !screenItems.isEmpty {
             let n = screenItems.count
@@ -383,7 +428,7 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
         return stats
     }
 
-    /// Uma instância por célula **visível** (a faixa de células vem do retângulo da tela no espaço do mapa).
+    /// One instance per visible cell (the cell range comes from the screen rect in map space).
     private func emitTilemap(_ map: Tilemap, _ m: Transform2D, entity: Entity, toScreen: Transform2D, visible: Rect2, stats: inout Stats, // swiftlint:disable:this function_parameter_count
                              instances: inout [SpriteInstance], states: inout [SpriteState], layers: inout [Int32], zs: inout [Int16]) {
         if grids[entity]?.data != map.data { grids[entity] = (map.data, TilemapGrid(csv: map.data)) }
@@ -394,7 +439,7 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
         let ts = map.tileSize
         let inv = (toScreen * m).affineInverse
         let local = inv.xform(visible)
-        // faixa visível conforme a forma do tile (a função já alarga a faixa das formas não quadradas)
+        // visible range depending on the tile shape (the function already widens the range for non-square shapes)
         guard let range = TilemapGeometry.visibleRange(in: local,
                                                        columns: grid.width, rows: grid.height, shape: map.shape, tileSize: ts) else { stats.culled += 1; return }
         let (x0, x1, y0, y1) = (range.x0, range.x1, range.y0, range.y1)
@@ -417,5 +462,27 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
                 zs.append(Int16(clamping: map.z))
             }
         }
+    }
+}
+
+extension SceneRenderer {
+    /// Copies the finished frame into the texture behind `builtin:backbuffer` (what `backBufferCopy` exposes next frame). `source` must not
+    /// be framebuffer-only. Encodes a blit on `commandBuffer` after the render pass.
+    public func captureBackBuffer(from source: MTLTexture, commandBuffer: MTLCommandBuffer) {
+        guard wantsBackBuffer, !source.isFramebufferOnly, source.pixelFormat == .bgra8Unorm else { return }
+        func current() -> MTLTexture? { backBuffer.flatMap { $0.width == source.width && $0.height == source.height ? $0 : nil } }
+        let target: MTLTexture
+        if let t = current() { target = t } else {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: source.width, height: source.height, mipmapped: false)
+            d.usage = .shaderRead
+            d.storageMode = .private
+            guard let t = sprites.device.makeTexture(descriptor: d) else { return }
+            backBuffer = t
+            if let id = backBufferID { sprites.replaceTexture(id, with: t) } else { backBufferID = sprites.addTexture(t) }
+            target = t
+        }
+        guard let blit = commandBuffer.makeBlitCommandEncoder() else { return }
+        blit.copy(from: source, to: target)
+        blit.endEncoding()
     }
 }

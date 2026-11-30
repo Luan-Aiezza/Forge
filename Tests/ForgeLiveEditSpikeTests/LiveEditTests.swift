@@ -42,13 +42,13 @@ private struct Fixture {
         #expect(try f.client.set(entity: "e3", path: "sprite.position", value: .vec2(SIMD2(10, 20))).ok)
         #expect(try f.client.set(entity: "e3", path: "sprite.tint.a", value: .float(0.5)).ok)
         #expect(f.sprite(3)?.position == SIMD2(10, 20) && f.sprite(3)?.tint.w == 0.5)
-        #expect(f.sprite(4) == Sprite())   // vizinho intocado
+        #expect(f.sprite(4) == Sprite())   // neighbor untouched
     }
 
     @Test func errorsComeBackAsRepliesAndTheConnectionSurvives() throws {
         let f = try Fixture(); defer { f.close() }
-        #expect(try f.client.set(entity: "nope", path: "sprite.layer", value: .int(1)).error == "entidade desconhecida")
-        #expect(try f.client.set(entity: "e0", path: "sprite.layer", value: .string("x")).error?.contains("tipo errado") == true)
+        #expect(try f.client.set(entity: "nope", path: "sprite.layer", value: .int(1)).error == "unknown entity")
+        #expect(try f.client.set(entity: "e0", path: "sprite.layer", value: .string("x")).error?.contains("wrong type") == true)
         #expect(try f.client.set(entity: "e0", path: "sprite.nope", value: .int(1)).ok == false)
         #expect(try f.client.set(entity: "e0", path: "sprite.layer", value: .int(9)).ok)
         #expect(f.sprite(0)?.layer == 9)
@@ -58,7 +58,7 @@ private struct Fixture {
         let f = try Fixture(); defer { f.close() }
         let bad = try f.client.batch([("e1", "sprite.layer", .int(5)), ("e2", "sprite.layer", .string("x"))])
         #expect(!bad.ok)
-        #expect(f.sprite(1)?.layer == 0, "a primeira operação foi desfeita")
+        #expect(f.sprite(1)?.layer == 0, "the first operation was undone")
         #expect(try f.client.batch([("e1", "sprite.layer", .int(5)), ("e2", "sprite.layer", .int(6))]).ok)
         #expect(f.sprite(1)?.layer == 5 && f.sprite(2)?.layer == 6)
     }
@@ -66,19 +66,19 @@ private struct Fixture {
     @Test func unsupportedVersionClosesWithError() throws {
         let f = try Fixture(); defer { f.close() }
         let r = try f.client.hello(version: 99)
-        #expect(!r.ok && r.error?.contains("protocolo") == true)
-        #expect(throws: (any Error).self) { _ = try f.client.hello() }   // servidor fechou
+        #expect(!r.ok && r.error?.contains("protocol") == true)
+        #expect(throws: (any Error).self) { _ = try f.client.hello() }   // server closed
     }
 
     @Test func garbageAndHugeFramesDoNotKillTheServer() throws {
         let f = try Fixture(); defer { f.close() }
         let bad = try f.server.connectLocal()
-        try bad.sendRaw(LiveEditWire.encode(.string("não é objeto")))
+        try bad.sendRaw(LiveEditWire.encode(.string("not an object")))
         #expect(try bad.readReply().ok == false)
         let huge = try f.server.connectLocal()
-        try huge.sendRaw([0x7F, 0xFF, 0xFF, 0xFF])   // quadro de 2 GiB
+        try huge.sendRaw([0x7F, 0xFF, 0xFF, 0xFF])   // 2 GiB frame
         #expect(throws: (any Error).self) { _ = try huge.readReply() }
-        #expect(try f.client.hello().ok)   // o outro cliente segue funcionando
+        #expect(try f.client.hello().ok)   // the other client keeps working
     }
 
     @Test func latencyOfOneDragStepAndThroughputOfAPipelinedDrag() throws {
@@ -93,7 +93,7 @@ private struct Fixture {
         lat.sort()
         let p50 = lat[n / 2], p99 = lat[n * 99 / 100], worst = lat[n - 1]
         let t0 = ContinuousClock.now
-        // janela de 64 operações em voo: sem limite, os dois lados bloqueiam com os buffers cheios (deadlock)
+        // window of 64 in-flight operations: without a limit, both sides block with full buffers (deadlock)
         var inFlight = 0
         for i in 0..<n {
             try f.client.sendSet(entity: "e8", path: "sprite.position", value: .vec2(SIMD2(Float(i), 0)))
@@ -102,13 +102,13 @@ private struct Fixture {
         }
         for _ in 0..<inFlight { _ = try f.client.readReply() }
         let pipelined = Double((ContinuousClock.now - t0) / .microseconds(1)) / Double(n)
-        print("S7 socket: ida e volta p50 \(p50) µs, p99 \(p99) µs, pior \(worst) µs; em voo \(pipelined) µs/operação")
+        print("socket: round trip p50 \(p50) µs, p99 \(p99) µs, worst \(worst) µs; in flight \(pipelined) µs/operation")
         #expect(f.sprite(8)?.position.x == Float(n - 1))
-        #expect(p99 < 2000, "p99 abaixo de 2 ms")
+        #expect(p99 < 2000, "p99 below 2 ms")
     }
 
-    /// Soquete nomeado de verdade (o jogo lançado pelo editor). O sandbox do ambiente de desenvolvimento
-    /// proíbe `bind`; nesse caso o teste se ignora (verificar fora do sandbox).
+    /// Real named socket (the game launched by the editor). The development environment sandbox
+    /// forbids `bind`; in that case the test skips itself (verify outside the sandbox).
     @Test func namedSocketWorksWhenBindIsAllowed() throws {
         var registry = ComponentRegistry()
         try registry.register(Sprite.self)
@@ -119,7 +119,7 @@ private struct Fixture {
         do {
             server = try LiveEditServer(path: path, world: world, registry: registry, ids: ["a": e])
         } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == Int(EPERM) {
-            print("S7: bind negado pelo sandbox; teste do soquete nomeado ignorado")
+            print("bind denied by the sandbox; named socket test skipped")
             return
         }
         defer { server.stop() }
@@ -128,7 +128,7 @@ private struct Fixture {
         #expect(server.withWorld { $0.get(Sprite.self, for: e)?.layer } == 4)
     }
 
-    /// Linha de base: a alternativa é gravar a cena inteira e recarregá-la a cada passo do arraste.
+    /// Baseline: the alternative is to save the whole scene and reload it on every drag step.
     @Test func saveAndReloadBaselineForTheSameDrag() throws {
         var registry = ComponentRegistry()
         try registry.register(Sprite.self)
@@ -146,9 +146,9 @@ private struct Fixture {
         let t0 = ContinuousClock.now
         for i in 0..<n {
             try Data(JSONWriter.write(sceneJSON(Float(i)))).write(to: url, options: .atomic)
-            // recarga: ler, interpretar e reaplicar (só o que o registro conhece)
+            // reload: read, parse and reapply (only what the registry knows)
             let parsed = try JSONParser.parse(Array(try Data(contentsOf: url)))
-            guard case .object(let o) = parsed, case .array(let list)? = o["entities"] else { Issue.record("cena"); return }
+            guard case .object(let o) = parsed, case .array(let list)? = o["entities"] else { Issue.record("scene"); return }
             for (k, item) in list.enumerated() {
                 guard case .object(let ent) = item, case .object(let s)? = ent["sprite"], let pos = s["position"],
                       let v = LiveEditWire.value(pos, as: .vec2) else { continue }
@@ -156,7 +156,7 @@ private struct Fixture {
             }
         }
         let perStep = Double((ContinuousClock.now - t0) / .microseconds(1)) / Double(n)
-        print("S7 salvar+recarregar (300 entidades): \(perStep) µs por passo do arraste")
+        print("save+reload (300 entities): \(perStep) µs per drag step")
         #expect(world.get(Sprite.self, for: es[7])?.position.x == Float(n - 1))
     }
 }

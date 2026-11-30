@@ -4,13 +4,13 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-/// Bitmap de um glifo. `alpha8`: cobertura (1 byte). `rgba`: cor pré-multiplicada (emoji).
+/// Glyph bitmap. `alpha8`: coverage (1 byte). `rgba`: premultiplied color (emoji).
 public struct GlyphBitmap: Equatable, Sendable {
     public var width: Int
     public var height: Int
-    /// Pixels do canto esquerdo da origem do glifo até o primeiro pixel (pode ser negativo).
+    /// Pixels from the glyph origin to the first pixel on the left (may be negative).
     public var left: Int
-    /// Pixels da linha de base até o topo do bitmap (Y para cima).
+    /// Pixels from the baseline to the top of the bitmap (Y up).
     public var top: Int
     public var advance: Double
     public var bytesPerPixel: Int
@@ -21,9 +21,9 @@ public struct GlyphBitmap: Equatable, Sendable {
 public enum GlyphRaster {
     public static func isColor(_ font: CTFont) -> Bool { CTFontGetSymbolicTraits(font).contains(.traitColorGlyphs) }
 
-    /// Rasteriza `glyph` na escala do próprio `font` (o tamanho do `CTFont` já é em **pixels**).
-    /// `subpixelX` em 0..<1 desloca o glifo para a direita. Suavização de fonte (LCD/engrossamento) desligada,
-    /// para o atlas depender só da cobertura (equivalente ao FreeType sem LCD do Godot).
+    /// Rasterizes `glyph` at the `font`'s own scale (the `CTFont` size is already in **pixels**).
+    /// `subpixelX` in 0..<1 shifts the glyph to the right. Font smoothing (LCD/emboldening) is disabled
+    /// so the atlas depends only on coverage (equivalent to Godot's FreeType without LCD).
     public static func rasterize(font: CTFont, glyph: CGGlyph, subpixelX: Double = 0, margin: Int = 1) -> GlyphBitmap {
         var g = glyph
         var advanceSize = CGSize.zero

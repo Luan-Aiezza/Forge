@@ -2,15 +2,15 @@
 
 import ForgeMath
 
-/// Lista de pontos como texto (um `x y` por linha, ou `x,y` separados por `;`), para componentes de linha, polígono e caminho:
-/// o registro não tem campo de lista, e texto dá diff legível no git. Linhas vazias são ignoradas; até `maxPoints` pontos.
+/// Point list as text (one `x y` per line, or `x,y` separated by `;`), for line, polygon and path components:
+/// the registry has no list field, and text gives readable git diffs. Empty lines are ignored; at most `maxPoints` points.
 public struct PointList: Equatable, Sendable {
     public static let maxPoints = 100_000
     public private(set) var points: [SIMD2<Float>]
 
     public init(_ points: [SIMD2<Float>] = []) { self.points = points }
 
-    /// `nil` se algum ponto for inválido (não numérico, infinito) ou houver pontos demais.
+    /// `nil` if any point is invalid (non-numeric, infinite) or there are too many points.
     public init?(text: String) {
         var out: [SIMD2<Float>] = []
         for raw in text.split(whereSeparator: { $0 == "\n" || $0 == ";" }) {
@@ -23,15 +23,15 @@ public struct PointList: Equatable, Sendable {
         points = out
     }
 
-    /// Texto canônico: um ponto por linha.
+    /// Canonical text: one point per line.
     public var text: String { points.map { "\(Self.fmt($0.x)) \(Self.fmt($0.y))" }.joined(separator: "\n") }
 
     private static func fmt(_ f: Float) -> String { f == f.rounded() && abs(f) < 1e9 ? String(Int(f)) : String(f) }
 
     public var count: Int { points.count }
 
-    /// Curva suave (Catmull-Rom) pelos pontos, amostrada em `subdivisions` trechos por segmento; passa por todos os pontos originais.
-    /// Com `closed`, a curva fecha sobre si mesma. Menos de 3 pontos: devolve a lista como está.
+    /// Smooth curve (Catmull-Rom) through the points, sampled in `subdivisions` pieces per segment; passes through all original points.
+    /// With `closed`, the curve wraps onto itself. Fewer than 3 points: returns the list unchanged.
     public func smoothed(subdivisions: Int = 12, closed: Bool = false) -> PointList {
         let n = points.count
         guard n >= 3, subdivisions >= 1 else { return self }
@@ -49,7 +49,7 @@ public struct PointList: Equatable, Sendable {
         return PointList(out)
     }
 
-    /// Comprimento total (com `closed`, inclui o fecho).
+    /// Total length (with `closed`, includes the closing segment).
     public func length(closed: Bool = false) -> Float {
         guard points.count > 1 else { return 0 }
         var l: Float = 0
@@ -58,8 +58,8 @@ public struct PointList: Equatable, Sendable {
         return l
     }
 
-    /// Ponto, tangente (unitária) e índice do segmento à distância `d` do início, ao longo do caminho.
-    /// Com `loop`, `d` dá a volta; sem `loop`, é limitado às pontas.
+    /// Point, unit tangent and segment index at distance `d` from the start, along the path.
+    /// With `loop`, `d` wraps around; without it, `d` is clamped to the ends.
     public func sample(at d: Float, closed: Bool = false, loop: Bool = false) -> (point: SIMD2<Float>, tangent: SIMD2<Float>, segment: Int)? {
         guard points.count >= 2 else { return points.first.map { ($0, SIMD2(1, 0), 0) } }
         let total = length(closed: closed)

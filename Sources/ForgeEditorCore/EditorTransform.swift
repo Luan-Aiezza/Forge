@@ -5,8 +5,8 @@ import ForgeJSON
 import ForgeMath
 import ForgeScene
 
-/// Mover, girar e escalar a seleção (E.5), com snap. Tudo vira `setField` em `transform`; repetidos dentro de 0,8 s
-/// (um arraste) se fundem num passo de desfazer.
+/// Move, rotate and scale the selection, with snapping. Everything becomes `setField` on `transform`; repeats within 0.8 s
+/// (one drag) merge into a single undo step.
 extension EditorDocument {
     private func local(_ id: String) -> Transform {
         var t = Transform()
@@ -21,7 +21,7 @@ extension EditorDocument {
         return t
     }
 
-    /// Matriz de mundo da entidade (entidade sem `transform` entre duas é transparente, como no `TransformSystem`).
+    /// World matrix of the entity (an entity without `transform` between two others is transparent, as in `TransformSystem`).
     public func worldMatrix(of id: String) -> Transform2D {
         var chain: [Transform2D] = []
         var cur: String? = id
@@ -39,7 +39,7 @@ extension EditorDocument {
         return worldMatrix(of: p)
     }
 
-    /// Entidades que têm `transform` entre as raízes da seleção.
+    /// Selection roots that have a `transform`.
     private var movable: [String] { selectionRoots.filter { scene.entity($0)?.components["transform"] != nil } }
 
     private func commit(_ edits: [(String, String, JSONValue)]) throws {
@@ -48,7 +48,7 @@ extension EditorDocument {
         try perform(cmds.count == 1 ? cmds[0] : .batch(cmds))
     }
 
-    /// Move a seleção por `delta` (espaço do mundo, em pixels). Com `snap`, a posição final **no mundo** vai para a grade.
+    /// Moves the selection by `delta` (world space, pixels). With `snap`, the final **world** position is snapped to the grid.
     public func translateSelection(by delta: Vector2, snap: Float? = nil) throws {
         var edits: [(String, String, JSONValue)] = []
         for id in movable {
@@ -61,7 +61,7 @@ extension EditorDocument {
         try commit(edits)
     }
 
-    /// Leva a seleção para uma posição absoluta do mundo (arrastar com o mouse: posição inicial + deslocamento).
+    /// Moves the selection to absolute world positions (mouse drag: start position + offset).
     public func moveSelection(toWorld positions: [String: Vector2], snap: Float? = nil) throws {
         var edits: [(String, String, JSONValue)] = []
         for id in movable {
@@ -73,7 +73,7 @@ extension EditorDocument {
         try commit(edits)
     }
 
-    /// Gira cada entidade da seleção sobre si mesma, em radianos; `snapDegrees` arredonda o ângulo final.
+    /// Rotates each selected entity about itself, in radians; `snapDegrees` rounds the final angle.
     public func rotateSelection(by angle: Float, snapDegrees: Float? = nil) throws {
         var edits: [(String, String, JSONValue)] = []
         for id in movable {

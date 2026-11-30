@@ -53,7 +53,7 @@ import Testing
             g.diagonalMode = .never
             for _ in 0..<14 { g.setSolid(C(rnd() % 8, rnd() % 8)) }
             g.setSolid(C(0, 0), false); g.setSolid(C(7, 7), false)
-            // BFS (custo uniforme, sem diagonais)
+            // BFS (uniform cost, no diagonals)
             var dist = [C(0, 0): 0]; var queue = [C(0, 0)]; var k = 0
             while k < queue.count {
                 let c = queue[k]; k += 1
@@ -71,15 +71,15 @@ import Testing
         for topo in [AStarGrid.Topology.hexOddRow, .hexOddColumn] {
             let g = AStarGrid(width: 9, height: 9)
             g.topology = topo
-            // vizinhança simétrica: se b é vizinho de a, a é vizinho de b
+            // symmetric neighborhood: if b is a neighbor of a, a is a neighbor of b
             for y in 1..<8 { for x in 1..<8 {
                 let a = C(x, y)
                 let around = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)].map { C(x + $0.0, y + $0.1) }
                 let ns = around.filter { g.path(from: a, to: $0).count == 2 }
-                #expect(ns.count == 6, "\(topo) em \(a): \(ns.count) vizinhos diretos")
+                #expect(ns.count == 6, "\(topo) at \(a): \(ns.count) direct neighbors")
                 for n in ns { #expect(g.path(from: n, to: a).count == 2) }
             } }
-            // distância hexagonal: ao longo de uma linha par, 4 colunas = 4 passos
+            // hex distance: along an even row, 4 columns = 4 steps
             #expect(g.path(from: C(0, 0), to: C(4, 0)).count >= 5 || topo == .hexOddColumn)
         }
     }

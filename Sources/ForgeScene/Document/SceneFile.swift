@@ -2,14 +2,14 @@
 
 import ForgeJSON
 
-/// Entidade como está no arquivo: dados em JSON, **nada se perde** (componentes e chaves desconhecidos ficam).
+/// An entity as stored in the file: raw JSON data, nothing is lost (unknown components and keys are kept).
 public struct EntityRecord: Equatable, Sendable {
     public var id: String
     public var name: String?
     public var parent: String?
-    /// Chaves desconhecidas da entidade (ex.: `prefab`, `editor`), na ordem do arquivo.
+    /// Unknown entity keys (e.g. `prefab`, `editor`), in file order.
     public var extra: JSONObject
-    /// `nome do componente → objeto de campos`, na ordem do arquivo.
+    /// Component name to field object, in file order.
     public var components: JSONObject
 
     public init(id: String, name: String? = nil, parent: String? = nil, extra: JSONObject = JSONObject(), components: JSONObject = JSONObject()) {
@@ -17,7 +17,7 @@ public struct EntityRecord: Equatable, Sendable {
     }
 }
 
-/// O documento do editor (ADR 0012): lista plana em pré-ordem, índice por ID, `revision` que sobe a cada mutação.
+/// The editor document: a flat pre-order list, an ID index, and a `revision` bumped on every mutation.
 public struct SceneFile: Equatable, Sendable {
     public static let knownKinds: Set<String> = ["scene", "resource", "project"]
 
@@ -26,7 +26,7 @@ public struct SceneFile: Equatable, Sendable {
     public var uid: String?
     public var name: String?
     public var dependencies: [AssetRef]
-    /// Chaves do topo que o Forge não conhece (`editor`, `resources`…), na ordem do arquivo.
+    /// Top-level keys Forge does not know (`editor`, `resources`, ...), in file order.
     public var extra: JSONObject
     public private(set) var entities: [EntityRecord]
     public private(set) var revision = 0
@@ -40,7 +40,7 @@ public struct SceneFile: Equatable, Sendable {
         reindex()
     }
 
-    /// `revision` não faz parte da igualdade: duas cenas com o mesmo conteúdo são iguais.
+    /// `revision` is not part of equality: two scenes with the same content are equal.
     public static func == (a: SceneFile, b: SceneFile) -> Bool {
         a.kind == b.kind && a.version == b.version && a.uid == b.uid && a.name == b.name && a.dependencies == b.dependencies
             && a.extra == b.extra && a.entities == b.entities
@@ -49,42 +49,42 @@ public struct SceneFile: Equatable, Sendable {
     private mutating func reindex() {
         index = [:]
         index.reserveCapacity(entities.count)
-        for (i, e) in entities.enumerated() { index[e.id] = i }   // com ID duplicado vale o último; o validador reclama
+        for (i, e) in entities.enumerated() { index[e.id] = i }   // with duplicate IDs the last one wins; the validator reports it
     }
 
-    // MARK: consulta
+    // MARK: Queries
 
     public func indexOf(_ id: String) -> Int? { index[id] }
     public func entity(_ id: String) -> EntityRecord? { index[id].map { entities[$0] } }
     public func contains(_ id: String) -> Bool { index[id] != nil }
 
-    /// IDs dos filhos diretos, na ordem dos irmãos.
+    /// IDs of the direct children, in sibling order.
     public func children(of id: String?) -> [String] { entities.filter { $0.parent == id }.map(\.id) }
 
-    /// IDs da subárvore (o próprio `id` primeiro), em pré-ordem.
+    /// IDs of the subtree (`id` first), in pre-order.
     public func subtree(of id: String) -> [String] {
         var childrenByParent: [String: [String]] = [:]
         for e in entities { if let p = e.parent { childrenByParent[p, default: []].append(e.id) } }
         var out: [String] = [], stack = [id], seen: Set<String> = []
         while let cur = stack.popLast() {
-            guard seen.insert(cur).inserted else { continue }   // ciclo: não entra em laço
+            guard seen.insert(cur).inserted else { continue }   // cycle guard
             out.append(cur)
             stack.append(contentsOf: (childrenByParent[cur] ?? []).reversed())
         }
         return out
     }
 
-    // MARK: mutação (cada uma sobe `revision`)
+    // MARK: Mutation (each bumps `revision`)
 
     public enum EditError: Error, Equatable {
         case duplicateID(String), unknownEntity(String), unknownParent(String), cycle(String), indexOutOfRange(Int)
     }
 
-    /// Sem `position`, entra como **último filho** do pai (ou no fim, se for raiz), mantendo a pré-ordem.
+    /// Without `position`, inserts as the last child of the parent (or at the end for a root), keeping pre-order.
     public mutating func insert(_ entity: EntityRecord, at position: Int? = nil) throws {
         guard index[entity.id] == nil else { throw EditError.duplicateID(entity.id) }
         if let p = entity.parent, index[p] == nil { throw EditError.unknownParent(p) }
-        // sem posição: último filho do pai (depois do último descendente), para manter a subárvore contígua (ADR 0006)
+        // Keeping the subtree contiguous: the last child goes after the parent's last descendant
         let at: Int
         if let position { at = position } else if let p = entity.parent, let pi = index[p] { at = pi + subtree(of: p).count } else { at = entities.count }
         guard (0...entities.count).contains(at) else { throw EditError.indexOutOfRange(at) }
@@ -92,7 +92,7 @@ public struct SceneFile: Equatable, Sendable {
         reindex(); revision += 1
     }
 
-    /// Remove só a entidade (os filhos ficam órfãos: use `removeSubtree`). Devolve a posição onde estava.
+    /// Removes only the entity (children are orphaned; use `removeSubtree`). Returns its former position.
     @discardableResult
     public mutating func remove(_ id: String) throws -> (entity: EntityRecord, position: Int) {
         guard let i = index[id] else { throw EditError.unknownEntity(id) }
@@ -101,7 +101,7 @@ public struct SceneFile: Equatable, Sendable {
         return (e, i)
     }
 
-    /// Remove a entidade e todos os descendentes; devolve-os em pré-ordem com a posição do primeiro.
+    /// Removes the entity and all descendants; returns them in pre-order with the position of the first.
     public mutating func removeSubtree(_ id: String) throws -> (entities: [EntityRecord], position: Int) {
         guard let first = index[id] else { throw EditError.unknownEntity(id) }
         let ids = Set(subtree(of: id))
@@ -111,18 +111,18 @@ public struct SceneFile: Equatable, Sendable {
         return (removed, first)
     }
 
-    /// Altera uma entidade no lugar. O `id` não pode mudar por aqui (use `rename`).
+    /// Mutates an entity in place. The `id` cannot change here (use `rename`).
     public mutating func update(_ id: String, _ body: (inout EntityRecord) throws -> Void) throws {
         guard let i = index[id] else { throw EditError.unknownEntity(id) }
         var e = entities[i]
         try body(&e)
-        precondition(e.id == id, "o id não muda por update(_:)")
+        precondition(e.id == id, "update(_:) must not change the id")
         entities[i] = e
         revision += 1
     }
 
-    /// Muda o pai e a posição entre os irmãos: coloca a entidade (e a subárvore) logo depois do
-    /// `sibling` indicado (ou como primeira filha se `after == nil`), mantendo a pré-ordem.
+    /// Reparents and repositions among siblings: places the entity (and its subtree) right after
+    /// `sibling` (or as the first child when `after == nil`), keeping pre-order.
     public mutating func move(_ id: String, toParent parent: String?, after sibling: String?) throws {
         guard index[id] != nil else { throw EditError.unknownEntity(id) }
         if let p = parent {
@@ -137,7 +137,7 @@ public struct SceneFile: Equatable, Sendable {
         reindex()
         var m = moving
         m[0].parent = parent
-        // posição de inserção: depois do último descendente do irmão (ou logo depois do pai / início)
+        // Insert after the sibling's last descendant (or right after the parent / at the start)
         var at: Int
         if let s = sibling, let si = index[s] {
             at = si + subtree(of: s).count
@@ -151,8 +151,8 @@ public struct SceneFile: Equatable, Sendable {
         reindex(); revision += 1
     }
 
-    /// Reescreve o ID de uma entidade e todas as referências a ele em `parent`.
-    /// (Referências `EntityRef` dentro de componentes são tratadas pela camada de registro.)
+    /// Rewrites an entity ID and every `parent` reference to it.
+    /// `EntityRef` fields inside components are handled by the registry layer.
     public mutating func rename(_ id: String, to newID: String) throws {
         guard let i = index[id] else { throw EditError.unknownEntity(id) }
         guard index[newID] == nil else { throw EditError.duplicateID(newID) }

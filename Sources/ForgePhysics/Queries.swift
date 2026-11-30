@@ -4,26 +4,26 @@ import Foundation
 import ForgeCore
 import ForgeScene
 
-/// Resultado de `raycast`.
+/// Result of `raycast`.
 public struct RayHit {
     public var entity: Entity
     public var point: SIMD2<Float>
-    /// Normal da superfície atingida (unitária, apontando para fora do corpo, contra o raio).
+    /// Normal of the surface hit (unit, pointing out of the body, against the ray).
     public var normal: SIMD2<Float>
     public var distance: Float
 }
 
-/// Contato entre dois corpos: começou ou terminou (o par vem ordenado por `index`).
+/// Contact between two bodies: began or ended (the pair is ordered by `index`).
 public struct ContactEvent: Equatable {
     public enum Kind { case began, ended }
     public var kind: Kind
     public var a: Entity
     public var b: Entity
-    /// Impulso normal acumulado no passo em que o contato começou (0 no fim); mede a força da batida.
+    /// Normal impulse accumulated in the step where the contact began (0 at the end); measures impact strength.
     public var impulse: Float
 }
 
-/// Evento de gatilho: `other` entrou ou saiu da área de `trigger`.
+/// Trigger event: `other` entered or left the area of `trigger`.
 public struct TriggerEvent: Equatable {
     public enum Kind { case entered, exited }
     public var kind: Kind
@@ -31,8 +31,8 @@ public struct TriggerEvent: Equatable {
     public var other: Entity
 }
 
-/// Interseção raio × forma, em coordenadas locais da forma (o raio vem já transformado).
-/// Devolve `t` (distância ao longo de `dir` unitária) e a normal local.
+/// Ray × shape intersection, in the shape's local coordinates (the ray is already transformed).
+/// Returns `t` (distance along unit `dir`) and the local normal.
 enum RayShape {
     static func hit(_ shape: Shape2D, origin o: Vec2, dir d: Vec2, maxT: Float) -> (t: Float, normal: Vec2)? {
         switch shape {
@@ -51,11 +51,11 @@ enum RayShape {
         }
     }
 
-    /// Raio × segmento: a normal aponta contra o raio.
+    /// Ray × segment: the normal points against the ray.
     private static func segment(_ o: Vec2, _ d: Vec2, _ a: Vec2, _ b: Vec2, _ maxT: Float) -> (t: Float, normal: Vec2)? {
         let e = b - a
         let denom = d.x * e.y - d.y * e.x
-        guard abs(denom) > 1e-9 else { return nil }   // paralelo
+        guard abs(denom) > 1e-9 else { return nil }   // parallel
         let ao = a - o
         let t = (ao.x * e.y - ao.y * e.x) / denom
         let s = (ao.x * d.y - ao.y * d.x) / denom
@@ -65,17 +65,17 @@ enum RayShape {
         return (t, n)
     }
 
-    /// Raio × polígono convexo (Cyrus–Beck): entra pelo plano mais distante e sai pelo mais próximo.
+    /// Ray × convex polygon (Cyrus–Beck): enters through the farthest plane and exits through the nearest.
     private static func polygon(_ o: Vec2, _ d: Vec2, _ s: ConvexPolygonShape, _ maxT: Float) -> (t: Float, normal: Vec2)? {
         let center = s.points.reduce(Vec2.zero, +) / Float(s.points.count)
         var tEnter: Float = 0, tExit = maxT
         var normal = Vec2.zero
         for (i, p) in s.points.enumerated() {
             var n = s.normals[i]
-            if n.dot(center - p) > 0 { n = -n }              // normal para fora, qualquer que seja o sentido dos pontos
+            if n.dot(center - p) > 0 { n = -n }              // outward normal, whatever the point winding
             let denom = n.dot(d), num = n.dot(p - o)
             if abs(denom) < 1e-9 {
-                if num < 0 { return nil }                    // paralelo e fora
+                if num < 0 { return nil }                    // parallel and outside
             } else {
                 let t = num / denom
                 if denom < 0 { if t > tEnter { tEnter = t; normal = n } } else { tExit = min(tExit, t) }
@@ -88,10 +88,10 @@ enum RayShape {
     private static func circle(_ o: Vec2, _ d: Vec2, _ c: Vec2, _ r: Float, _ maxT: Float) -> (t: Float, normal: Vec2)? {
         let m = o - c
         let b = m.dot(d), cc = m.dot(m) - r * r
-        if cc > 0 && b > 0 { return nil }                   // fora e se afastando
+        if cc > 0 && b > 0 { return nil }                   // outside and moving away
         let disc = b * b - cc
         if disc < 0 { return nil }
-        let t = cc <= 0 ? 0 : -b - disc.squareRoot()        // origem dentro: acerta em 0
+        let t = cc <= 0 ? 0 : -b - disc.squareRoot()        // origin inside: hits at 0
         guard t >= 0, t <= maxT else { return nil }
         let p = o + d * t
         return (t, cc <= 0 ? -d : (p - c).normalized)
@@ -118,8 +118,8 @@ enum RayShape {
 }
 
 extension PhysicsWorld {
-    /// Primeiro corpo atingido pelo raio de `from` a `to` (`nil` se nada). `mask` é comparada com as camadas dos corpos.
-    /// Gatilhos não são atingidos; segmentos e polígonos convexos ainda não têm raycast.
+    /// First body hit by the ray from `from` to `to` (`nil` if none). `mask` is compared against the bodies' layers.
+    /// Triggers are not hit; segments and convex polygons have no raycast yet.
     public func raycast(from: SIMD2<Float>, to: SIMD2<Float>, mask: UInt32 = .max, excluding: Set<Entity> = []) -> RayHit? {
         let delta = to - from
         let len = delta.length
@@ -133,7 +133,7 @@ extension PhysicsWorld {
                 let lo = inv.xform(from), ld = inv.basisXform(dir)
                 let scale = ld.length
                 guard scale > 1e-9 else { continue }
-                // a distância local pode diferir da do mundo se houver escala; dividimos pela escala do raio
+                // local distance may differ from world distance under scale; divide by the ray's scale
                 guard let h = RayShape.hit(sh.shape, origin: lo, dir: ld / scale, maxT: len * scale) else { continue }
                 let t = h.t / scale
                 if best == nil || t < best!.distance {
@@ -145,7 +145,7 @@ extension PhysicsWorld {
         return best
     }
 
-    /// Corpos que contêm o ponto.
+    /// Bodies containing the point.
     public func overlapPoint(_ p: SIMD2<Float>, mask: UInt32 = .max) -> [Entity] {
         let probe = CircleShape(radius: 0.001)
         return overlapShape(probe, Transform2D(origin: p), mask: mask)

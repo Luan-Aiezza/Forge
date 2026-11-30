@@ -3,7 +3,7 @@
 import Foundation
 import ForgeJSON
 
-// S4: estabilidade de diff por política de folha inline, desempenho e dupla arredondagem.
+// Measures diff stability per inline-leaf policy, performance and double rounding.
 
 struct RNG {
     var state: UInt64
@@ -13,7 +13,7 @@ struct RNG {
     mutating func float(_ lo: Float, _ hi: Float) -> Float { lo + Float(next() % 1_000_000) / 1_000_000 * (hi - lo) }
 }
 
-func uid(_ rng: inout RNG) -> String { String(rng.next() >> 1) }   // 63 bits como string (ADR 0002)
+func uid(_ rng: inout RNG) -> String { String(rng.next() >> 1) }   // 63 bits as a string
 
 func makeEntity(_ rng: inout RNG, index: Int, depth: Int = 0) -> JSONObject {
     var entity = JSONObject()
@@ -51,17 +51,17 @@ func makeScene(count: Int, seed: UInt64) -> JSONValue {
 }
 
 enum EditKind: String, CaseIterable {
-    case nudgePosition = "mover (position.x)"
-    case changeZ = "mudar z (inteiro)"
-    case renameShort = "renomear (nome curto)"
-    case renameLong = "renomear (nome longo, 35 car.)"
-    case longerTexturePath = "caminho da textura +25 car."
-    case addCollider = "adicionar componente Collider"
-    case removeComponent = "remover componente"
-    case alpha = "mudar alfa da cor"
+    case nudgePosition = "move (position.x)"
+    case changeZ = "change z (integer)"
+    case renameShort = "rename (short name)"
+    case renameLong = "rename (long name, 35 chars)"
+    case longerTexturePath = "texture path +25 chars"
+    case addCollider = "add Collider component"
+    case removeComponent = "remove component"
+    case alpha = "change color alpha"
 }
 
-/// Aplica a edição à entidade de índice `i` do array raiz e devolve o novo documento, ou nil se não se aplica.
+/// Applies the edit to the entity at index `i` of the root array and returns the new document, or nil if it does not apply.
 func apply(_ kind: EditKind, to doc: JSONValue, entity i: Int, rng: inout RNG) -> JSONValue? {
     guard case .object(var root) = doc, case .array(var entities)? = root["entities"], case .object(var e) = entities[i],
           case .object(var comps)? = e["components"] else { return nil }
@@ -102,16 +102,16 @@ func changedLines(_ a: String, _ b: String) -> Int {
 
 let hints: Set<String> = ["position", "scale", "modulate", "texture", "color", "offset"]
 let policies: [(String, InlinePolicy)] = [
-    ("nunca", .never), ("largura 80", .width(80)), ("dicas (campos)", .hinted(hints)), ("híbrida (dicas+escalares≤80)", .hybrid(hints, width: 80)),
-    ("híbrida por contagem (≤4)", .hybridCount(hints, maxScalars: 4)),
+    ("never", .never), ("width 80", .width(80)), ("hints (fields)", .hinted(hints)), ("hybrid (hints+scalars≤80)", .hybrid(hints, width: 80)),
+    ("hybrid by count (≤4)", .hybridCount(hints, maxScalars: 4)),
 ]
 
 func experimentDiff() {
-    print("== Estabilidade do diff: linhas alteradas (removidas + inseridas) por edição de 1 campo ==")
+    print("== Diff stability: changed lines (removed + inserted) per 1-field edit ==")
     let base = makeScene(count: 300, seed: 7)
     let baseText = policies.map { JSONWriter(policy: $0.1).text(base) }
-    print("Cena sintética: 300 entidades; tamanho por política:", zip(policies, baseText).map { "\($0.0.0)=\($0.1.utf8.count / 1024) KiB/\($0.1.split(separator: "\n").count) linhas" }.joined(separator: ", "))
-    print(String(format: "%-32@", "edição" as NSString) + policies.map { $0.0.padding(toLength: 34, withPad: " ", startingAt: 0) }.joined())
+    print("Synthetic scene: 300 entities; size per policy:", zip(policies, baseText).map { "\($0.0.0)=\($0.1.utf8.count / 1024) KiB/\($0.1.split(separator: "\n").count) lines" }.joined(separator: ", "))
+    print(String(format: "%-32@", "edit" as NSString) + policies.map { $0.0.padding(toLength: 34, withPad: " ", startingAt: 0) }.joined())
     var totals = [Double](repeating: 0, count: policies.count)
     var worst = [Int](repeating: 0, count: policies.count)
     var rng = RNG(99)
@@ -130,14 +130,14 @@ func experimentDiff() {
             }
             n += 1
         }
-        print(String(format: "%-32@", kind.rawValue as NSString) + (0..<policies.count).map { String(format: "%-34@", String(format: "média %.2f  máx %d", sums[$0] / 200, maxes[$0]) as NSString) }.joined())
+        print(String(format: "%-32@", kind.rawValue as NSString) + (0..<policies.count).map { String(format: "%-34@", String(format: "mean %.2f  max %d", sums[$0] / 200, maxes[$0]) as NSString) }.joined())
         for k in 0..<policies.count { totals[k] += sums[k] / 200; worst[k] = max(worst[k], maxes[k]) }
     }
-    print(String(format: "%-32@", "MÉDIA entre edições" as NSString) + (0..<policies.count).map { String(format: "%-34@", String(format: "%.2f  (pior %d)", totals[$0] / Double(EditKind.allCases.count), worst[$0]) as NSString) }.joined())
+    print(String(format: "%-32@", "MEAN across edits" as NSString) + (0..<policies.count).map { String(format: "%-34@", String(format: "%.2f  (worst %d)", totals[$0] / Double(EditKind.allCases.count), worst[$0]) as NSString) }.joined())
 }
 
 func experimentPerformance() {
-    print("\n== Desempenho (cena sintética grande) ==")
+    print("\n== Performance (large synthetic scene) ==")
     let scene = makeScene(count: 20_000, seed: 3)
     let bytes = JSONWriter.write(scene)
     let mib = Double(bytes.count) / 1_048_576
@@ -150,33 +150,33 @@ func experimentPerformance() {
     let tp = best { parsed = (try? JSONParser.parse(bytes)) ?? .null }
     let tw = best { _ = JSONWriter.write(parsed) }
     let tj = best { _ = try? JSONSerialization.jsonObject(with: Data(bytes)) }
-    print(String(format: "documento %.1f MiB: leitura estrita %.0f ms (%.0f MiB/s), escrita canônica %.0f ms (%.0f MiB/s), JSONSerialization (leitura sem checagem de ordem/duplicatas) %.0f ms (%.0f MiB/s)",
+    print(String(format: "document %.1f MiB: strict read %.0f ms (%.0f MiB/s), canonical write %.0f ms (%.0f MiB/s), JSONSerialization (read without order/duplicate checks) %.0f ms (%.0f MiB/s)",
                  mib, tp * 1000, mib / tp, tw * 1000, mib / tw, tj * 1000, mib / tj))
-    print("ida e volta byte a byte:", JSONWriter.write(parsed) == bytes)
+    print("byte-for-byte round trip:", JSONWriter.write(parsed) == bytes)
 }
 
 func experimentDoubleRounding() {
-    print("\n== Float lido do texto × via Double ==")
+    print("\n== Float read from text vs via Double ==")
     var rng = RNG(5)
     var differs = 0
     let n = 3_000_000
     for _ in 0..<n {
         let f = Float(bitPattern: UInt32(truncatingIfNeeded: rng.next()))
         guard f.isFinite else { continue }
-        let text17 = String(format: "%.17g", (Double(f) + Double(f.nextUp)) / 2)    // ponto médio: pior caso
+        let text17 = String(format: "%.17g", (Double(f) + Double(f.nextUp)) / 2)    // midpoint: worst case
         if let a = Float(text17), let b = Double(text17).map(Float.init), a != b { differs += 1 }
     }
-    print("textos de 17 dígitos no ponto médio de dois floats: \(differs) de \(n) diferem. Textos canônicos de Float (≤ 9 dígitos): nunca diferem (teste de 150 mil).")
+    print("17-digit texts at the midpoint of two floats: \(differs) of \(n) differ. Canonical Float texts (≤ 9 digits): never differ (150k test).")
 }
 
-/// `--depth N`: analisa `N` arrays aninhados numa thread de 512 KiB (o tamanho padrão das threads secundárias e do GCD);
-/// serve para achar a profundidade em que o leitor recursivo estoura a pilha. `JSONParser.maxDepth` decide o erro limpo.
+/// `--depth N`: parses `N` nested arrays on a 512 KiB thread (the default size of secondary threads and GCD);
+/// used to find the depth at which the recursive reader overflows the stack. `JSONParser.maxDepth` decides the clean error.
 if let i = CommandLine.arguments.firstIndex(of: "--depth"), i + 1 < CommandLine.arguments.count, let depth = Int(CommandLine.arguments[i + 1]) {
     let text = String(repeating: "[", count: depth) + String(repeating: "]", count: depth)
     let done = DispatchSemaphore(value: 0)
     let thread = Thread {
         let result = try? JSONParser.parse(text)
-        print(result == nil ? "erro limpo (profundidade acima do limite)" : "ok")
+        print(result == nil ? "clean error (depth above the limit)" : "ok")
         done.signal()
     }
     thread.stackSize = 512 * 1024

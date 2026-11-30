@@ -11,8 +11,8 @@ private let maxBiasRotation = Float.pi / 8
 
 private func cross(_ a: Vec2, _ b: Vec2) -> Float { a.x * b.y - a.y * b.x }
 
-/// Port de `GodotBodyPair2D` (`godot_body_pair_2d.cpp`): contatos persistentes, impulsos acumulados e viés de posição.
-/// Fora do port: CCD, reporte de contatos e colisão unilateral entre corpos rígidos (o desafio é a pilha de caixas).
+/// Port of `GodotBodyPair2D` (`godot_body_pair_2d.cpp`): persistent contacts, accumulated impulses and position bias.
+/// Not ported: CCD, contact reporting and one-way collision between rigid bodies (the target is the box stack).
 final class BodyPair: SolverConstraint {
     var involved: [CollisionObject] { [a, b] }
     struct Contact {
@@ -52,7 +52,7 @@ final class BodyPair: SolverConstraint {
         contact.normal = (pointA - pointB).normalized
         contact.used = true
 
-        // Tenta reaproveitar um contato próximo (herda os impulsos acumulados: aquecimento do solver).
+        // Try to reuse a nearby contact (inherits accumulated impulses: solver warm start).
         let recycle2 = space.settings.contactRecycleRadius * space.settings.contactRecycleRadius
         for i in contacts.indices {
             let c = contacts[i]
@@ -67,7 +67,7 @@ final class BodyPair: SolverConstraint {
         }
 
         if contacts.count == Self.maxContacts {
-            // Substitui o contato menos profundo se o novo for mais profundo.
+            // Replace the shallowest contact if the new one is deeper.
             let ta = a.transform, tb = b.transform
             var leastDeep = -1
             var minDepth = (ta.basisXform(contact.localA) - (tb.basisXform(contact.localB) + offsetB)).dot(contact.normal)
@@ -90,7 +90,7 @@ final class BodyPair: SolverConstraint {
         while i < contacts.count {
             var erase = false
             if !contacts[i].used {
-                erase = true                       // ficou para trás no quadro anterior
+                erase = true                       // fell behind in the previous frame
             } else {
                 contacts[i].used = false
                 let c = contacts[i]
@@ -114,7 +114,7 @@ final class BodyPair: SolverConstraint {
         collideB = b.mode == .rigid && b.collides(with: a)
         if !collideA && !collideB { collided = false; return false }
 
-        // Coordenadas locais de A evitam erros numéricos na detecção.
+        // A's local coordinates avoid numeric errors in detection.
         offsetB = b.transform.origin - a.transform.origin
         validateContacts()
 
@@ -153,7 +153,7 @@ final class BodyPair: SolverConstraint {
             c.rA = globalA - a.worldCenterOfMass
             c.rB = globalB - b.worldCenterOfMass - offsetB
 
-            // Massa efetiva normal e tangente, e viés.
+            // Effective normal and tangent mass, and bias.
             let rnA = c.rA.dot(c.normal), rnB = c.rB.dot(c.normal)
             var kNormal = invMassA + invMassB
             kNormal += invInertiaA * (c.rA.dot(c.rA) - rnA * rnA) + invInertiaB * (c.rB.dot(c.rB) - rnB * rnB)
@@ -168,7 +168,7 @@ final class BodyPair: SolverConstraint {
             c.bias = -bias * invDt * min(0, -depth + maxPenetration)
             c.depth = depth
 
-            // Aplica o impulso acumulado (aquecimento).
+            // Apply the accumulated impulse (warm start).
             let p = c.accNormalImpulse * c.normal + c.accTangentImpulse * tangent
             if collideA { a.applyImpulse(-p, c.rA + a.worldCenterOfMass) }
             if collideB { b.applyImpulse(p, c.rB + b.worldCenterOfMass) }
@@ -196,7 +196,7 @@ final class BodyPair: SolverConstraint {
         for i in contacts.indices where contacts[i].active {
             var c = contacts[i]
 
-            // Velocidade relativa no contato.
+            // Relative velocity at the contact.
             let crA = Vec2(-a.angularVelocity * c.rA.y, a.angularVelocity * c.rA.x)
             let crB = Vec2(-b.angularVelocity * c.rB.y, b.angularVelocity * c.rB.x)
             let dv = b.linearVelocity + crB - a.linearVelocity - crA
@@ -270,7 +270,7 @@ extension CollisionObject {
 
     var rotation: Float { atan2(transform.c0.y, transform.c0.x) }
 
-    /// `GodotBody2D::update_mass_properties` para corpos rígidos (centro de massa na origem das formas).
+    /// `GodotBody2D::update_mass_properties` for rigid bodies (center of mass at the shapes' origin).
     func updateMassProperties() {
         switch mode {
         case .rigid:
@@ -289,7 +289,7 @@ extension CollisionObject {
                 let origin = mtx.origin - Vec2.zero
                 inertia += shapes[i].shape.momentOfInertia(massNew, scale) + massNew * origin.lengthSquared
             }
-            invInertia = inertia > 0 && !lockRotation ? 1 / inertia : 0   // `lock_rotation`: sem inércia, não gira
+            invInertia = inertia > 0 && !lockRotation ? 1 / inertia : 0   // `lock_rotation`: no inertia, no rotation
             invMass = mass != 0 ? 1 / mass : 0
         case .kinematic, .static:
             invInertia = 0
@@ -312,7 +312,7 @@ extension CollisionObject {
 }
 
 extension Shape2D {
-    /// `get_moment_of_inertia(mass, scale)` de cada forma (`godot_shape_2d.cpp`).
+    /// `get_moment_of_inertia(mass, scale)` of each shape (`godot_shape_2d.cpp`).
     func momentOfInertia(_ mass: Float, _ scale: Vec2) -> Float {
         switch self {
         case let s as SegmentShape: return mass * (s.a * scale).distanceSquared(to: s.b * scale) / 12
@@ -335,20 +335,20 @@ extension Shape2D {
 }
 
 extension Space {
-    /// Um passo de física (`GodotStep2D::step`): forças → pares → contatos → solver → velocidades → sono.
+    /// One physics step (`GodotStep2D::step`): forces → pairs → contacts → solver → velocities → sleep.
     public func step(_ delta: Float) {
         for o in objects where o.massDirty { o.updateMassProperties() }
         settings.lastStep = delta
 
         let active = objects.filter { $0.mode != .static && $0.active }
 
-        // INTEGRAR FORÇAS
+        // integrate forces
         for body in active { integrateForces(body, delta) }
 
-        // PARES (a ordem de criação define a ordem de resolução; o Godot a obtém da BVH)
+        // pairs (creation order defines resolution order; Godot gets it from the BVH)
         updatePairs()
 
-        // ILHAS: corpos ativos ligados por pares; estáticos não ligam ilhas
+        // islands: active bodies linked by pairs; static bodies do not link islands
         var islandOf: [Int: Int] = [:]
         var islands: [[CollisionObject]] = []
         var constraintsByBody: [Int: [SolverConstraint]] = [:]
@@ -357,7 +357,7 @@ extension Space {
             constraintsByBody[pair.a.id, default: []].append(pair)
             constraintsByBody[pair.b.id, default: []].append(pair)
         }
-        for joint in joints {   // as juntas também ligam corpos na mesma ilha
+        for joint in joints {   // joints also link bodies into the same island
             guard let c = joint as? SolverConstraint else { continue }
             for body in c.involved { constraintsByBody[body.id, default: []].append(c) }
         }
@@ -384,7 +384,7 @@ extension Space {
             islandPairs.append(cons)
         }
 
-        // PREPARAR / PRÉ-RESOLVER / RESOLVER
+        // prepare / pre-solve / solve
         for i in islandPairs.indices {
             islandPairs[i] = islandPairs[i].filter { $0.setup(step: delta) }
         }
@@ -395,10 +395,10 @@ extension Space {
             for _ in 0..<settings.solverIterations { for pair in island { pair.solve(step: delta) } }
         }
 
-        // INTEGRAR VELOCIDADES
+        // integrate velocities
         for body in active { integrateVelocities(body, delta) }
 
-        // DORMIR / ACORDAR ILHAS
+        // sleep / wake islands
         for island in islands {
             var canSleep = true
             for body in island where !body.sleepTest(delta, settings) { canSleep = false }
@@ -442,10 +442,10 @@ extension Space {
         body.transform = Transform2D(rotation: angle, origin: pos)
     }
 
-    /// Cria e remove pares quando as caixas das formas começam/deixam de se sobrepor.
+    /// Creates and removes pairs when shape boxes start/stop overlapping.
     private func updatePairs() {
         var wanted = Set<PairKey>()
-        // cada corpo móvel consulta a árvore; o par sai com a ordem (id menor, id maior), como antes do broadphase
+        // each moving body queries the tree; the pair is keyed (lower id, higher id), as before the broadphase
         for a in objects where a.mode != .static {
             for sa in a.shapes.indices where !a.shapes[sa].disabled {
                 let boxA = a.shapeAABB(sa).grow(1)
@@ -455,7 +455,7 @@ extension Space {
                 }
             }
         }
-        // Remove os que saíram, mantém a ordem dos antigos e acrescenta os novos.
+        // Remove the ones that left, keep the old ones' order and append the new ones.
         pairOrder = pairOrder.filter { wanted.contains($0) }
         for key in pairs.keys where !wanted.contains(key) { pairs[key] = nil }
         var fresh: [PairKey] = []

@@ -2,10 +2,10 @@
 
 import Foundation
 
-/// Reamostragem em CPU para comparar estratégias de zoom. Coordenadas: origem do glifo, X para a direita,
-/// Y para cima; o pixel `(i, j)` do bitmap cobre `x ∈ [left+i, left+i+1)`, `y ∈ [top-j-1, top-j)`.
+/// CPU resampling to compare zoom strategies. Coordinates: glyph origin, X to the right,
+/// Y up; the bitmap pixel `(i, j)` covers `x ∈ [left+i, left+i+1)`, `y ∈ [top-j-1, top-j)`.
 public enum ScaledGlyph {
-    /// Cobertura do bitmap alpha8 em `(x, y)` por interpolação bilinear entre centros de pixel.
+    /// Coverage of the alpha8 bitmap at `(x, y)` by bilinear interpolation between pixel centers.
     public static func bilinear(_ bitmap: GlyphBitmap, x: Double, y: Double) -> Double {
         let fx = x - Double(bitmap.left) - 0.5
         let fy = Double(bitmap.top) - y - 0.5
@@ -20,7 +20,7 @@ public enum ScaledGlyph {
         return a * (1 - ty) + b * ty
     }
 
-    /// Desenha `source` (cobertura) ampliado por `scale` na grade do `target` (uma imagem de referência).
+    /// Draws `source` (coverage) magnified by `scale` onto the `target` grid (a reference image).
     public static func scaled(_ source: GlyphBitmap, scale: Double, into target: GlyphBitmap) -> [Double] {
         var out = [Double](repeating: 0, count: target.width * target.height)
         for j in 0..<target.height {
@@ -32,14 +32,14 @@ public enum ScaledGlyph {
         return out
     }
 
-    /// Mesma ideia para um campo de distância com sinal (`v = 0,5` na borda; `spread` px de cada lado).
+    /// Same idea for a signed distance field (`v = 0.5` at the edge; `spread` px on each side).
     public static func scaledSDF(_ sdf: GlyphBitmap, spread: Double, scale: Double, into target: GlyphBitmap) -> [Double] {
         var out = [Double](repeating: 0, count: target.width * target.height)
         for j in 0..<target.height {
             for i in 0..<target.width {
                 let x = Double(target.left + i) + 0.5, y = Double(target.top - j) - 0.5
                 let v = bilinear(sdf, x: x / scale, y: y / scale)
-                // Fora do bitmap a amostra é 0 (= "longe, por fora"), coerente com a margem de `spread`.
+                // Outside the bitmap the sample is 0 (= "far, outside"), consistent with the `spread` margin.
                 let distanceInTargetPixels = (v - 0.5) * 2 * spread * scale
                 out[j * target.width + i] = min(1, max(0, 0.5 + distanceInTargetPixels))
             }
@@ -47,7 +47,7 @@ public enum ScaledGlyph {
         return out
     }
 
-    /// Campo de distância com sinal exato (EDT de Felzenszwalb) a partir da cobertura, limiar 0,5.
+    /// Exact signed distance field (Felzenszwalb EDT) from the coverage, threshold 0.5.
     public static func signedDistanceField(from bitmap: GlyphBitmap, spread: Double) -> GlyphBitmap {
         let w = bitmap.width, h = bitmap.height
         func edt(inside: Bool) -> [Double] {
@@ -92,9 +92,9 @@ public enum ScaledGlyph {
             }
             return f
         }
-        // `edt(inside: X)`: distância² de cada pixel até o pixel mais próximo da classe oposta a X.
-        let toOutside = edt(inside: true)    // vale para pixels de dentro: distância até o fora
-        let toInside = edt(inside: false)    // vale para pixels de fora: distância até o dentro
+        // `edt(inside: X)`: squared distance from each pixel to the nearest pixel of the class opposite to X.
+        let toOutside = edt(inside: true)    // for inside pixels: distance to the outside
+        let toInside = edt(inside: false)    // for outside pixels: distance to the inside
         var out = bitmap
         for i in 0..<(w * h) {
             let inside = bitmap.pixels[i] >= 128

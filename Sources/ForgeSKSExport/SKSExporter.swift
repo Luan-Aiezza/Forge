@@ -7,11 +7,12 @@ import ForgeScene
 import ForgeSKS
 import SpriteKit
 
-/// Forge → `.sks` (2.8). Subconjunto documentado: cena (tamanho, âncora, cor de fundo, modo de escala),
-/// hierarquia com ordem, `transform`, `sprite`, `text`, `camera`. O que não existe no SpriteKit (ou ainda não
-/// foi mapeado) entra no relatório. O resultado é um `SKScene` real arquivado pelo `NSKeyedArchiver`.
+/// Forge to `.sks`. Supported subset: scene (size, anchor, background color, scale mode), ordered
+/// hierarchy, `transform`, `sprite`, `text`, `camera`, plus emitters, tilemaps and physics. Anything
+/// SpriteKit lacks (or that is not mapped yet) goes into the report. The result is a real `SKScene`
+/// archived with `NSKeyedArchiver`.
 ///
-/// Eixos (ADR 0014): inverso do importador — `y' = -y`, `rotação' = -rotação`.
+/// Axes are the inverse of the importer: `y' = -y`, `rotation' = -rotation`.
 @MainActor
 public enum SKSExporter {
     public struct Result { public var scene: SKScene; public var report: ConversionReport }
@@ -32,14 +33,14 @@ public enum SKSExporter {
         if let c = floats(settings["backgroundColor"]), c.count == 4 { root.backgroundColor = SKColor(red: c[0], green: c[1], blue: c[2], alpha: c[3]) }
         if let g = floats(settings["gravity"]), g.count == 2 { root.physicsWorld.gravity = CGVector(dx: g[0] / 150, dy: -g[1] / 150) }
         if case .string(let m)? = settings["scaleMode"], let i = ["fill", "aspectFill", "aspectFit", "resizeFill"].firstIndex(of: m), let mode = SKSceneScaleMode(rawValue: i) { root.scaleMode = mode }
-        report.add(.converted, scene.name ?? "$", "SKScene", "nó: cena \(Int(size.width))×\(Int(size.height))", isNode: true)
+        report.add(.converted, scene.name ?? "$", "SKScene", "node: scene \(Int(size.width))x\(Int(size.height))", isNode: true)
 
         var nodes: [String: SKNode] = [:]
         var currentCamera: SKCameraNode?
         for e in scene.entities {
             let comps = e.components
             func obj(_ name: String) -> JSONObject? { if case .object(let o)? = comps[name] { o } else { nil } }
-            func canon(_ name: String) -> JSONObject? {   // aplica os padrões do registro para ler campos omitidos
+            func canon(_ name: String) -> JSONObject? {   // applies registry defaults so omitted fields can be read
                 guard let d = registry.descriptor(named: name), let o = obj(name) else { return obj(name) }
                 return SceneFile.canonicalFields(o, for: d)
             }
@@ -68,11 +69,11 @@ public enum SKSExporter {
                     case "add": sprite.blendMode = .add
                     case "multiply": sprite.blendMode = .multiply
                     case "alpha": break
-                    default: report.add(.warning, path, "SKSpriteNode", "blend `\(b)` sem equivalente: usando alpha"); status = .warning
+                    default: report.add(.warning, path, "SKSpriteNode", "blend `\(b)` has no equivalent: using alpha"); status = .warning
                     }
                 }
                 if case .number(let z)? = s["z"], let zi = z.int64 { sprite.zPosition = CGFloat(zi) }
-                if let l = s["layer"], l != .int(0) { report.add(.warning, path, "SKSpriteNode", "camada de render não existe no SpriteKit (use zPosition)"); status = .warning }
+                if let l = s["layer"], l != .int(0) { report.add(.warning, path, "SKSpriteNode", "render layers do not exist in SpriteKit (use zPosition)"); status = .warning }
                 node = sprite
             } else if let t = canon("text") {
                 let label = SKLabelNode(text: { if case .string(let x)? = t["text"] { x } else { "" } }())
@@ -94,7 +95,7 @@ public enum SKSExporter {
             } else {
                 node = SKNode()
                 if case .object(let sks)? = e.extra["sks"], case .string(let cls)? = sks["class"] {
-                    report.add(.warning, path, "SKNode", "a classe original `\(cls)` não é recriada: vira nó vazio"); status = .warning
+                    report.add(.warning, path, "SKNode", "the original class `\(cls)` is not recreated: becomes an empty node"); status = .warning
                 }
             }
             if let name = e.name { node.name = name }
@@ -112,7 +113,7 @@ public enum SKSExporter {
                     body = floats(c["size"]).flatMap { $0.count == 2 ? SKPhysicsBody(rectangleOf: CGSize(width: $0[0], height: $0[1])) : nil }
                 default:
                     body = nil
-                    report.add(.warning, path, "SKNode", "colisor `\(c["shape"].map { "\($0)" } ?? "?")` sem equivalente: ignorado"); status = .warning
+                    report.add(.warning, path, "SKNode", "collider `\(c["shape"].map { "\($0)" } ?? "?")` has no equivalent: ignored"); status = .warning
                 }
                 if let body {
                     if let r = canon("rigidBody") {
@@ -120,7 +121,7 @@ public enum SKSExporter {
                         if case .string(let t)? = r["type"] {
                             body.isDynamic = t == "dynamic"
                             if t == "kinematic" {
-                                report.add(.warning, path, "SKNode", "corpo cinemático vira estático no SpriteKit")
+                                report.add(.warning, path, "SKNode", "kinematic body becomes static in SpriteKit")
                                 status = .warning
                             }
                         }
@@ -139,19 +140,19 @@ public enum SKSExporter {
                 }
             }
             for extra in ["audioSource", "text"] where comps[extra] != nil && !(extra == "text" && node is SKLabelNode) {
-                report.add(.warning, path, "SKNode", "componente `\(extra)` não tem equivalente nesta etapa: perdido"); status = .warning
+                report.add(.warning, path, "SKNode", "component `\(extra)` has no equivalent yet: lost"); status = .warning
             }
-            if comps["sprite"] != nil, comps["text"] != nil { report.add(.warning, path, "SKNode", "sprite e texto na mesma entidade: só o sprite foi exportado"); status = .warning }
+            if comps["sprite"] != nil, comps["text"] != nil { report.add(.warning, path, "SKNode", "sprite and text on the same entity: only the sprite was exported"); status = .warning }
             nodes[e.id] = node
             let parent = e.parent.flatMap { nodes[$0] } ?? root
             parent.addChild(node)
-            report.add(status, path, String(describing: type(of: node)), "nó: \(type(of: node))", isNode: true)
+            report.add(status, path, String(describing: type(of: node)), "node: \(type(of: node))", isNode: true)
         }
         root.camera = currentCamera
         return Result(scene: root, report: report)
     }
 
-    /// `particleEmitter` → `SKEmitterNode` (Y e ângulos de volta ao padrão do SpriteKit).
+    /// `particleEmitter` to `SKEmitterNode` (Y and angles flipped back to SpriteKit's convention).
     static func emitterNode(_ e: JSONObject) -> SKEmitterNode {
         func f(_ k: String) -> CGFloat? { if case .number(let n)? = e[k], let d = n.double { CGFloat(d) } else { nil } }
         func v(_ k: String) -> [CGFloat]? {
@@ -182,8 +183,8 @@ public enum SKSExporter {
         return n
     }
 
-    /// `tilemap` → `SKTileMapNode` com um grupo por tile usado. As imagens vêm de `extra.sks.tiles` (se veio de um
-    /// `.sks`) ou `tile<i>`. A âncora é (0, 0): o nó fica no canto inferior esquerdo da grade.
+    /// `tilemap` to `SKTileMapNode` with one group per used tile. Images come from `extra.sks.tiles` (if it
+    /// came from a `.sks`) or `tile<i>`. The anchor is (0, 0): the node sits at the grid's bottom-left corner.
     static func tilemapNode(_ t: JSONObject, _ e: EntityRecord, _ tr: JSONObject?, _ report: inout ConversionReport) -> SKTileMapNode? {
         guard case .string(let csv)? = t["data"], let grid = TilemapGrid(csv: csv), grid.width > 0, grid.height > 0 else { return nil }
         func vec(_ v: JSONValue?) -> [Float]? {
@@ -210,9 +211,9 @@ public enum SKSExporter {
             if !c.isEmpty, let g = groups[c.tile] { node.setTileGroup(g, forColumn: x, row: grid.height - 1 - y) }
         } }
         if grid.rows.contains(where: { $0.contains { $0.flipH || $0.flipV || $0.transpose } }) {
-            report.add(.warning, e.id, "SKTileMapNode", "espelhos/transposição de células não são exportados")
+            report.add(.warning, e.id, "SKTileMapNode", "cell flips/transposition are not exported")
         }
-        // o transform do Forge é o canto superior esquerdo; o nó do SpriteKit fica no inferior esquerdo (+altura, em Y para baixo)
+        // The Forge transform is the top-left corner; the SpriteKit node sits at the bottom-left (+height, Y down).
         let top = vec(tr?["position"]) ?? [0, 0]
         var rotation: Float = 0
         if case .number(let r)? = tr?["rotation"], let v = r.float { rotation = v }
@@ -221,7 +222,7 @@ public enum SKSExporter {
         let bottomLeft = m.xform(Vector2(0, Float(Double(grid.height) * ts.height)))
         node.position = CGPoint(x: Double(bottomLeft.x), y: Double(-bottomLeft.y))
         if case .number(let z)? = t["z"], let zi = z.int64 { node.zPosition = CGFloat(zi) }
-        report.add(.warning, e.id, "SKTileMapNode", "as imagens dos tiles (`\(names.isEmpty ? "tile<i>" : names.joined(separator: ", "))`) precisam existir no catálogo do projeto Xcode")
+        report.add(.warning, e.id, "SKTileMapNode", "the tile images (`\(names.isEmpty ? "tile<i>" : names.joined(separator: ", "))`) must exist in the Xcode project's asset catalog")
         return node
     }
 

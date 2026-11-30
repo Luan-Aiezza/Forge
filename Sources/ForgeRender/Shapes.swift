@@ -4,8 +4,8 @@ import Foundation
 import ForgeMath
 import ForgeScene
 
-/// Geometria de `line` e `polygon` como instâncias de sprite (3.5): segmentos viram retângulos girados; polígonos viram
-/// triângulos (ear clipping) desenhados com o recorte `FLAG_TRIANGLE` do shader. Cores sólidas, sem antialiasing.
+/// Geometry of `line` and `polygon` as sprite instances: segments become rotated rectangles; polygons become
+/// triangles (ear clipping) drawn with the shader's `FLAG_TRIANGLE` clip. Solid colors, no antialiasing.
 final class ShapeBuilder {
     private var points: [String: PointList?] = [:]
     private var triangles: [String: [Int]?] = [:]
@@ -18,8 +18,8 @@ final class ShapeBuilder {
         return l
     }
 
-    /// Segmentos de `line`. Nas junções internas cada segmento avança meia espessura para tapar a fresta (com cor translúcida a junção
-    /// fica um pouco mais opaca).
+    /// `line` segments. At inner joins each segment extends half the thickness to cover the gap (with a translucent color the join
+    /// ends up slightly more opaque).
     func line(_ l: Line2D, matrix m: Transform2D) -> [SpriteInstance] {
         guard var pts = list(l.points)?.points, pts.count >= 2, l.width > 0 else { return [] }
         if l.smooth { pts = PointList(pts).smoothed(closed: l.closed).points }
@@ -37,7 +37,7 @@ final class ShapeBuilder {
             var inst = SpriteInstance()
             let ang = dir.angle
             let c = cosf(ang), s = sinf(ang)
-            // eixos do segmento no espaço local da entidade, depois a matriz da entidade
+            // segment axes in the entity's local space, then the entity's matrix
             let ex = m.basisXform(SIMD2(c, s)), ey = m.basisXform(SIMD2(-s, c))
             inst.worldX = ex; inst.worldY = ey; inst.worldOrigin = m.xform(a)
             inst.dstRect = SIMD4(-startPad, -l.width / 2, len + startPad + endPad, l.width)
@@ -47,7 +47,7 @@ final class ShapeBuilder {
         return out
     }
 
-    /// Triângulos de `polygon`; vazio se o polígono for inválido (menos de 3 pontos ou não simples).
+    /// `polygon` triangles; empty if the polygon is invalid (fewer than 3 points or not simple).
     func polygon(_ p: Polygon2D, matrix m: Transform2D) -> [SpriteInstance] {
         guard let pts = list(p.points)?.points, pts.count >= 3 else { return [] }
         let idx: [Int]

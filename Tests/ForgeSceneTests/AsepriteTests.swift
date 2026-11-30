@@ -15,7 +15,7 @@ private let arrayFormat = """
    {"name":"idle","from":0,"to":1,"direction":"forward"},
    {"name":"run","from":0,"to":3,"direction":"pingpong"},
    {"name":"back","from":1,"to":3,"direction":"reverse"},
-   {"name":"ruim","from":2,"to":9,"direction":"forward"}]}}
+   {"name":"bad","from":2,"to":9,"direction":"forward"}]}}
 """
 
 @Suite struct AsepriteImporterTests {
@@ -24,9 +24,9 @@ private let arrayFormat = """
         let f = r.frames
         #expect(f.image == "hero.png" && f.frames.count == 4)
         #expect(f.frames[1] == .init(region: SIMD4(16, 0, 16, 16), duration: 0.2))
-        #expect(f.animations.map(\.name) == ["idle", "run", "back"], "a tag fora dos quadros é ignorada")
+        #expect(f.animations.map(\.name) == ["idle", "run", "back"], "a tag outside the frame range is ignored")
         #expect(f.animation(named: "run")?.direction == .pingpong && f.animation(named: "back")?.direction == .reverse)
-        #expect(r.diagnostics.filter { $0.severity == .warning }.count == 2, "trimmed e tag inválida avisam: \(r.diagnostics)")
+        #expect(r.diagnostics.filter { $0.severity == .warning }.count == 2, "trimmed and invalid tag both warn: \(r.diagnostics)")
     }
 
     @Test func hashFormatAndNoTagsGivesDefault() throws {
@@ -37,7 +37,7 @@ private let arrayFormat = """
     }
 
     @Test func rejectsRotatedBadFramesAndGarbage() {
-        #expect(throws: SceneError.self) { try AsepriteImporter.convert(Array("lixo".utf8)) }
+        #expect(throws: SceneError.self) { try AsepriteImporter.convert(Array("garbage".utf8)) }
         #expect(throws: SceneError.self) { try AsepriteImporter.convert(Array(#"{"frames":[]}"#.utf8)) }
         #expect(throws: SceneError.self) { try AsepriteImporter.convert(Array(#"{"frames":[{"frame":{"x":0,"y":0,"w":0,"h":4}}],"meta":{}}"#.utf8)) }
         #expect(throws: SceneError.self) { try AsepriteImporter.convert(Array(#"{"frames":[{"frame":{"x":0,"y":0,"w":4,"h":4},"rotated":true}],"meta":{}}"#.utf8)) }
@@ -51,8 +51,8 @@ private let arrayFormat = """
         let f = try frames()
         #expect(f.sequence(of: f.animation(named: "idle")!) == [0, 1])
         #expect(f.sequence(of: f.animation(named: "back")!) == [3, 2, 1])
-        #expect(f.sequence(of: f.animation(named: "run")!) == [0, 1, 2, 3, 2, 1], "ida e volta sem repetir as pontas")
-        #expect(f.sequence(of: .init(from: 0, to: 99)) == [0, 1, 2, 3], "limitado aos quadros que existem")
+        #expect(f.sequence(of: f.animation(named: "run")!) == [0, 1, 2, 3, 2, 1], "ping-pong without repeating the end frames")
+        #expect(f.sequence(of: .init(from: 0, to: 99)) == [0, 1, 2, 3], "clamped to the frames that exist")
         #expect(SpriteFrames().sequence(of: .init(from: 0, to: 1)).isEmpty)
     }
 

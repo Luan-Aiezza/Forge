@@ -2,8 +2,8 @@
 
 import Foundation
 
-/// O Godot compila com `real_t = float`: os limiares (`CMP_EPSILON`, margem 0,08) foram ajustados para 32 bits, então
-/// o port usa `Float` em tudo para reproduzir o mesmo comportamento numérico.
+/// Godot compiles with `real_t = float`: thresholds (`CMP_EPSILON`, 0.08 margin) were tuned for 32 bits, so
+/// the port uses `Float` everywhere to reproduce the same numeric behavior.
 public typealias Vec2 = SIMD2<Float>
 
 public let cmpEpsilon: Float = 0.00001
@@ -14,23 +14,23 @@ public extension SIMD2<Float> {
     func dot(_ o: Vec2) -> Float { x * o.x + y * o.y }
     func distanceSquared(to o: Vec2) -> Float { (self - o).lengthSquared }
 
-    /// `Vector2::normalized`: o vetor nulo continua nulo (não vira NaN).
+    /// `Vector2::normalized`: the zero vector stays zero (no NaN).
     var normalized: Vec2 {
         let l = x * x + y * y
         if l != 0 { let s = l.squareRoot(); return Vec2(x / s, y / s) }
         return self
     }
 
-    /// `Vector2::orthogonal`: gira 90° no sentido de +X para +Y (Y para baixo).
+    /// `Vector2::orthogonal`: rotates 90° from +X toward +Y (Y down).
     var orthogonal: Vec2 { Vec2(y, -x) }
     func slide(_ n: Vec2) -> Vec2 { self - n * dot(n) }
     var isZeroApprox: Bool { abs(x) < cmpEpsilon && abs(y) < cmpEpsilon }
     var isZero: Bool { x == 0 && y == 0 }
-    /// `Vector2::plane_project(d, p)`: projeta `p` no plano de normal `self` e distância `d`.
+    /// `Vector2::plane_project(d, p)`: projects `p` onto the plane with normal `self` and distance `d`.
     func planeProject(_ d: Float, _ p: Vec2) -> Vec2 { p - self * (dot(p) - d) }
 }
 
-/// Como `Transform2D` do Godot: `columns[0]` e `columns[1]` são os eixos X e Y; `columns[2]` é a origem.
+/// Like Godot's `Transform2D`: `columns[0]` and `columns[1]` are the X and Y axes; `columns[2]` is the origin.
 public struct Transform2D: Equatable {
     public var c0 = Vec2(1, 0), c1 = Vec2(0, 1), origin = Vec2(0, 0)
 
@@ -72,7 +72,7 @@ public struct Transform2D: Equatable {
         return r
     }
 
-    /// `Transform2D::xform(Rect2)`: caixa que envolve os 4 cantos transformados.
+    /// `Transform2D::xform(Rect2)`: box enclosing the 4 transformed corners.
     public func xform(_ r: Rect2) -> Rect2 {
         let x = c0 * r.size.x, y = c1 * r.size.y
         let pos = xform(r.position)

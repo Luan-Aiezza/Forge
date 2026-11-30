@@ -4,18 +4,20 @@
 import GameController
 import UIKit
 
-/// Caminho iOS/tvOS/visionOS do S5: **só compila aqui** (sem dispositivo). Teclado físico chega por `pressesBegan`
-/// (`UIPress.key?.keyCode` é o uso HID, a mesma numeração de `PhysicalKey`), toque por `touchesBegan`.
+/// iOS/tvOS/visionOS path: **only compiled here** (no device). Physical keyboard arrives via `pressesBegan`
+/// (`UIPress.key?.keyCode` is the HID usage, the same numbering as `PhysicalKey`), touch via `touchesBegan`.
 @MainActor
 public final class InputHostView: UIView {
     public let buffer: InputBuffer
     public init(buffer: InputBuffer) {
         self.buffer = buffer
         super.init(frame: .zero)
+        #if !os(tvOS)
         isMultipleTouchEnabled = true
+        #endif
     }
 
-    public required init?(coder: NSCoder) { fatalError("sem storyboard") }
+    public required init?(coder: NSCoder) { fatalError("no storyboard") }
 
     public override var canBecomeFirstResponder: Bool { true }
 
@@ -36,15 +38,15 @@ public final class InputHostView: UIView {
 
     private func forward(_ touches: Set<UITouch>, pressed: Bool) {
         for touch in touches {
-            let p = touch.location(in: self)           // pontos, origem no canto superior esquerdo, Y para baixo
+            let p = touch.location(in: self)           // points, origin at top-left, Y down
             buffer.push(.mouseButton(button: 0, pressed: pressed, x: Double(p.x), y: Double(p.y)))
         }
     }
 }
 
-/// Em iOS/tvOS o sistema usa o controle para navegar a interface (B = voltar, Menu = sair). Um
-/// `GCEventViewController` com `controllerUserInteractionEnabled = false` devolve esses botões ao jogo, ao custo de o
-/// jogo não poder mais usá-los para sair (UIX-04). Verificado apenas por compilação.
+/// On iOS/tvOS the system uses the controller to navigate the UI (B = back, Menu = exit). A
+/// `GCEventViewController` with `controllerUserInteractionEnabled = false` hands those buttons back to the game, at the cost of the
+/// game no longer being able to use them to exit. Only verified by compilation.
 public final class GameEventViewController: GCEventViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()

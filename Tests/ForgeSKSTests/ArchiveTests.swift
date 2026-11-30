@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import ForgeSKS
 
-/// Objeto próprio para gerar `$class` genérico, compartilhamento e ciclo com o `NSKeyedArchiver` real.
+/// Custom object that produces a generic `$class`, sharing and cycles with the real `NSKeyedArchiver`.
 @objc(ForgeTestNode) final class TestNode: NSObject, NSSecureCoding {
     static var supportsSecureCoding: Bool { true }
     var name: String
@@ -18,10 +18,10 @@ import Testing
         c.encode(name, forKey: "_name"); c.encode(children as NSArray, forKey: "_children"); c.encode(parent, forKey: "_parent")
         c.encode(scale, forKey: "_scale"); c.encode(tags as NSDictionary, forKey: "_tags"); c.encode(blob, forKey: "_blob")
     }
-    required init?(coder c: NSCoder) { fatalError("só escrita") }
+    required init?(coder c: NSCoder) { fatalError("write-only") }
 }
 
-/// O `NSKeyedArchiver` é recursivo: gera em uma thread com pilha grande.
+/// `NSKeyedArchiver` is recursive, so archive on a thread with a large stack.
 private func archive(_ root: Any) throws -> [UInt8] {
     nonisolated(unsafe) var result: [UInt8] = []
     nonisolated(unsafe) let boxed = root
@@ -54,7 +54,7 @@ private func rawArchive(_ root: Any) -> [UInt8] {
     }
 
     @Test func rejectsGarbageAndTruncationWithoutCrashing() throws {
-        let good = Array(try PropertyListSerialization.data(fromPropertyList: ["a": [1, 2, 3], "b": "texto"], format: .binary, options: 0))
+        let good = Array(try PropertyListSerialization.data(fromPropertyList: ["a": [1, 2, 3], "b": "text"], format: .binary, options: 0))
         #expect(throws: PlistError.self) { try BinaryPlist.parse([]) }
         #expect(throws: PlistError.self) { try BinaryPlist.parse(Array("<?xml version=\"1.0\"?>".utf8)) }
         for cut in stride(from: 0, to: good.count, by: 3) { _ = try? BinaryPlist.parse(Array(good.prefix(cut))) }
@@ -70,7 +70,7 @@ private func rawArchive(_ root: Any) -> [UInt8] {
     }
 
     @Test func detectsCircularReferencesInThePlist() {
-        // objeto 0: array [0] — aponta para si mesmo
+        // Object 0 is the array [0], pointing to itself.
         var b = Array("bplist00".utf8)
         let objOffset = b.count
         b += [0xA1, 0x00]
@@ -86,7 +86,7 @@ private func rawArchive(_ root: Any) -> [UInt8] {
         let root = TestNode("root")
         let a = TestNode("a"), b = TestNode("b")
         a.parent = root; b.parent = root
-        root.children = [a, b, a]            // `a` aparece duas vezes: um só objeto no arquivo
+        root.children = [a, b, a]            // `a` appears twice but is a single object in the archive
         root.scale = 0.5; root.tags = ["x": 1, "y": 2]; root.blob = Data([9, 8])
         let ar = try KeyedArchive.read(try archive(root))
         let r = try #require(ar.root?.object)
@@ -95,9 +95,9 @@ private func rawArchive(_ root: Any) -> [UInt8] {
         guard case .data(let d)? = r["_blob"] else { Issue.record("data"); return }
         #expect(d == [9, 8])
         let kids = try #require(r["_children"]?.list)
-        #expect(kids.count == 3 && kids[0].object === kids[2].object, "compartilhamento preservado")
+        #expect(kids.count == 3 && kids[0].object === kids[2].object, "sharing preserved")
         #expect(kids[1].object?["_name"]?.string == "b")
-        #expect(kids[0].object?["_parent"]?.object === r, "ciclo resolvido para o mesmo objeto")
+        #expect(kids[0].object?["_parent"]?.object === r, "cycle resolved to the same object")
     }
 
     @Test func rejectsWhatIsNotAKeyedArchive() throws {
@@ -107,7 +107,7 @@ private func rawArchive(_ root: Any) -> [UInt8] {
     }
 
     @Test func deepChainsDoNotOverflowTheStack() throws {
-        // liberar uma cadeia profunda de objetos também é recursivo: tudo roda numa thread de pilha grande
+        // Releasing a deep object chain is also recursive, so everything runs on a large-stack thread.
         nonisolated(unsafe) var outcome: (shallowOK: Bool, deepRejected: Bool) = (false, false)
         let done = DispatchSemaphore(value: 0)
         let t = Thread {
@@ -122,21 +122,21 @@ private func rawArchive(_ root: Any) -> [UInt8] {
         t.stackSize = 512 << 20
         t.start()
         done.wait()
-        #expect(outcome.shallowOK, "150 níveis de nós são lidos")
-        #expect(outcome.deepRejected, "2000 níveis são recusados com erro, sem estourar a pilha")
+        #expect(outcome.shallowOK, "150 node levels are read")
+        #expect(outcome.deepRejected, "2000 levels are rejected with an error, without overflowing the stack")
     }
 
-    /// Os 9 `.sks` reais do Xcode (não redistribuíveis; só rodam onde `Fixtures/sks/apple` existe).
+    /// The 9 real Xcode `.sks` files (not redistributable; only run where `Fixtures/sks/apple` exists).
     @Test func readsTheRealAppleFixturesWhenPresent() throws {
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures/sks/apple")
         let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil))?.filter { $0.pathExtension == "sks" } ?? []
-        guard !files.isEmpty else { print("sem fixtures da Apple; ignorado"); return }
+        guard !files.isEmpty else { print("no Apple fixtures; skipped"); return }
         for f in files {
             let ar = try KeyedArchive.read(contentsOf: f)
             #expect(ar.root != nil && ar.objectCount > 5, "\(f.lastPathComponent)")
         }
         let scene = try KeyedArchive.read(contentsOf: dir.appendingPathComponent("MyScene.sks"))
-        #expect(scene.root?.object?.className == "SKScene", "MyScene.sks guarda a cena em `scene`")
+        #expect(scene.root?.object?.className == "SKScene", "MyScene.sks stores the scene under `scene`")
         #expect(scene.objectCount == 882)
     }
 }

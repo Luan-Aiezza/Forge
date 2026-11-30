@@ -11,34 +11,30 @@ public enum OffscreenError: Error, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .noDevice: "sem dispositivo Metal"
-        case .commandFailed(let why): "comando Metal falhou: \(why)"
-        case .shaderFailed(let why): "shader falhou: \(why)"
-        case .invalidSize(let w, let h): "tamanho inválido: \(w)x\(h)"
+        case .noDevice: "no Metal device"
+        case .commandFailed(let why): "Metal command failed: \(why)"
+        case .shaderFailed(let why): "shader failed: \(why)"
+        case .invalidSize(let w, let h): "invalid size: \(w)x\(h)"
         }
     }
 }
 
-/// Renderiza para uma textura fora da tela e devolve os pixels. Base de todos os testes de render
-/// (imagem de referência, blend analítico, benchmark de GPU).
+/// Renders to an offscreen texture and returns the pixels. Base of all render tests.
 ///
-/// O alvo segue a ADR 0013: `bgra8Unorm`, valores sRGB, sem conversão de gama. A leitura de volta
-/// converte para `RGBAImage` (origem no canto superior esquerdo, Y para baixo, ADR 0014).
-///
-/// Será absorvido pelo núcleo do renderer (etapa 3.2); por enquanto vive aqui para que os testes
-/// existam **antes** do renderer.
+/// The target is `bgra8Unorm` holding sRGB values with no gamma conversion. Readback converts to
+/// `RGBAImage` (origin top-left, Y down).
 public final class OffscreenContext {
     public struct Frame {
-        /// Presente só se `readback == true`.
+        /// Present only if `readback == true`.
         public var image: RGBAImage?
-        /// Tempo de GPU do command buffer (inclui a cópia de leitura, se houver).
+        /// GPU time of the command buffer (includes the readback copy, if any).
         public var gpuMilliseconds: Double
     }
 
     public let device: MTLDevice
     public let queue: MTLCommandQueue
 
-    /// `nil` se não houver GPU (por exemplo, em runners de CI virtualizados).
+    /// `nil` when there is no GPU (e.g. virtualized CI runners).
     public init?() {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { return nil }
         self.device = device
@@ -57,7 +53,7 @@ public final class OffscreenContext {
         descriptor.usage = [.renderTarget]
         descriptor.storageMode = .private
         guard let target = device.makeTexture(descriptor: descriptor), let commands = queue.makeCommandBuffer() else {
-            throw OffscreenError.commandFailed("sem textura ou command buffer")
+            throw OffscreenError.commandFailed("no texture or command buffer")
         }
 
         let pass = MTLRenderPassDescriptor()
@@ -66,7 +62,7 @@ public final class OffscreenContext {
         pass.colorAttachments[0].clearColor = clear
         pass.colorAttachments[0].storeAction = .store
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else {
-            throw OffscreenError.commandFailed("sem render encoder")
+            throw OffscreenError.commandFailed("no render encoder")
         }
         try encode(encoder)
         encoder.endEncoding()
@@ -76,7 +72,7 @@ public final class OffscreenContext {
             let length = width * height * 4
             guard let buffer = device.makeBuffer(length: length, options: .storageModeShared),
                   let blit = commands.makeBlitCommandEncoder()
-            else { throw OffscreenError.commandFailed("sem buffer de leitura") }
+            else { throw OffscreenError.commandFailed("no readback buffer") }
             blit.copy(
                 from: target, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
                 sourceSize: MTLSize(width: width, height: height, depth: 1),

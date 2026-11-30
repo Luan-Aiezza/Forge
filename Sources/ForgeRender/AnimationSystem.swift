@@ -4,8 +4,8 @@ import Foundation
 import ForgeCore
 import ForgeScene
 
-/// Executa `AnimatedSprite`: avança o tempo, escolhe o quadro e escreve o recorte (`region`) no `Sprite` da mesma entidade.
-/// Se o `Sprite` não tem textura, usa a imagem do próprio recurso.
+/// Advances time, picks the frame and writes the crop (`region`) into the `Sprite` of the same entity.
+/// If the `Sprite` has no texture, uses the resource's own image.
 public final class AnimationSystem {
     public var loader: (AssetRef) -> SpriteFrames?
     private var cache: [String: SpriteFrames] = [:]

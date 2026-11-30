@@ -2,9 +2,9 @@
 
 import ForgeMath
 
-/// Empacotador de atlas (3.4c): MaxRects com a heurística "melhor lado curto" (BSSF), determinístico.
-/// Cada item reserva `padding` pixels em volta (o "gutter" da decisão do S1: 1 px evita sangramento ao
-/// amostrar com filtro linear); o retângulo devolvido é o do **conteúdo**, sem o padding.
+/// Deterministic atlas packer: MaxRects with the best-short-side-fit (BSSF) heuristic.
+/// Each item reserves `padding` pixels around it (a 1 px gutter avoids bleeding under linear filtering);
+/// the returned rectangle is the content only, without the padding.
 public struct AtlasPacker: Sendable {
     public struct Item: Equatable, Sendable {
         public var name: String
@@ -22,7 +22,7 @@ public struct AtlasPacker: Sendable {
         public var width: Int
         public var height: Int
         public var placements: [Placement]
-        /// Fração da área do atlas ocupada pelo conteúdo.
+        /// Fraction of the atlas area covered by content.
         public var occupancy: Double { Double(placements.reduce(0) { $0 + $1.width * $1.height }) / Double(max(1, width * height)) }
     }
 
@@ -43,7 +43,7 @@ public struct AtlasPacker: Sendable {
             guard names.insert(i.name).inserted else { throw PackError.duplicateName(i.name) }
             guard i.width + 2 * padding <= maxSize, i.height + 2 * padding <= maxSize else { throw PackError.tooLarge(name: i.name, maxSize: maxSize) }
         }
-        // maior primeiro (altura, largura, nome): ordem estável, resultado determinístico
+        // Largest first (height, width, name): stable order, deterministic result
         let order = items.sorted { a, b in
             if a.height != b.height { return a.height > b.height }
             if a.width != b.width { return a.width > b.width }
@@ -51,7 +51,7 @@ public struct AtlasPacker: Sendable {
         }
         let area = order.reduce(0) { $0 + ($1.width + 2 * padding) * ($1.height + 2 * padding) }
         let widest = order.map { $0.width + 2 * padding }.max()!, tallest = order.map { $0.height + 2 * padding }.max()!
-        // tamanhos candidatos, do menor para o maior (quadrados, depois retangulares 2:1)
+        // Candidate sizes, smallest to largest (squares and 2:1 rectangles)
         var candidates: [(Int, Int)] = []
         var side = 1
         while side <= maxSize { if side >= 1 { candidates.append((side, side)); if side * 2 <= maxSize { candidates.append((side * 2, side)); candidates.append((side, side * 2)) } }; side *= 2 }
@@ -61,7 +61,7 @@ public struct AtlasPacker: Sendable {
             for (w, h) in candidates { if let p = place(order, in: w, h) { return Result(width: w, height: h, placements: p) } }
             throw PackError.doesNotFit(maxSize: maxSize)
         }
-        // tamanho livre: tenta várias larguras e fica com a de menor área (empate: a mais quadrada)
+        // Free size: try several widths and keep the smallest area (ties: the squarer one)
         var best: Result?
         let upper = min(maxSize, max(widest, Int(Double(area).squareRoot().rounded(.up)) * 2))
         var w = widest
@@ -78,8 +78,6 @@ public struct AtlasPacker: Sendable {
         throw PackError.doesNotFit(maxSize: maxSize)
     }
 
-    // MARK: MaxRects
-
     // swiftlint:disable:next type_name
     private struct R { var x: Int, y: Int, w: Int, h: Int }
 
@@ -89,7 +87,7 @@ public struct AtlasPacker: Sendable {
         out.reserveCapacity(items.count)
         for item in items {
             let w = item.width + 2 * padding, h = item.height + 2 * padding
-            // BSSF: menor sobra no lado curto; desempate por menor sobra no lado longo, depois y, depois x
+            // BSSF: least leftover on the short side; ties by leftover on the long side, then y, then x
             var best: (score: (Int, Int, Int, Int), r: R)?
             for f in free where w <= f.w && h <= f.h {
                 let score = (min(f.w - w, f.h - h), max(f.w - w, f.h - h), f.y, f.x)
@@ -97,7 +95,7 @@ public struct AtlasPacker: Sendable {
             }
             guard let chosen = best?.r else { return nil }
             out.append(Placement(name: item.name, x: chosen.x + padding, y: chosen.y + padding, width: item.width, height: item.height))
-            // divide os livres que se sobrepõem ao ocupado
+            // Split free rectangles that overlap the placed one
             var next: [R] = []
             for f in free {
                 guard chosen.x < f.x + f.w, chosen.x + chosen.w > f.x, chosen.y < f.y + f.h, chosen.y + chosen.h > f.y else { next.append(f); continue }
@@ -106,7 +104,7 @@ public struct AtlasPacker: Sendable {
                 if chosen.y > f.y { next.append(R(x: f.x, y: f.y, w: f.w, h: chosen.y - f.y)) }
                 if chosen.y + chosen.h < f.y + f.h { next.append(R(x: f.x, y: chosen.y + chosen.h, w: f.w, h: f.y + f.h - (chosen.y + chosen.h))) }
             }
-            // remove retângulos contidos em outros
+            // Drop rectangles contained in others
             var pruned: [R] = []
             for (i, a) in next.enumerated() {
                 let contained = next.enumerated().contains { j, b in

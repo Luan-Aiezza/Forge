@@ -4,7 +4,7 @@ import Foundation
 import ForgeJSON
 import ForgeScene
 
-/// Protocolo do live edit (S7): quadros com prefixo de 4 bytes (big endian) e corpo JSON.
+/// Live edit protocol: frames with a 4-byte (big endian) length prefix and a JSON body.
 public enum LiveEditWire {
     public static let protocolVersion = 1
     public static let maxFrame = 1 << 20

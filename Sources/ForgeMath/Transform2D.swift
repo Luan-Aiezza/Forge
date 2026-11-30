@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// Matriz 3×2 (dois eixos + origem), porta de `Transform2D` do Godot. `columns.0` = eixo X, `columns.1` = eixo Y.
+/// 3x2 matrix (two axes plus origin), port of Godot's `Transform2D`. `x` is the X axis, `y` is the Y axis.
 public struct Transform2D: Equatable, Sendable {
     public var x: Vector2
     public var y: Vector2
@@ -26,12 +26,12 @@ public struct Transform2D: Equatable, Sendable {
     public func xform(_ v: Vector2) -> Vector2 { Vector2(tdotx(v) + origin.x, tdoty(v) + origin.y) }
     private func tdotx(_ v: Vector2) -> Float { x.x * v.x + y.x * v.y }
     private func tdoty(_ v: Vector2) -> Float { x.y * v.x + y.y * v.y }
-    /// Só a parte linear (direções, não posições).
+    /// Linear part only (directions, not positions).
     public func basisXform(_ v: Vector2) -> Vector2 { Vector2(tdotx(v), tdoty(v)) }
     public func basisXformInv(_ v: Vector2) -> Vector2 { Vector2(x.dot(v), y.dot(v)) }
     public func xformInv(_ v: Vector2) -> Vector2 { basisXformInv(v - origin) }
 
-    /// Inversa só para rotação (sem escala): transposta. Use `affineInverse` com escala.
+    /// Inverse for rotation only (no scale): the transpose. Use `affineInverse` with scale.
     public var inverse: Transform2D {
         var t = self
         swap(&t.x.y, &t.y.x)
@@ -89,7 +89,7 @@ public struct Transform2D: Equatable, Sendable {
         return t
     }
 
-    /// `a * b`: aplica `b` primeiro, depois `a` (como no Godot).
+    /// `a * b`: applies `b` first, then `a` (like Godot).
     public static func * (a: Transform2D, b: Transform2D) -> Transform2D {
         Transform2D(x: a.basisXform(b.x), y: a.basisXform(b.y), origin: a.xform(b.origin))
     }
@@ -99,7 +99,7 @@ public struct Transform2D: Equatable, Sendable {
     public func isEqualApprox(_ o: Transform2D) -> Bool { x.isEqualApprox(o.x) && y.isEqualApprox(o.y) && origin.isEqualApprox(o.origin) }
     public var isFinite: Bool { x.x.isFinite && x.y.isFinite && y.x.isFinite && y.y.isFinite && origin.x.isFinite && origin.y.isFinite }
 
-    /// Retângulo envolvente do retângulo transformado.
+    /// Bounding rectangle of the transformed rectangle.
     public func xform(_ r: Rect2) -> Rect2 {
         let p0 = xform(r.position), p1 = xform(Vector2(r.position.x + r.size.x, r.position.y))
         let p2 = xform(Vector2(r.position.x, r.position.y + r.size.y)), p3 = xform(r.end)
@@ -108,7 +108,7 @@ public struct Transform2D: Equatable, Sendable {
         return out
     }
 
-    /// Interpolação como `interpolate_with` do Godot: rotação e inclinação pelo caminho curto, escala e origem lineares.
+    /// Like Godot's `interpolate_with`: rotation and skew along the shortest path, scale and origin linearly.
     public func interpolated(with o: Transform2D, _ t: Float) -> Transform2D {
         Transform2D(rotation: FMath.lerpAngle(rotation, o.rotation, t), scale: scale.lerp(to: o.scale, t),
                     skew: FMath.lerpAngle(skew, o.skew, t), position: origin.lerp(to: o.origin, t))

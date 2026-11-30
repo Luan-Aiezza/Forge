@@ -3,14 +3,14 @@
 import ForgeCore
 import ForgeJSON
 
-/// Identidade de autoria da entidade no mundo de jogo (ID estável do arquivo + nome de exibição).
+/// Authoring identity of an entity in the game world (stable file ID plus display name).
 public struct SceneIdentity: Component, Equatable {
     public var id: String
     public var name: String?
     public init(id: String, name: String? = nil) { self.id = id; self.name = name }
 }
 
-/// Resultado de instanciar uma cena: o mapa ID ⇄ `Entity` (1.8) e o que não pôde ser aplicado.
+/// Result of instantiating a scene: the ID to `Entity` maps and whatever could not be applied.
 public struct LoadedScene: Sendable {
     public var entityByID: [String: Entity] = [:]
     public var idByEntity: [Entity: String] = [:]
@@ -19,16 +19,16 @@ public struct LoadedScene: Sendable {
 }
 
 public enum SceneInstantiator {
-    /// `SceneFile` → `World`. Nunca falha: o que não se aplica vira diagnóstico (componente desconhecido,
-    /// valor inválido, referência ausente) e a entidade é criada mesmo assim. Componentes desconhecidos
-    /// **não** vão para o `World`: ficam no `SceneFile` (que é o documento).
+    /// `SceneFile` to `World`. Never fails: anything that cannot be applied (unknown component, invalid value,
+    /// missing reference) becomes a diagnostic and the entity is still created. Unknown components are not
+    /// put in the `World`; they stay in the `SceneFile`, which is the document.
     public static func instantiate(_ scene: SceneFile, registry: ComponentRegistry, into world: inout World) -> LoadedScene {
         var loaded = LoadedScene()
-        // 1ª passada: entidades, hierarquia e campos comuns
+        // First pass: entities, hierarchy and plain fields
         var pendingRefs: [(entity: Entity, path: FieldPath, target: JSONValue, owner: String)] = []
         for rec in scene.entities {
             guard loaded.entityByID[rec.id] == nil else {
-                loaded.diagnostics.append(.init(.error, rec.id, "id duplicado: entidade ignorada")); continue
+                loaded.diagnostics.append(.init(.error, rec.id, "duplicate id: entity ignored")); continue
             }
             let e = world.spawn(SceneIdentity(id: rec.id, name: rec.name))
             loaded.entityByID[rec.id] = e
@@ -36,36 +36,36 @@ public enum SceneInstantiator {
             if let p = rec.parent, let pe = loaded.entityByID[p] {
                 world.setParent(e, to: pe)
             } else {
-                if let p = rec.parent { loaded.diagnostics.append(.init(.error, rec.id, "pai \"\(p)\" não existe ou vem depois: entidade vira raiz")) }
+                if let p = rec.parent { loaded.diagnostics.append(.init(.error, rec.id, "parent \"\(p)\" does not exist or comes later: entity becomes a root")) }
                 loaded.roots.append(e)
             }
             for (cname, data) in rec.components.members {
                 guard let d = registry.descriptor(named: cname) else {
-                    loaded.diagnostics.append(.init(.warning, "\(rec.id)/\(cname)", "componente desconhecido: não entra no mundo (preservado no arquivo)")); continue
+                    loaded.diagnostics.append(.init(.warning, "\(rec.id)/\(cname)", "unknown component: not added to the world (preserved in the file)")); continue
                 }
                 guard case .object(let fields) = data else { continue }
                 d.addDefault(&world, e)
                 for (fname, raw) in fields.members {
                     let path = "\(rec.id)/\(d.name)/\(fname)"
                     guard let fi = d.fieldIndex(fname) else {
-                        loaded.diagnostics.append(.init(.warning, path, "campo desconhecido ignorado")); continue
+                        loaded.diagnostics.append(.init(.warning, path, "unknown field ignored")); continue
                     }
                     let f = d.fields[fi]
                     if f.type == .entityRef { if raw != .null { pendingRefs.append((e, FieldPath(component: d.name, field: fname), raw, rec.id)) }; continue }
-                    guard let v = f.parse(raw) else { loaded.diagnostics.append(.init(.error, path, "valor inválido (esperado \(f.type.rawValue)): campo fica com o padrão")); continue }
+                    guard let v = f.parse(raw) else { loaded.diagnostics.append(.init(.error, path, "invalid value (expected \(f.type.rawValue)): field keeps its default")); continue }
                     if f.options.usage == .readOnly { continue }
                     do { try registry.set(FieldPath(component: d.name, field: fname), of: e, in: &world, to: v) } catch { loaded.diagnostics.append(.init(.error, path, "\(error)")) }
                 }
             }
         }
-        // 2ª passada: referências entre entidades
+        // Second pass: references between entities
         for ref in pendingRefs {
             let path = "\(ref.owner)/\(ref.path.component)/\(ref.path.field)"
             guard case .string(let id) = ref.target else {
-                loaded.diagnostics.append(.init(.warning, path, "referência de instância de prefab ainda não suportada no mundo")); continue
+                loaded.diagnostics.append(.init(.warning, path, "prefab instance references are not yet supported in the world")); continue
             }
             guard let target = loaded.entityByID[id] else {
-                loaded.diagnostics.append(.init(.warning, path, "MissingRef: \"\(id)\" não existe; fica vazio")); continue
+                loaded.diagnostics.append(.init(.warning, path, "MissingRef: \"\(id)\" does not exist; left empty")); continue
             }
             try? registry.set(ref.path, of: ref.entity, in: &world, to: .entityRef(target))
         }
@@ -74,9 +74,9 @@ public enum SceneInstantiator {
 }
 
 public enum SceneSnapshot {
-    /// `World` → `SceneFile` de **jogo** (sem autoria): componentes registrados, na ordem da hierarquia.
-    /// Perde, por definição: prefabs/overrides, componentes desconhecidos, metadados de editor e a ordem
-    /// de chaves original. IDs vêm de `SceneIdentity`; sem ele, gera `e_` + índice em base 36 (determinístico).
+    /// `World` to a runtime (non-authoring) `SceneFile`: registered components, in hierarchy order.
+    /// Lossy by design: prefabs/overrides, unknown components, editor metadata and the original key order
+    /// are dropped. IDs come from `SceneIdentity`; without it, generates `e_` + base-36 index (deterministic).
     public static func capture(_ world: World, registry: ComponentRegistry, name: String? = nil) -> SceneFile {
         var world = world
         var ids: [Entity: String] = [:]

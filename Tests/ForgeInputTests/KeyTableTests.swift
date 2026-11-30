@@ -8,7 +8,7 @@ import Testing
 @Suite struct KeyTableTests {
     @Test func tableMapsEveryMacKeyCodeToADistinctHIDUsage() {
         let values = Array(MacKeyMap.table.values)
-        #expect(Set(values).count == values.count, "dois kVK com o mesmo uso HID")
+        #expect(Set(values).count == values.count, "two kVK codes share the same HID usage")
         #expect(MacKeyMap.table.count >= 110)
         #expect(MacKeyMap.physicalKey(forKeyCode: 13) == .w && MacKeyMap.physicalKey(forKeyCode: 0) == .a)
         #expect(MacKeyMap.physicalKey(forKeyCode: 1) == .s && MacKeyMap.physicalKey(forKeyCode: 2) == .d)
@@ -22,10 +22,10 @@ import Testing
         for (keyCode, hid) in MacKeyMap.table {
             guard let expected = MacKeyMap.ansiCharacter[hid] else { continue }
             let produced = KeyLayout.character(keyCode: keyCode, in: us)
-            #expect(produced == String(expected), "kVK \(keyCode) → HID \(hid): layout US produz \(String(describing: produced)), esperado \(expected)")
+            #expect(produced == String(expected), "kVK \(keyCode) -> HID \(hid): US layout produces \(String(describing: produced)), expected \(expected)")
             checked += 1
         }
-        #expect(checked == 26 + 10 + 11, "esperava 47 teclas imprimíveis ANSI, verificou \(checked)")
+        #expect(checked == 26 + 10 + 11, "expected 47 printable ANSI keys, checked \(checked)")
     }
 
     @Test func modifierAndNavigationKeysUseTheirHIDBlocks() {
@@ -39,7 +39,7 @@ import Testing
     @Test func physicalKeyIsStableAcrossLayoutsWhileTheLabelChanges() throws {
         let layouts = KeyLayout.installed()
         let us = try #require(layouts.first { $0.id == "com.apple.keylayout.US" })
-        // As quatro teclas WASD (por posição) em todos os layouts instalados: a tecla física é sempre a mesma, a letra não.
+        // The four WASD keys (by position) in every installed layout: the physical key is always the same, the letter is not.
         let wasdCodes: [UInt16] = [13, 0, 1, 2]
         var layoutsWhereLabelDiffers = 0
         for layout in layouts {
@@ -48,9 +48,9 @@ import Testing
             for code in wasdCodes { #expect(MacKeyMap.physicalKey(forKeyCode: code) != nil) }
         }
         #expect(layouts.count >= 1)
-        // Se houver layouts não-QWERTY instalados (AZERTY, Dvorak, Colemak…), a letra muda; o teste só exige que a
-        // tabela não dependa disso.
-        print("layouts instalados: \(layouts.count); com rótulos WASD diferentes do US: \(layoutsWhereLabelDiffers)")
+        // If non-QWERTY layouts are installed (AZERTY, Dvorak, Colemak...), the letter changes; the test only requires that the
+        // table does not depend on it.
+        print("installed layouts: \(layouts.count); with WASD labels different from US: \(layoutsWhereLabelDiffers)")
     }
 }
 
@@ -71,19 +71,19 @@ import Testing
         let l = ModifierTracker.Device.leftShift, r = ModifierTracker.Device.rightShift
         #expect(t.flagsChanged(keyCode: leftShiftKey, modifierFlags: shiftGeneric | l)?.pressed == true)
         #expect(t.flagsChanged(keyCode: rightShiftKey, modifierFlags: shiftGeneric | l | r)?.pressed == true)
-        // Solta a esquerda: o bit genérico continua ligado por causa da direita, mas o do dispositivo diz a verdade.
+        // Release the left one: the generic bit stays on because of the right one, but the device bit tells the truth.
         let up = t.flagsChanged(keyCode: leftShiftKey, modifierFlags: shiftGeneric | r)
         #expect(up?.key == .leftShift && up?.pressed == false)
         #expect(t.down == [rightShiftKey])
     }
 
     @Test func withoutDeviceBitsTheGenericBitCannotTellWhichSideWasReleased() {
-        // Limite conhecido (eventos sintéticos): com as duas apertadas, soltar uma mantém o bit genérico → "ainda apertada".
+        // Known limit (synthetic events): with both held, releasing one keeps the generic bit -> "still down".
         var t = ModifierTracker()
         _ = t.flagsChanged(keyCode: leftCmd, modifierFlags: cmdGeneric)
         _ = t.flagsChanged(keyCode: rightCmd, modifierFlags: cmdGeneric)
         let up = t.flagsChanged(keyCode: leftCmd, modifierFlags: cmdGeneric)
-        #expect(up?.pressed == true)                       // incorreto, e é por isso que se prefere o bit do dispositivo
+        #expect(up?.pressed == true)                       // incorrect, which is why the device bit is preferred
         let last = t.flagsChanged(keyCode: rightCmd, modifierFlags: 0)
         #expect(last?.pressed == false)
     }
