@@ -373,7 +373,7 @@ public final class SceneRenderer { // swiftlint:disable:this type_body_length
             let local = Rect2(position: SIMD2(inst.dstRect.x, inst.dstRect.y), size: size)
             let bounds = (cull * gm).xform(local)
             if !bounds.intersects(visible, includeBorders: true) { stats.culled += 1; continue }
-            if sprite.tint.w < 0.007 { stats.culled += 1; continue }   // alpha cutoff as in Godot
+            if sprite.tint.w < 0.007 { stats.culled += 1; continue }   // alpha cutoff
             let blend: SpriteBlend = switch sprite.blend {
             case .alpha: .mix
             case .premultiplied: .premultiplied

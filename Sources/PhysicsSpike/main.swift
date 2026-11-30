@@ -3,7 +3,7 @@
 import Foundation
 import ForgePhysics
 
-// Usage: `PhysicsSpike scenarios <scenarios.json> <output.json>` and `PhysicsSpike compare <godot.json> <forge.json>`.
+// Usage: `PhysicsSpike scenarios <scenarios.json> <output.json>` and `PhysicsSpike compare <reference.json> <forge.json>`.
 let args = CommandLine.arguments
 func read(_ path: String) -> Data {
     guard let d = FileManager.default.contents(atPath: path) else { print("could not find \(path)"); exit(2) }
@@ -40,7 +40,7 @@ case "bench":
         let p = CharacterBody(space: space, at: Vec2(0, 59.95), shapes: [ShapeInstance(RectangleShape(halfExtents: Vec2(10, 20)))])
         let frames = 600
         let ms = time { for _ in 0..<frames { p.velocity.x = 200; p.velocity.y += 980 * dt; p.moveAndSlide(delta: dt); p.position.x = fmodf(p.position.x, 1000) } }
-        print(String(format: "move_and_slide with %5d static bodies: %.1f µs per call", obstacles + 1, ms / Double(frames) * 1000))
+        print(String(format: "moveAndSlide with %5d static bodies: %.1f µs per call", obstacles + 1, ms / Double(frames) * 1000))
     }
     for count in [20, 100, 300] {
         let space = Space()
@@ -56,5 +56,5 @@ case "bench":
         print(String(format: "pyramid of %3d boxes: %.2f ms per step (60 steps)", made, ms / 60))
     }
 default:
-    print("usage: PhysicsSpike scenarios <scenarios.json> <output.json> | PhysicsSpike compare <godot.json> <forge.json>")
+    print("usage: PhysicsSpike scenarios <scenarios.json> <output.json> | PhysicsSpike compare <reference.json> <forge.json>")
 }

@@ -174,7 +174,7 @@ private func deepestContact(_ a: Shape2D, _ ta: Transform2D, _ b: Shape2D, _ tb:
             if depth < 0.5 { continue }
             let contact = deepestContact(sa.make(), ta, sb.make(), tb)
             guard contact.collided else { Issue.record("should collide: \(sa) × \(sb) depth \(depth)"); continue }
-            // Godot convention: moving A by (b − a) resolves the penetration.
+            // Convention: moving A by (b − a) resolves the penetration.
             let t = contact.b - contact.a
             let length = Double(t.length)
             #expect(abs(length - depth) < max(0.05, depth * 0.01), "\(sa) × \(sb): SAT depth \(length), oracle \(depth)")

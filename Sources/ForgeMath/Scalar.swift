@@ -2,8 +2,8 @@
 
 import Foundation
 
-/// Scalar functions ported from Godot's `core/math/math_funcs.h` (identical behavior, including the
-/// relative tolerances of `is_equal_approx`).
+/// Scalar helper functions (including the
+/// relative tolerances of `isEqualApprox`).
 public enum FMath {
     public static let epsilon: Float = 0.00001      // CMP_EPSILON
     public static let pi = Float.pi
@@ -48,7 +48,7 @@ public enum FMath {
         return from + min(max(delta, a - pi), a) * (d >= 0 ? 1 : -1)
     }
 
-    /// Godot's `wrapf`: value in [min, max).
+    /// Wraps a value in [min, max).
     public static func wrap(_ v: Float, _ lo: Float, _ hi: Float) -> Float {
         let range = hi - lo
         if isZeroApprox(range) { return lo }
@@ -77,6 +77,6 @@ public enum FMath {
 }
 
 extension Float {
-    /// Sign as in Godot (`SIGN`): 0 -> 0.
+    /// Sign: 0 -> 0.
     var signum: Float { self > 0 ? 1 : (self < 0 ? -1 : 0) }
 }

@@ -8,14 +8,14 @@ public enum FramePhase: Sendable {
     case update
 }
 
-/// Subdivision of each phase. `late` corresponds to the Godot step where timers and tweens run,
+/// Subdivision of each phase. `late` corresponds to the step where timers and tweens run,
 /// which happens **after** nodes and **before** deferred destroys.
 public enum SystemStage: Sendable {
     case main
     case late
 }
 
-/// How a system reacts to pause (like Godot's `process_mode`, at system level).
+/// How a system reacts to pause (at system level).
 public enum ProcessMode: Sendable {
     /// Stops while the game is paused.
     case pausable
@@ -29,7 +29,7 @@ public enum ProcessMode: Sendable {
 public struct SystemContext: Sendable {
     /// Phase step, already multiplied by `timeScale`.
     public var dt: Double
-    /// Phase step without `timeScale` (for timers with `ignore_time_scale`).
+    /// Phase step without `timeScale` (for timers that ignore time scale).
     public var unscaledDt: Double
     public let phase: FramePhase
     public let stage: SystemStage
@@ -57,8 +57,8 @@ public protocol System {
     mutating func update(_ world: inout World, _ context: inout SystemContext)
 }
 
-/// Ordered list of systems. Execution order is **(priority, insertion order)**, like Godot orders
-/// nodes by (priority, tree order). Lower priorities run first.
+/// Ordered list of systems. Execution order is **(priority, insertion order)**, like nodes are ordered
+/// by (priority, tree order). Lower priorities run first.
 public struct Schedule {
     private struct Entry {
         var system: any System

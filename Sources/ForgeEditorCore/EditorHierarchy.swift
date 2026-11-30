@@ -15,7 +15,7 @@ extension EditorDocument {
         }
     }
 
-    /// `"Name"`, or `"Name 2"`, `"Name 3"`... if a sibling already has it (like Godot when adding a node).
+    /// `"Name"`, or `"Name 2"`, `"Name 3"`... if a sibling already has it.
     public func uniqueName(_ base: String, under parent: String?, excluding id: String? = nil) -> String {
         let taken = Set(scene.entities.filter { $0.parent == parent && $0.id != id }.compactMap(\.name))
         if !taken.contains(base) { return base }
@@ -43,7 +43,7 @@ extension EditorDocument {
     }
 
     /// Duplicates the selected subtrees right after each original, with new ids. References between entities
-    /// **inside** the copy are remapped; references pointing outside stay pointing outside (like Godot's `duplicate`).
+    /// **inside** the copy are remapped; references pointing outside stay pointing outside.
     @discardableResult
     public func duplicateSelection() throws -> [String] {
         var created: [String] = []

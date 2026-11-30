@@ -1,8 +1,8 @@
 // Copyright © 2026 Luan Aiezza.
 
 /// Physical key identified by its **HID usage** (USB HID, page 0x07). It is the same numbering as `UIKey.keyCode`
-/// (iOS), `GCKeyCode` (GameController) and SDL scancodes, so it works on all three platforms; only macOS's NSEvent
-/// uses another (`kVK_*`) and needs the `MacKeyMap` table. Corresponds to Godot's `physical_keycode`:
+/// (iOS) and `GCKeyCode` (GameController), so it works on all three platforms; only macOS's NSEvent
+/// uses another (`kVK_*`) and needs the `MacKeyMap` table. It identifies
 /// the key's position, which does not change with the layout (WASD stays WASD on an AZERTY or Dvorak keyboard).
 public struct PhysicalKey: Hashable, Sendable, RawRepresentable {
     public let rawValue: UInt16
@@ -29,7 +29,7 @@ public struct PhysicalKey: Hashable, Sendable, RawRepresentable {
     public var isModifier: Bool { (0xE0...0xE7).contains(rawValue) }
 }
 
-/// `kVK_*` (NSEvent.keyCode) -> HID usage table, the same as SDL's (`SDL_cocoakeyboard.m`, `darwin_scancode_table`).
+/// `kVK_*` (NSEvent.keyCode) -> HID usage table, using the USB HID usage numbering.
 public enum MacKeyMap {
     public static let table: [UInt16: UInt16] = [
         0: 0x04, 1: 0x16, 2: 0x07, 3: 0x09, 4: 0x0B, 5: 0x0A, 6: 0x1D, 7: 0x1B, 8: 0x06, 9: 0x19, 10: 0x64, 11: 0x05,

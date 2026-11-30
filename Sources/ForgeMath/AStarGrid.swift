@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// Grid pathfinding (A*), port of Godot's `AStarGrid2D` (`core/math/a_star_grid_2d.cpp`): solid cells, per-cell
+/// Grid pathfinding (A*): solid cells, per-cell
 /// weight, diagonal modes, heuristics, ties broken by larger `g`, and partial paths to the cell closest to the target.
 /// No `jumping` (Jump Point Search).
 public final class AStarGrid {
@@ -23,7 +23,7 @@ public final class AStarGrid {
         if bidirectional { links[b, default: []].append(a) }
     }
     public var diagonalMode = DiagonalMode.always
-    /// Cost between neighbors (Godot default: euclidean) and estimate to the target.
+    /// Cost between neighbors (default: euclidean) and estimate to the target.
     public var computeHeuristic = Heuristic.euclidean
     public var estimateHeuristic = Heuristic.euclidean
     private var solid: [Bool]
@@ -42,7 +42,7 @@ public final class AStarGrid {
     public func isSolid(_ c: Cell) -> Bool { contains(c) ? solid[i(c)] : true }   // outside the grid counts as a wall
     public func setSolid(_ c: Cell, _ value: Bool = true) { if contains(c) { solid[i(c)] = value } }
     public func weight(_ c: Cell) -> Float { contains(c) ? weights[i(c)] : 1 }
-    /// Godot's `weight_scale`: multiplies the cost of **entering** the cell (>= 0; 0 makes the cell free).
+    /// Multiplies the cost of **entering** the cell (>= 0; 0 makes the cell free).
     public func setWeight(_ c: Cell, _ w: Float) { if contains(c), w >= 0, w.isFinite { weights[i(c)] = w } }
     public func fillSolid(x: Int, y: Int, width w: Int, height h: Int, _ value: Bool = true) {
         for yy in max(0, y)..<max(0, min(height, y + h)) { for xx in max(0, x)..<max(0, min(width, x + w)) { solid[yy * width + xx] = value } }
@@ -111,7 +111,7 @@ public final class AStarGrid {
     private struct Node { var cell: Cell; var g: Float; var f: Float; var h: Float }
 
     /// Path from `from` to `to` (both inclusive). Empty if `from` is solid or outside the grid, or if `to` is solid/unreachable
-    /// unless `allowPartial`: then it goes to the reached cell closest to the target (ties: smaller `g`), like Godot.
+    /// unless `allowPartial`: then it goes to the reached cell closest to the target (ties: smaller `g`).
     public func path(from: Cell, to: Cell, allowPartial: Bool = false) -> [Cell] {
         guard contains(from), contains(to), !solid[i(from)] else { return [] }
         if from == to { return [from] }

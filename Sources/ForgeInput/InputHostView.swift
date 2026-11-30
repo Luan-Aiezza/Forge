@@ -4,9 +4,9 @@
 import AppKit
 import SwiftUI
 
-/// `NSApplication` working around the AppKit bug where **`keyUp` with Command held never reaches the window**
-/// (`platform/macos/godot_application.mm:162-169`, from cocoadev "GameKeyboardHandlingAlmost"). Godot resends the event
-/// to `keyWindow`; here `event.window` is preferred because `keyWindow` is `nil` when the app is inactive.
+/// `NSApplication` working around the AppKit bug where **`keyUp` with Command held never reaches the window**.
+/// The event is resent
+/// to the window; `event.window` is preferred because `keyWindow` is `nil` when the app is inactive.
 public final class SpikeApplication: NSApplication {
     public nonisolated(unsafe) static var commandKeyUpWorkaround = true
 
@@ -20,7 +20,7 @@ public final class SpikeApplication: NSApplication {
 }
 
 /// View that captures keyboard, pointer, scroll and text (IME) and converts them into `InputEvent`s for the `InputBuffer`.
-/// Keyboard follows Godot's model (`godot_content_view.mm`): physical key separate from text; echo does not change state;
+/// Keyboard model: physical key separate from text; echo does not change state;
 /// modifiers derived from `flagsChanged`; focus loss releases everything; during IME composition the key does not reach the game.
 @MainActor
 public final class InputHostView: NSView, @preconcurrency NSTextInputClient {

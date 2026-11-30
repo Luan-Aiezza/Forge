@@ -45,7 +45,7 @@ import ForgeScene
         var w = World()
         var c = Collider(); c.size = SIMD2(10, 10)
         let top = w.spawn(Transform(position: SIMD2(0, 0)), c)
-        var rb = dyn(); rb.gravityScale = 0; rb.density = 100   // mass 1 (Godot's default)
+        var rb = dyn(); rb.gravityScale = 0; rb.density = 100   // mass 1 (default)
         let weight = w.spawn(Transform(position: SIMD2(0, 120)), box(10), rb)   // far away: the spring (rest 50) pulls upward
         var spring = SpringJointComponent(); spring.bodyA = top; spring.bodyB = weight; spring.length = 120; spring.restLength = 50; spring.stiffness = 20; spring.damping = 1
         _ = w.spawn(Transform(position: SIMD2(0, 0)), spring)

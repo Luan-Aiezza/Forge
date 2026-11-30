@@ -27,7 +27,7 @@ public struct VoiceID: Hashable, Sendable { public let raw: UInt32 }
 ///
 /// - Bus 0 is **Master** (always present); the others are named, with volume, mute and a `send` to another bus
 ///   (the target must have a **lower** index, which rules out cycles by construction).
-/// - `maxPolyphony` per source: past the limit, the source's **oldest** voice is cut (Godot's policy).
+/// - `maxPolyphony` per source: past the limit, the source's **oldest** voice is cut.
 /// - `isPaused`: silence without advancing voices (pausing the game pauses pausable audio).
 /// - Real time: no allocation, no retain/release; commands go through a fixed queue taken with `try_lock` on the audio thread.
 public final class ForgeMixer: @unchecked Sendable {

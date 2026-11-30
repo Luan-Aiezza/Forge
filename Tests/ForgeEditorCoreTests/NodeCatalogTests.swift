@@ -9,11 +9,11 @@ import ForgeJSON
 @Suite struct NodeCatalogTests {
     private let catalog = NodeCatalog()
 
-    @Test func coversTheBasicGodot2DNodes() {
-        let godot = Set(catalog.templates.compactMap(\.godotName))
-        for n in ["Node", "Node2D", "Marker2D", "Sprite2D", "AnimatedSprite2D", "Label", "TileMapLayer", "Camera2D", "CPUParticles2D", "StaticBody2D", "RigidBody2D",
-                  "CharacterBody2D", "AnimatableBody2D", "Area2D", "AudioStreamPlayer", "AudioStreamPlayer2D", "Timer", "RayCast2D", "ColorRect", "ParallaxLayer"] {
-            #expect(godot.contains(n), "missing the equivalent of \(n)")
+    @Test func coversTheBasic2DNodes() {
+        let ids = Set(catalog.templates.map(\.id))
+        for n in ["node", "node2d", "marker2d", "sprite2d", "animatedsprite2d", "label", "tilemap", "camera2d", "particles2d", "staticbody2d", "rigidbody2d",
+                  "characterbody2d", "animatablebody2d", "area2d", "audioplayer", "audioplayer2d", "timer", "raycast2d", "colorrect", "parallax"] {
+            #expect(ids.contains(n), "missing the template \(n)")
         }
         #expect(catalog.categories == ["Basic", "Visual", "Physics", "Drawing", "Animation", "Light & Navigation", "Interface", "Audio"])
         #expect(Set(catalog.templates.map(\.id)).count == catalog.templates.count, "unique ids")
@@ -59,11 +59,11 @@ import ForgeJSON
         func ids(_ q: String) -> [String] { catalog.search(q).map(\.id) }
         #expect(ids("sprite").prefix(2) == ["sprite2d", "animatedsprite2d"] || ids("sprite").first == "sprite2d")
         #expect(ids("CAMERA").first == "camera2d" && ids("câmera").first == "camera2d")
-        #expect(ids("rigidbody2d").first == "rigidbody2d", "by Godot name")
+        #expect(ids("rigidbody2d").first == "rigidbody2d", "by alternate name")
         #expect(ids("zone").contains("area2d") && ids("trigger").contains("area2d"))
         #expect(ids("rigid body") == ["rigidbody2d"] || ids("rigid body").first == "rigidbody2d", "several terms: all must appear")
         #expect(ids("").count == catalog.templates.count && ids("zzzz").isEmpty)
-        #expect(ids("tilemaplayer").contains("tilemap") && ids("player").contains("characterbody2d") && ids("aseprite").contains("animatedsprite2d"))
+        #expect(ids("tile").contains("tilemap") && ids("player").contains("characterbody2d") && ids("aseprite").contains("animatedsprite2d"))
     }
 }
 
@@ -124,7 +124,7 @@ import ForgeJSON
     }
 
     private let enemy = """
-    {"kind":"resource","version":1,"type":"nodeTemplate","name":"Enemy","data":{"id":"enemy","category":"My Nodes","icon":"ant","summary":"Patrols and deals damage","godot":"CharacterBody2D",
+    {"kind":"resource","version":1,"type":"nodeTemplate","name":"Enemy","data":{"id":"enemy","category":"My Nodes","icon":"ant","summary":"Patrols and deals damage",
       "tags":["evil","villâin"],"baseName":"Enemy","signature":["characterBody","animatedSprite"],
       "components":{"transform":{},"collider":{"size":[20,28]},"characterBody":{}},
       "children":[{"name":"Sprite","components":{"transform":{},"sprite":{},"animatedSprite":{}}}]}}

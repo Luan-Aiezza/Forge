@@ -22,8 +22,8 @@ public struct ImageTolerance: Equatable, Sendable {
     public static let gpu = ImageTolerance(maxChannelDelta: 2, maxDifferingPixelFraction: 0.001)
 }
 
-/// Difference metrics between two images, like Godot's `Image::compute_image_metrics`
-/// (`core/io/image.cpp`): max, mean, mean squared, RMS and PSNR, all over absolute per-channel
+/// Difference metrics between two images:
+/// max, mean, mean squared, RMS and PSNR, all over absolute per-channel
 /// differences (0...255).
 public struct ImageMetrics: Equatable, Sendable {
     public var max: Int

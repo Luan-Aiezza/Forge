@@ -11,7 +11,7 @@ private let maxBiasRotation = Float.pi / 8
 
 private func cross(_ a: Vec2, _ b: Vec2) -> Float { a.x * b.y - a.y * b.x }
 
-/// Port of `GodotBodyPair2D` (`godot_body_pair_2d.cpp`): persistent contacts, accumulated impulses and position bias.
+/// Persistent contacts, accumulated impulses and position bias.
 /// Not ported: CCD, contact reporting and one-way collision between rigid bodies (the target is the box stack).
 final class BodyPair: SolverConstraint {
     var involved: [CollisionObject] { [a, b] }
@@ -270,7 +270,7 @@ extension CollisionObject {
 
     var rotation: Float { atan2(transform.c0.y, transform.c0.x) }
 
-    /// `GodotBody2D::update_mass_properties` for rigid bodies (center of mass at the shapes' origin).
+    /// Mass properties for rigid bodies (center of mass at the shapes' origin).
     func updateMassProperties() {
         switch mode {
         case .rigid:
@@ -312,7 +312,7 @@ extension CollisionObject {
 }
 
 extension Shape2D {
-    /// `get_moment_of_inertia(mass, scale)` of each shape (`godot_shape_2d.cpp`).
+    /// Moment of inertia of each shape for the given mass and scale.
     func momentOfInertia(_ mass: Float, _ scale: Vec2) -> Float {
         switch self {
         case let s as SegmentShape: return mass * (s.a * scale).distanceSquared(to: s.b * scale) / 12
@@ -335,7 +335,7 @@ extension Shape2D {
 }
 
 extension Space {
-    /// One physics step (`GodotStep2D::step`): forces → pairs → contacts → solver → velocities → sleep.
+    /// One physics step: forces → pairs → contacts → solver → velocities → sleep.
     public func step(_ delta: Float) {
         for o in objects where o.massDirty { o.updateMassProperties() }
         settings.lastStep = delta
@@ -345,7 +345,7 @@ extension Space {
         // integrate forces
         for body in active { integrateForces(body, delta) }
 
-        // pairs (creation order defines resolution order; Godot gets it from the BVH)
+        // pairs (creation order defines resolution order)
         updatePairs()
 
         // islands: active bodies linked by pairs; static bodies do not link islands

@@ -3,7 +3,7 @@
 import ForgeCore
 import ForgeMath
 
-/// Cell shape (Godot's `TileSet.tile_shape`). The tile image already has the shape (diamond, hexagon) inside the atlas.
+/// Cell shape. The tile image already has the shape (diamond, hexagon) inside the atlas.
 public enum TileShape: String, FieldEnum {
     /// Square grid.
     case square
@@ -26,7 +26,7 @@ public struct Tilemap: Equatable {
     @Prop(min: 1) public var tileSize: SIMD2<Float> = SIMD2(16, 16)
     /// Atlas columns (tiles per row in the image).
     @Prop(min: 1) public var columns: Int = 1
-    /// Pixels between tiles in the atlas and image margin (like `TileSetAtlasSource`'s `separation` and `margins`).
+    /// Pixels between tiles in the atlas and image margin (separation and margins).
     public var spacing: Int = 0
     public var margin: Int = 0
     @Prop(multiline: true) public var data: String = ""

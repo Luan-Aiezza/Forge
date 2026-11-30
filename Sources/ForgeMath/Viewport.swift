@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// How content is fitted to the window, port of `Window::_update_viewport_size`.
+/// How content is fitted to the window.
 public struct StretchPolicy: Equatable, Sendable {
     public enum Mode: String, Sendable { case disabled, canvasItems, viewport }
     public enum Aspect: String, Sendable { case ignore, keep, keepWidth, keepHeight, expand }
@@ -81,7 +81,7 @@ public struct StretchPolicy: Equatable, Sendable {
 }
 
 /// 2D camera: `center` is the world point shown at the viewport center; `zoom` 2 magnifies 2x;
-/// `rotation` rotates the **world** opposite to the camera (like Godot's `Camera2D`).
+/// `rotation` rotates the **world** opposite to the camera.
 public struct Camera2DView: Equatable, Sendable {
     public var center: Vector2
     public var zoom: Vector2

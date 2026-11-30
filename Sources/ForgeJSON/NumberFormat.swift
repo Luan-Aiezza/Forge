@@ -4,9 +4,9 @@ import Foundation
 
 /// Canonical number format: **the shortest decimal representation that round-trips exactly** (Swift's
 /// `description` is exact and minimal), rewritten without `.0`, without `+` and without leading zeros in the
-/// exponent, `-0` as `0`. Fixed notation for `1e-4 <= |v| < 1e15` and scientific outside it (thresholds of Godot's `grisu2`).
+/// exponent, `-0` as `0`. Fixed notation for `1e-4 <= |v| < 1e15` and scientific outside it.
 public enum NumberFormat {
-    public static let maxFixedExponent = 15      // double's `digits10`, as in Godot
+    public static let maxFixedExponent = 15      // double's `digits10`
     public static let minFixedExponent = -4
 
     public static func canonical(_ value: Double) -> String { format(value.isFinite, value == 0, value.sign == .minus, "\(value.magnitude)") }

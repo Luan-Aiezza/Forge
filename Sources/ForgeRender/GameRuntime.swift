@@ -30,7 +30,7 @@ public final class GameRuntime {
     private var wasLeft = false, wasRight = false, wasHome = false, wasEnd = false, wasDelete = false, wasSelectAll = false
     /// Game time in seconds (sum of the unpaused fixed steps); this is the shaders' `time`.
     public private(set) var elapsed: Double = 0
-    /// 2D physics (port of GodotPhysics2D): the world's `Collider` and `RigidBody` are simulated every fixed step.
+    /// 2D physics: the world's `Collider` and `RigidBody` are simulated every fixed step.
     public let physics = PhysicsWorld()
     /// `AnimatedSprite` animations: advance every render frame.
     public let animations = AnimationSystem()

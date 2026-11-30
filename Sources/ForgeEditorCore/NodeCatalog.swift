@@ -4,7 +4,7 @@ import Foundation
 import ForgeJSON
 import ForgeScene
 
-/// A prebuilt entity (or subtree) with the right components, like a Godot node type.
+/// A prebuilt entity (or subtree) with the right components.
 /// Underneath it is still ECS (entity + components); the template only adds a name, icon, category and shortcut.
 public struct NodeTemplate: Equatable, Identifiable, Sendable {
     public struct Child: Equatable, Sendable {
@@ -22,8 +22,6 @@ public struct NodeTemplate: Equatable, Identifiable, Sendable {
     /// Display name.
     public var name: String
     public var category: String
-    /// Godot equivalent, also searchable: "Sprite2D", "RigidBody2D"...
-    public var godotName: String?
     /// SF Symbol name.
     public var icon: String
     public var summary: String
@@ -39,17 +37,17 @@ public struct NodeTemplate: Equatable, Identifiable, Sendable {
     /// `false` for project-defined templates, which win over built-ins when recognizing entities.
     public var isBuiltIn = true
 
-    public init(id: String, name: String, category: String, godotName: String? = nil, icon: String = "circle", summary: String = "", tags: [String] = [],
+    public init(id: String, name: String, category: String, icon: String = "circle", summary: String = "", tags: [String] = [],
                 baseName: String? = nil, components: [(String, JSONObject)] = [], children: [Child] = [], signature: [String]? = nil,
                 signatureValues: [(component: String, field: String, value: JSONValue)] = []) {
-        self.id = id; self.name = name; self.category = category; self.godotName = godotName; self.icon = icon; self.summary = summary; self.tags = tags
+        self.id = id; self.name = name; self.category = category; self.icon = icon; self.summary = summary; self.tags = tags
         self.baseName = baseName ?? name; self.components = components; self.children = children
         self.signature = signature ?? components.map(\.0)
         self.signatureValues = signatureValues
     }
 
     public static func == (a: NodeTemplate, b: NodeTemplate) -> Bool {
-        a.id == b.id && a.name == b.name && a.category == b.category && a.godotName == b.godotName && a.icon == b.icon && a.summary == b.summary
+        a.id == b.id && a.name == b.name && a.category == b.category && a.icon == b.icon && a.summary == b.summary
             && a.tags == b.tags && a.baseName == b.baseName && a.signature == b.signature && a.children == b.children
             && a.components.count == b.components.count && zip(a.components, b.components).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 }
     }
@@ -74,14 +72,14 @@ public struct NodeCatalog: Sendable {
     /// Lowercased text with diacritics removed.
     static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased() }
 
-    /// Like Godot's "Create New Node" dialog: every term must appear in the name, Godot name, tags, category or summary.
+    /// Every term must appear in the name, tags, category or summary.
     /// Results are ranked by relevance (exact name > prefix > contains) and stable.
     public func search(_ query: String) -> [NodeTemplate] {
         let terms = Self.fold(query).split(separator: " ").map(String.init)
         guard !terms.isEmpty else { return templates }
         var scored: [(Int, Int, NodeTemplate)] = []
         for (i, t) in templates.enumerated() {
-            let names = [t.name, t.godotName ?? "", t.id].map(Self.fold)
+            let names = [t.name, t.id].map(Self.fold)
             let haystack = (names + t.tags.map(Self.fold) + [Self.fold(t.category), Self.fold(t.summary)]).joined(separator: " ")
             guard terms.allSatisfy({ haystack.contains($0) }) else { continue }
             var score = 0

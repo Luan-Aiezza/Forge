@@ -5,14 +5,14 @@ import ForgeTesting
 
 /// Alpha border handling at import.
 public enum AlphaBorder {
-    /// Port of Godot's `Image::fix_alpha_edges`.
+    /// Fixes the RGB under transparent edge pixels.
     ///
     /// For each pixel with alpha **below** `threshold`, copies the **RGB** of the nearest pixel
     /// (within `radius`) whose alpha is **at least** `threshold`. Alpha never changes. Without this,
     /// linear filtering blends edge colors with the RGB hidden under transparency (usually
     /// black) and draws a dark outline around the sprite.
     ///
-    /// Godot constants: radius 4 and alpha threshold 20.
+    /// Defaults: radius 4 and alpha threshold 20.
     public static func fixed(_ image: RGBAImage, radius: Int = 4, threshold: UInt8 = 20) -> RGBAImage {
         var out = image
         let w = image.width, h = image.height
@@ -66,7 +66,7 @@ public struct TestAtlas {
     private let slot: Int
 
     /// `tiles[i]` is drawn in cell `i`, in reading order. With `padding > 0`, replicates each tile's edges
-    /// around it (equivalent to `use_texture_padding` of `TileSetAtlasSource`).
+    /// around it.
     public init(tiles: [RGBAImage], tileSize: Int, columns: Int, padding: Int) {
         precondition(tiles.allSatisfy { $0.width == tileSize && $0.height == tileSize })
         let rows = (tiles.count + columns - 1) / columns

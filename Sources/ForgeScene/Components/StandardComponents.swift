@@ -32,7 +32,7 @@ public struct Sprite: Equatable {
     public var flipX = false
     public var flipY = false
     public var blend: BlendMode = .alpha
-    /// Normal map (RGB, green up): with a `Light2D` in the scene, the sprite is lit by it (up to 8 lights; no shadows).
+    /// Normal map (RGB, green up): with a `light` in the scene, the sprite is lit by it (up to 8 lights; no shadows).
     @Prop(assetKind: "texture") public var normalMap: AssetRef = AssetRef(path: "")
     /// Specular highlight (Blinn-Phong) with `normalMap`: 0 = matte; 8…64 = increasingly glossy.
     @Prop(min: 0) public var shininess: Float = 0
@@ -65,9 +65,9 @@ public struct Camera: Equatable {
     public var current = false
     @Prop(min: 0.01, animatable: true) public var zoom: Float = 1
     @Prop(animatable: true) public var offset: SIMD2<Float> = .zero
-    /// Smoothing (`position_smoothing_speed`): 0 = the camera sticks to the target; higher = catches up faster (per second).
+    /// Smoothing: 0 = the camera sticks to the target; higher = catches up faster (per second).
     @Prop(min: 0) public var smoothing: Float = 0
-    /// World limits (`limit_left/top/right/bottom`): the view does not leave the rectangle (if it fits).
+    /// World limits (`limitLeft`, `limitTop`, `limitRight`, `limitBottom`): the view does not leave the rectangle (if it fits).
     public var limitEnabled = false
     public var limitLeft: Float = -10_000_000
     public var limitTop: Float = -10_000_000
@@ -88,22 +88,22 @@ public struct AudioSource: Equatable {
     public var loop = false
     public var autoplay = false
     @Prop(min: 1) public var maxPolyphony: Int = 1
-    /// `AudioStreamPlayer2D`: volume falls off with distance to the `audioListener` (or camera) and the sound pans by position.
+    /// Volume falls off with distance to the `audioListener` (or camera) and the sound pans by position.
     public var spatial = false
     /// Distance (px) at which the sound fades out.
     @Prop(min: 1) public var maxDistance: Float = 2000
     public init() {}
 }
 
-/// 2D audio listener (`AudioListener2D`): the position of the listener. With no `current`, the current camera (or the origin) is used.
+/// 2D audio listener: the position of the listener. With no `current`, the current camera (or the origin) is used.
 @Component("audioListener")
 public struct AudioListener: Equatable {
     public var current = true
     public init() {}
 }
 
-/// `polygon` (`CollisionPolygon2D`): `points` ("x y" per line), any simple polygon — physics splits it into convex triangles.
-/// `none`: the body has no shape of its own — shapes come from `collisionShape` children (like `StaticBody2D` + `CollisionShape2D`).
+/// `polygon`: `points` ("x y" per line), any simple polygon — physics splits it into convex triangles.
+/// `none`: the body has no shape of its own — shapes come from `collisionShape` children.
 public enum ColliderShape: String, FieldEnum { case box, circle, capsule, none, polygon }
 
 @Component("collider")
@@ -115,13 +115,13 @@ public struct Collider: Equatable {
     /// `shape = polygon`: vertices, one "x y" per line.
     @Prop(multiline: true) public var points: String = ""
     public var isTrigger = false
-    /// Collision masks (bits), as in Godot: which layers it is on and which it collides with.
+    /// Collision masks (bits): which layers it is on and which it collides with.
     public var layers: Int = 1
     public var mask: Int = 1
     public init() {}
 }
 
-/// Child collision shape (`CollisionShape2D`): joins the body (`collider`/`rigidBody`/`characterBody`) of the **direct parent**, at a position
+/// Child collision shape: joins the body (`collider`/`rigidBody`/`characterBody`) of the **direct parent**, at a position
 /// and rotation relative to it. A body can have several (compound shapes). With `collider.shape = none`, only the children count.
 @Component("collisionShape")
 public struct CollisionShape: Equatable {
@@ -143,10 +143,10 @@ public struct CollisionShape: Equatable {
 
 public enum CharacterMotionMode: String, FieldEnum { case grounded, floating }
 
-/// What happens to velocity when leaving a moving platform (`CharacterBody2D.platform_on_leave`).
+/// What happens to velocity when leaving a moving platform.
 public enum PlatformExit: String, FieldEnum { case addVelocity, addUpwardVelocity, doNothing }
 
-/// Code-driven body with `move_and_slide` (port of `CharacterBody2D`): the game writes `velocity`; physics moves it,
+/// Code-driven body with `moveAndSlide`: the game writes `velocity`; physics moves it,
 /// slides along walls and slopes and fills `onFloor`/`onWall`/`onCeiling`. Needs a `collider`; does not combine with `rigidBody`.
 @Component("characterBody")
 public struct CharacterController: Equatable {
@@ -171,7 +171,7 @@ public struct CharacterController: Equatable {
     public init() {}
 }
 
-/// Frame animation (Godot's `AnimatedSprite2D`): reads a `spriteFrames` resource (from `forge import`/Aseprite) and writes the
+/// Frame animation: reads a `spriteFrames` resource (from `forge import`/Aseprite) and writes the
 /// crop into the same entity's `sprite` every frame.
 @Component("animatedSprite")
 public struct AnimatedSprite: Equatable {
@@ -186,7 +186,7 @@ public struct AnimatedSprite: Equatable {
     public init() {}
 }
 
-/// Timer (Godot's `Timer`): counts `waitTime` seconds and, on reaching zero, raises `timedOut` for **one** fixed step
+/// Timer: counts `waitTime` seconds and, on reaching zero, raises `timedOut` for **one** fixed step
 /// (game systems read `timedOut`); `oneShot = false` restarts by itself.
 @Component("timer")
 public struct CountdownTimer: Equatable {
@@ -201,7 +201,7 @@ public struct CountdownTimer: Equatable {
     public init() {}
 }
 
-/// Ray cast by physics every step (`RayCast2D`): from `transform` to `target` (local, in pixels).
+/// Ray cast by physics every step: from `transform` to `target` (local, in pixels).
 @Component("rayCast")
 public struct RayCast: Equatable {
     public var target: SIMD2<Float> = SIMD2(0, 50)
@@ -215,7 +215,7 @@ public struct RayCast: Equatable {
     public init() {}
 }
 
-/// Shape sweep (`ShapeCast2D`): moves the shape from `transform` to `target` (local, px) and reports where and what it hits first.
+/// Shape sweep: moves the shape from `transform` to `target` (local, px) and reports where and what it hits first.
 /// The search samples the path and refines the contact point (precision of ~1/64 of the step).
 @Component("shapeCast")
 public struct ShapeCast: Equatable {
@@ -241,7 +241,7 @@ public struct Parallax: Equatable {
     public init() {}
 }
 
-/// Polyline (`Line2D`): `points` as text (one `x y` per line, see `PointList`), thickness in pixels.
+/// Polyline: `points` as text (one `x y` per line, see `PointList`), thickness in pixels.
 @Component("line")
 public struct Line2D: Equatable {
     @Prop(multiline: true) public var points: String = ""
@@ -255,7 +255,7 @@ public struct Line2D: Equatable {
     public init() {}
 }
 
-/// Filled polygon (`Polygon2D`): triangulated by ear clipping; solid color (no texture yet).
+/// Filled polygon: triangulated by ear clipping; solid color (no texture yet).
 @Component("polygon")
 public struct Polygon2D: Equatable {
     @Prop(multiline: true) public var points: String = ""
@@ -265,7 +265,7 @@ public struct Polygon2D: Equatable {
     public init() {}
 }
 
-/// Path (`Path2D`): the polyline that `pathFollow` walks.
+/// Path: the polyline that `pathFollow` walks.
 @Component("path")
 public struct GamePath: Equatable {
     @Prop(multiline: true) public var points: String = ""
@@ -275,7 +275,7 @@ public struct GamePath: Equatable {
     public init() {}
 }
 
-/// Follows a `path` (`PathFollow2D`): `progress` in pixels along the path; `speed` in px/s moves on its own.
+/// Follows a `path`: `progress` in pixels along the path; `speed` in px/s moves on its own.
 @Component("pathFollow")
 public struct PathFollower: Equatable {
     /// Entity with the `path` component (by file id).
@@ -296,17 +296,17 @@ public struct CanvasLayer: Equatable {
     public init() {}
 }
 
-/// Reports whether an area is on screen (`VisibleOnScreenNotifier2D`): `rect` (width, height) centered on the entity.
+/// Reports whether an area is on screen: `rect` (width, height) centered on the entity.
 @Component("visibilityNotifier")
 public struct VisibilityNotifier: Equatable {
-    /// `VisibleOnScreenEnabler2D`: if set, this entity's `canvasItem.visible` follows `onScreen` (it is hidden while off screen).
+    /// If set, this entity's `canvasItem.visible` follows `onScreen` (it is hidden while off screen).
     public var enableTarget: Entity?
     @Prop(min: 0) public var rect: SIMD2<Float> = SIMD2(32, 32)
     @Prop(usage: .readOnly) public var onScreen = false
     public init() {}
 }
 
-/// Animation player (`AnimationPlayer`): plays an animation from an `animationLibrary` resource by changing fields via `FieldPath`.
+/// Animation player: plays an animation from an `animationLibrary` resource by changing fields via `FieldPath`.
 @Component("animationPlayer")
 public struct AnimationPlayer: Equatable {
     @Prop(assetKind: "animationLibrary") public var library: AssetRef = AssetRef(path: "")
@@ -318,7 +318,7 @@ public struct AnimationPlayer: Equatable {
     public init() {}
 }
 
-/// Navigation region (`NavigationRegion2D`): the target `tilemap` defines the grid (square, isometric or hexagonal); empty tiles are walkable,
+/// Navigation region: the target `tilemap` defines the grid (square, isometric or hexagonal); empty tiles are walkable,
 /// except with `emptyBlocks`; ids in `blockedTiles` ("1,2,5") are walls.
 @Component("navigationRegion")
 public struct NavigationRegion: Equatable {
@@ -331,7 +331,7 @@ public struct NavigationRegion: Equatable {
     public init() {}
 }
 
-/// Navigation link (`NavigationLink2D`): connects point `start` to `end` (local to the entity) in `region`; agents can cross it
+/// Navigation link: connects point `start` to `end` (local to the entity) in `region`; agents can cross it
 /// as if the two cells were neighbors (stairs, portals, jumps).
 @Component("navigationLink")
 public struct NavigationLink: Equatable {
@@ -342,7 +342,7 @@ public struct NavigationLink: Equatable {
     public init() {}
 }
 
-/// Navigation obstacle (`NavigationObstacle2D`): grid cells whose center is within `radius` pixels of the entity become walls
+/// Navigation obstacle: grid cells whose center is within `radius` pixels of the entity become walls
 /// in all regions.
 @Component("navigationObstacle")
 public struct NavigationObstacle: Equatable {
@@ -351,7 +351,7 @@ public struct NavigationObstacle: Equatable {
     public init() {}
 }
 
-/// Navigation agent (`NavigationAgent2D`): finds the path to `target` (world) within `region` and exposes the next point
+/// Navigation agent: finds the path to `target` (world) within `region` and exposes the next point
 /// in `nextPosition`. With `speed > 0` it moves the entity itself.
 @Component("navigationAgent")
 public struct NavigationAgent: Equatable {
@@ -368,7 +368,7 @@ public struct NavigationAgent: Equatable {
 
 public enum LightKind: String, FieldEnum { case point, directional }
 
-/// Approximate 2D light (`PointLight2D`; with `kind = directional`, `DirectionalLight2D`: adds `color × energy` over the whole screen): **additive** radial glow of `radius` pixels, drawn over the scene. Combine with
+/// Approximate 2D light: **additive** radial glow of `radius` pixels, drawn over the scene. Combine with
 /// `canvasModulate` to darken the rest. With `shadows`, `lightOccluder`s block the glow. Sprites with `normalMap` are lit by up to 8 lights (per-pixel diffuse, no
 /// shadows and no specular); the additive glow still adds on top.
 @Component("light")
@@ -387,7 +387,7 @@ public struct Light2D: Equatable {
     public init() {}
 }
 
-/// Light occluder (`LightOccluder2D`): polygon ("x y" per line text) that blocks light from `light`s with `shadows`.
+/// Light occluder: polygon ("x y" per line text) that blocks light from `light`s with `shadows`.
 @Component("lightOccluder")
 public struct LightOccluder: Equatable {
     @Prop(multiline: true) public var points: String = "-16 -16\n16 -16\n16 16\n-16 16"
@@ -395,7 +395,7 @@ public struct LightOccluder: Equatable {
     public init() {}
 }
 
-/// Ambient color (`CanvasModulate`): multiplies the whole screen (scene darkness with `Light2D`).
+/// Ambient color: multiplies the whole screen (scene darkness with lights).
 @Component("canvasModulate")
 public struct CanvasModulate: Equatable {
     public var color: SIMD4<Float> = SIMD4(0.2, 0.2, 0.3, 1)

@@ -245,7 +245,7 @@ func run() async {
     print(failures == 0 ? "\nAll verified (no FAIL)." : "\n\(failures) FAIL")
 }
 
-/// Godot's workaround for a bundle-less app launched from the terminal: activates
+/// Workaround for a bundle-less app launched from the terminal: activates
 /// SystemUIServer, turns the process into a foreground app and reactivates itself. Without it `NSApp.isActive` stays false.
 @MainActor
 func forceActivation() async {

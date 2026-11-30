@@ -4,7 +4,7 @@ import Foundation
 import ForgeJSON
 import ForgeScene
 
-/// "Add node" and "change type": Godot's node workflow on top of entities and components.
+/// "Add node" and "change type": a node-style workflow on top of entities and components.
 extension EditorDocument {
     /// Creates the entity (and the template's children) as **one** undo step, selects the root and returns its id.
     @discardableResult

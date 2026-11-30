@@ -12,7 +12,7 @@ public enum ActionBinding: Hashable, Sendable {
 
 public struct ActionDefinition: Sendable {
     public var bindings: [ActionBinding]
-    /// Default 0.2 (`InputMap::DEFAULT_DEADZONE`, `core/input/input_map.h:55`).
+    /// Default 0.2.
     public var deadzone: Float
 
     public init(_ bindings: [ActionBinding], deadzone: Float = 0.2) {
@@ -29,7 +29,7 @@ public enum QueryPhase: Sendable {
 
 /// Where `flush` is called from, used to compute frame stamps (see `InputState.flush`).
 public enum FlushPoint: Sendable {
-    /// Start of a fixed step (`Simulation.onFixedPrepare`, **after** `physicsFrames += 1`): Godot's "agile flushing".
+    /// Start of a fixed step (`Simulation.onFixedPrepare`, **after** `physicsFrames += 1`): input is flushed at the start of each step.
     case beforeFixedStep(physicsFrame: UInt64, completedProcessFrames: UInt64)
     /// Start of `update` (already with `processFrames += 1`), after all of the frame's fixed steps.
     case beforeUpdate(completedPhysicsFrames: UInt64, processFrame: UInt64)
@@ -42,11 +42,11 @@ public enum FlushPoint: Sendable {
     }
 }
 
-/// Input state queried by the game. Port of Godot's `Input` + `InputMap` model (`core/input/input.cpp`):
+/// Input state queried by the game:
 /// sets of physical keys, action states with separate pressed/released **frame stamps** for physics and
 /// process, strength with deadzone, and release on focus loss.
 ///
-/// "An event can only be reacted to on the **next** fixed step" (comment at `input.cpp:1114`): hence the physics
+/// An event can only be reacted to on the **next** fixed step, hence the physics
 /// stamp is that of the step after the `flush`, and the process stamp is that of the next `update`.
 public struct InputState: Sendable {
     private struct Action {
@@ -89,8 +89,8 @@ public struct InputState: Sendable {
     public func strength(_ action: String) -> Float { actions[action]?.strength ?? 0 }
     public func rawStrength(_ action: String) -> Float { actions[action]?.rawStrength ?? 0 }
 
-    /// True on the (single) step/frame after the press. As in Godot, it does **not** require the action to still be
-    /// pressed: a tap released before the step still counts (`legacy_just_pressed_behavior = false`).
+    /// True on the (single) step/frame after the press. It does **not** require the action to still be
+    /// pressed: a tap released before the step still counts.
     public func justPressed(_ action: String, _ phase: QueryPhase) -> Bool {
         guard let a = actions[action] else { return false }
         switch phase {
@@ -209,7 +209,7 @@ public struct InputState: Sendable {
         for name in actions.keys { refresh(name, stamps) }
     }
 
-    /// Focus loss: releases keys, buttons, axes and actions (`Input::release_pressed_events`, `input.cpp:1705`).
+    /// Focus loss: releases keys, buttons, axes and actions.
     private mutating func releaseAll(_ stamps: (physics: UInt64, process: UInt64)) {
         physicalKeysDown.removeAll()
         mouseButtonsDown.removeAll()

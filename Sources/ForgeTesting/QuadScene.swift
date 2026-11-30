@@ -17,7 +17,7 @@ public struct Quad: Equatable, Sendable {
 /// Draws solid-color quads with a single instanced draw call. The minimal scene that validates the
 /// render infrastructure: pixel to NDC conversion (with Y flip), blending and readback.
 ///
-/// Blending matches Godot's `BLEND_MODE_MIX` (`material_storage.cpp`): color `srcAlpha` /
+/// Blending is standard alpha mixing: color `srcAlpha` /
 /// `oneMinusSrcAlpha`, alpha `one` / `oneMinusSrcAlpha`, in sRGB.
 public final class QuadRenderer {
     private struct Instance {

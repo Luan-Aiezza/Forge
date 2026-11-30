@@ -4,7 +4,7 @@ import Foundation
 
 /// CPU reference rasterizer for pixel-aligned `Quad`s: a GPU-independent oracle.
 ///
-/// Reproduces `QuadRenderer`'s blend state (and Godot's `BLEND_MODE_MIX`):
+/// Reproduces `QuadRenderer`'s blend state:
 /// `color = src.rgb * src.a + dst.rgb * (1 - src.a)`, `alpha = src.a + dst.a * (1 - src.a)`, in sRGB
 /// with no output premultiplication. The target is 8-bit, so the destination is **quantized after
 /// each quad**, as on the GPU (each draw reads what the previous one wrote).

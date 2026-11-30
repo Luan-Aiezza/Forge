@@ -163,7 +163,7 @@ public struct ForgeView: UIViewRepresentable {
 
 #if canImport(SwiftUI)
 /// `ForgeView` with a SwiftUI layer on top: HUD, menus. SwiftUI handles its own hit-testing (where there is a
-/// control, the touch is its; elsewhere it goes to the game, like Godot's `mouse_filter` without a `Control` system), and the keyboard
+/// control, the touch is its; elsewhere it goes to the game, without a separate control system), and the keyboard
 /// only reaches the game while no SwiftUI text field has focus.
 public struct ForgeStage<Overlay: View>: View {
     public let runtime: GameRuntime

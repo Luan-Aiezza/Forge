@@ -3,7 +3,7 @@
 import Foundation
 import ForgeJSON
 
-/// `animationLibrary` resource (like Godot's `AnimationPlayer`): animations whose tracks change any field of any
+/// `animationLibrary` resource: animations whose tracks change any field of any
 /// component by `FieldPath` (`sprite.tint.a`, `transform.position`, ...) using timed keyframes.
 ///
 /// ```json

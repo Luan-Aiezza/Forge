@@ -24,7 +24,7 @@ public struct KeyModifiers: OptionSet, Sendable, Hashable {
 /// it originates on any thread (AppKit main, GameController queue) and is delivered to the game through
 /// `InputBuffer`, which drains it at a fixed point in the frame.
 public enum InputEvent: Equatable, Sendable {
-    /// `echo`: keyboard auto-repeat; does not change state (like Godot).
+    /// `echo`: keyboard auto-repeat; does not change state.
     case key(physical: PhysicalKey, pressed: Bool, echo: Bool, modifiers: KeyModifiers)
     /// Committed text (typing or IME). Separate from `key`: the game uses `key` for actions and `text` for text fields.
     case text(String)
@@ -41,7 +41,7 @@ public enum InputEvent: Equatable, Sendable {
 }
 
 /// Thread-safe event queue: any thread can `push`; the game owner `drain`s at a fixed point in the frame.
-/// Equivalent to Godot's `buffered_events` + `flush_buffered_events` (`core/input/input.cpp`).
+/// Events are buffered and flushed at a fixed point.
 public final class InputBuffer: @unchecked Sendable {
     private let lock = OSAllocatedUnfairLock(initialState: [InputEvent]())
     public init() {}

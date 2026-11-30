@@ -69,7 +69,7 @@ private func key(_ k: PhysicalKey, _ pressed: Bool, echo: Bool = false) -> Input
         #expect(!s.isPressed("jump") && s.justReleased("jump", .update(frame: 3)))
     }
 
-    @Test func axisDeadzoneAndStrengthRemapLikeGodot() {
+    @Test func axisDeadzoneAndStrengthRemap() {
         var s = state()
         let at = FlushPoint.beforeUpdate(completedPhysicsFrames: 0, processFrame: 1)
         s.flush([.gamepadAxis(device: 0, axis: .leftX, value: 0.15)], at: at)

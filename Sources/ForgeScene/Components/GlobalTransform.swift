@@ -10,7 +10,7 @@ public struct GlobalTransform: Component, Equatable {
 }
 
 extension Transform {
-    /// Local matrix: `T(position) · R(rotation) · S(scale)`, like Godot's `Transform2D(rot, scale, skew, pos)`.
+    /// Local matrix: `T(position) · R(rotation) · S(scale)`.
     public var matrix: Transform2D { Transform2D(rotation: rotation, scale: scale, skew: 0, position: position) }
 }
 

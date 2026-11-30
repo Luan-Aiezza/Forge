@@ -8,7 +8,7 @@ extension SIMD2 where Scalar == Float {
     public var length: Float { (x * x + y * y).squareRoot() }
     public var lengthSquared: Float { x * x + y * y }
 
-    /// A zero vector stays zero (like Godot).
+    /// A zero vector stays zero.
     public var normalized: Vector2 {
         let l2 = lengthSquared
         if l2 != 0 { let l = l2.squareRoot(); return Vector2(x / l, y / l) }

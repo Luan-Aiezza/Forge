@@ -50,7 +50,7 @@ public struct AtlasStats: Sendable {
     public var utilization: Double { bytes == 0 ? 0 : Double(usedBytes) / Double(bytes) }
 }
 
-/// Dynamic glyph atlas: separate alpha8 and RGBA pages, packed in shelves (like Godot).
+/// Dynamic glyph atlas: separate alpha8 and RGBA pages, packed in shelves.
 public final class GlyphAtlas {
     public struct Page {
         public var width: Int, height: Int
@@ -67,7 +67,7 @@ public final class GlyphAtlas {
     public private(set) var stats = AtlasStats()
     private var entries: [GlyphKey: GlyphEntry] = [:]
 
-    /// Initial `pageSize` as in Godot (`max(size/8, 256)` rounded to a power of 2); 1 px `gutter`.
+    /// Initial `pageSize` (`max(size/8, 256)` rounded to a power of 2); 1 px `gutter`.
     public init(pageSize: Int = 512, gutter: Int = 1) {
         self.pageSize = pageSize
         self.gutter = gutter

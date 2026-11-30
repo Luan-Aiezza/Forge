@@ -184,7 +184,7 @@ struct Flag: Component { var value: Int }
         let before = sim.physicsFrames
         let frame = sim.advance(realDelta: 1.0)
         #expect(sim.physicsFrames - before == 8)
-        // Rendering receives the step without the discard adjustment (like `Main::iteration`); `update` gets the reduced one.
+        // Rendering receives the step without the discard adjustment; `update` gets the reduced one.
         #expect(sim.renderStep == frame.rawProcessStep)
         #expect(frame.processStep < frame.rawProcessStep)
     }

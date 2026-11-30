@@ -1,8 +1,8 @@
 # Forge
 
-A 2D game framework in Swift on top of Metal, built for the Apple ecosystem as a replacement for SpriteKit: its own ECS, an open scene format (`.forge.json`, minimal git diffs), 2D physics ported from Godot, an editor, a `.sks` ⇄ Forge converter and a batched renderer.
+A 2D game framework in Swift on top of Metal, built for the Apple ecosystem as a replacement for SpriteKit: its own ECS, an open scene format (`.forge.json`, minimal git diffs), 2D physics, an editor, a `.sks` ⇄ Forge converter and a batched renderer.
 
-Behavior is modeled on Godot — scenes, node types, physics, input timing and import pipeline follow how Godot does it — but everything is native Swift, SwiftPM and SwiftUI, with no external runtime.
+Everything is native Swift, SwiftPM and SwiftUI, with no external runtime.
 
 ![Swift](https://img.shields.io/badge/Swift-F05138?style=for-the-badge&logo=swift&logoColor=white) ![macOS](https://img.shields.io/badge/macOS-14%2B-000000?style=for-the-badge&logo=apple&logoColor=white) ![iOS](https://img.shields.io/badge/iOS-17%2B-007AFF?style=for-the-badge&logo=apple&logoColor=white) ![Metal](https://img.shields.io/badge/Metal-2D%20renderer-8E8E93?style=for-the-badge&logo=apple&logoColor=white) ![SwiftUI](https://img.shields.io/badge/SwiftUI-editor-0A84FF?style=for-the-badge&logo=swift&logoColor=white)
 
@@ -22,10 +22,10 @@ Behavior is modeled on Godot — scenes, node types, physics, input timing and i
 
 - **ECS core:** copy-on-write `World`, fixed-step `Simulation` with systems and pause, parent/child hierarchy.
 - **Open scene format:** `.forge.json` with stable IDs, canonical key order and exact numbers, so edits produce minimal diffs. Prefabs with overrides and inheritance, validator, and undoable edit commands.
-- **Node catalog:** about 115 Godot-style node templates (sprites, meshes, sub-viewports, video, tilemaps, particles, cameras, bodies, joints, lights, navigation, UI controls, audio) built from plain components.
+- **Node catalog:** about 115 node templates (sprites, meshes, sub-viewports, video, tilemaps, particles, cameras, bodies, joints, lights, navigation, UI controls, audio) built from plain components.
 - **Batched Metal renderer:** sprites, meshes, tilemaps (square, isometric, hexagonal), text, particles, polygons, lines, video, offscreen sub-viewports and canvas groups, 2D lights with shadows and normal maps, and user shader hooks.
-- **2D physics:** a port of GodotPhysics2D (SAT collision, rigid-body solver, `move_and_slide`, joints) bridged to ECS components, with triggers, raycasts, shape casts and overlap queries.
-- **Input and audio:** action mapping with Godot-style frame stamps, keyboard, pointer and game controller; mixer with buses, polyphony and positional sound.
+- **2D physics:** SAT collision, a rigid-body solver, a character controller (`moveAndSlide`) and joints, bridged to ECS components, with triggers, raycasts, shape casts and overlap queries.
+- **Input and audio:** action mapping with per-frame press stamps, keyboard, pointer and game controller; mixer with buses, polyphony and positional sound.
 - **Interface controls:** buttons, text fields, lists and trees, sliders, tabs, containers, file dialog, graph editor and themes drawn by the renderer, for in-game UI.
 - **Import and conversion:** SpriteKit `.sks` ⇄ Forge with a conversion report, Tiled `.tmj`, Aseprite JSON and an atlas packer.
 - **Editor:** a SwiftUI scene editor on top of a testable core (hierarchy, inspector, transform tools with snapping, "Add node" dialog).
@@ -143,7 +143,7 @@ You can also open `Package.swift` in Xcode, pick the **ForgeEditor** scheme and 
 
 The window has:
 
-- **Hierarchy (left):** the node tree with **Add Node** (⇧⌘A, about 115 Godot-style node types with search), **Duplicate** and **Delete**; drag rows to reparent.
+- **Hierarchy (left):** the node tree with **Add Node** (⇧⌘A, about 115 node types with search), **Duplicate** and **Delete**; drag rows to reparent.
 - **Viewport (center):** the scene as the game draws it; click to select and drag to move (turn **Snap** on or off in the toolbar).
 - **Inspector (right):** the fields of every component of the selected node, **Change Type** and **Add Component**.
 - **Toolbar:** Undo, Redo, Snap, **Play** (runs the scene with physics in the editor; Stop returns to the saved layout) and Save (⌘S).
@@ -188,13 +188,13 @@ swift run -c release forge-bench --check                # benchmarks against the
 | Module | What it is |
 |---|---|
 | `ForgeCore` | ECS (`World` with copy-on-write), `Simulation` (fixed step, systems, pause), hierarchy |
-| `ForgeMath` | `Vector2`, `Rect2`, `Transform2D`, `Color`, triangulation, `StretchPolicy`, `Camera2DView`, `AStarGrid` (ported from Godot's `core/math`) |
+| `ForgeMath` | `Vector2`, `Rect2`, `Transform2D`, `Color`, triangulation, `StretchPolicy`, `Camera2DView`, `AStarGrid` |
 | `ForgeJSON` | strict reader and canonical writer (exact numbers, key order, one-line leaves) |
 | `ForgeScene` | `SceneFile`, component registry (`@Component`), undoable edit commands, prefabs, validator, asset import, standard components and their systems |
 | `ForgeRender` | `GameRuntime`, `SceneRenderer`, `ForgeView`, text, particles, UI drawing, picking, debug drawing |
-| `ForgeInput` | actions, keyboard / pointer / game controller, Godot-style frame stamps |
+| `ForgeInput` | actions, keyboard / pointer / game controller, per-frame press stamps |
 | `ForgeAudio` | mixer with buses, polyphony, `AudioSource`, positional audio |
-| `ForgePhysics` | GodotPhysics2D port (SAT, `move_and_slide`, rigid bodies, joints) and the bridge to ECS components |
+| `ForgePhysics` | SAT collision, `moveAndSlide`, rigid bodies, joints and the bridge to ECS components |
 | `ForgeSKS` / `ForgeSKSExport` | `.sks` ⇄ Forge (own `NSKeyedArchiver` reader; the exporter uses the real SpriteKit) |
 | `ForgeEditorCore` / `ForgeEditor` | testable editor core and the SwiftUI app |
 | `ForgeTesting` | golden-image comparison, offscreen rendering, benchmark harness |

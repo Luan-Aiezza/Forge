@@ -23,7 +23,7 @@ public enum GlyphRaster {
 
     /// Rasterizes `glyph` at the `font`'s own scale (the `CTFont` size is already in **pixels**).
     /// `subpixelX` in 0..<1 shifts the glyph to the right. Font smoothing (LCD/emboldening) is disabled
-    /// so the atlas depends only on coverage (equivalent to Godot's FreeType without LCD).
+    /// so the atlas depends only on coverage.
     public static func rasterize(font: CTFont, glyph: CGGlyph, subpixelX: Double = 0, margin: Int = 1) -> GlyphBitmap {
         var g = glyph
         var advanceSize = CGSize.zero

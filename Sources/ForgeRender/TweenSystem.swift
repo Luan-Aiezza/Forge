@@ -5,7 +5,7 @@ import ForgeCore
 import ForgeMath
 import ForgeScene
 
-/// Easing curves for `Tween` (the most used ones from Godot's `Tween.EaseType`/`TransitionType`).
+/// Easing curves for `Tween` (the most commonly used ease types and transitions).
 public enum Ease: String, Sendable, CaseIterable {
     case linear, sineIn, sineOut, sineInOut, quadIn, quadOut, quadInOut, cubicIn, cubicOut, cubicInOut, backOut, bounceOut, elasticOut
 
@@ -38,7 +38,7 @@ public enum Ease: String, Sendable, CaseIterable {
     }
 }
 
-/// Godot-style `Tween`: animates one property (`component.field[.sub]`) of an entity to a value, with delay and easing. Created from
+/// `Tween`: animates one property (`component.field[.sub]`) of an entity to a value, with delay and easing. Created from
 /// code (`GameRuntime.tweens.start(...)`), not a node. A new tween on the same entity and property replaces the previous one; works for
 /// `float`, `vec2` and `color` (other types jump to the final value at the end).
 public final class TweenSystem {

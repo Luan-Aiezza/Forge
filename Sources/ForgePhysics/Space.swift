@@ -2,15 +2,15 @@
 
 import Foundation
 
-/// A shape attached to a body, with its one-way collision data (`one_way_collision`).
+/// A shape attached to a body, with its one-way collision data.
 public struct ShapeInstance {
     public var shape: Shape2D
     public var transform = Transform2D()
     public var disabled = false
     public var oneWay = false
-    /// `CollisionShape2D.one_way_collision_margin` (editor default 1); the server uses `max(margin, test margin)`.
+    /// One-way collision margin (default 1); the larger of this and the test margin is used.
     public var oneWayMargin: Float = 0
-    /// Direction in which the shape can push (as in Godot); default (0, 1).
+    /// Direction in which the shape can push; default (0, 1).
     public var oneWayDirection = Vec2(0, 1)
     public init(_ shape: Shape2D, transform: Transform2D = Transform2D()) { self.shape = shape; self.transform = transform }
 }
@@ -36,7 +36,7 @@ public final class CollisionObject {
     public var exceptions: Set<Int> = []
     /// Marks `CharacterBody`s (their walls do not lend platform velocity).
     public var isCharacter = false
-    /// Locks rotation (infinite inertia), like `RigidBody2D.lock_rotation`.
+    /// Locks rotation (infinite inertia).
     public var lockRotation = false {
         didSet { massDirty = true }
     }
@@ -68,11 +68,11 @@ public final class CollisionObject {
     func shapeTransform(_ i: Int) -> Transform2D { transform * shapes[i].transform }
     func shapeAABB(_ i: Int) -> Rect2 { shapeTransform(i).xform(shapes[i].shape.aabb) }
 
-    /// `GodotCollisionObject2D::collides_with`: only checks the other's layer against this one's mask.
+    /// Only checks the other's layer against this one's mask.
     func collides(with other: CollisionObject) -> Bool { other.layer & mask != 0 }
 
-    /// Velocity of the contact point (`body_get_direct_state(...)->get_velocity_at_local_position`).
-    /// Wakes the body (`set_sleep_state(false)`): needed after changing velocity or position outside the solver.
+    /// Velocity of the contact point.
+    /// Wakes the body: needed after changing velocity or position outside the solver.
     public func wake() { active = true; stillTime = 0 }
 
     public func velocity(atLocal local: Vec2) -> Vec2 {
@@ -104,16 +104,16 @@ public struct MotionResult {
     public var colliderShape = 0
     public init() {}
 
-    /// `MotionResult::get_angle`: unclamped `acos` (a dot product slightly > 1 becomes NaN, as in Godot).
+    /// Unclamped `acos` (a dot product slightly > 1 becomes NaN).
     public func angle(_ up: Vec2) -> Float { acos(collisionNormal.dot(up)) }
 }
 
-/// Space parameters used by the motion test (default values of Godot's Project Settings).
+/// Space parameters used by the motion test (default values).
 public struct SpaceSettings {
-    /// `physics/2d/solver/contact_max_allowed_penetration` = 0.3.
+    /// Maximum allowed contact penetration: 0.3.
     public var contactMaxAllowedPenetration: Float = 0.3
     public var lastStep: Float = 1.0 / 60
-    // Remaining 2D physics Project Settings (`servers/physics_2d/physics_server_2d.cpp:354-368`).
+    // Remaining 2D physics settings.
     public var gravity = Vec2(0, 980)
     public var defaultLinearDamp: Float = 0.1
     public var defaultAngularDamp: Float = 1.0
@@ -121,7 +121,7 @@ public struct SpaceSettings {
     public var contactRecycleRadius: Float = 1.0
     public var contactMaxSeparation: Float = 1.5
     public var contactBias: Float = 0.8
-    /// `physics/2d/solver/default_constraint_bias`: joint position correction (0.2).
+    /// Joint position correction (0.2).
     public var constraintBias: Float = 0.2
     public var sleepThresholdLinear: Float = 2.0
     public var sleepThresholdAngular: Float = 8 * Float(Double.pi / 180)
@@ -206,7 +206,7 @@ private final class RestCbk {
     }
 }
 
-/// Port of `GodotSpace2D::test_body_motion` (`godot_space_2d.cpp:527-1000`) over a linear search (no BVH).
+/// Body motion test over a linear search (no BVH).
 public final class Space {
     public var settings = SpaceSettings()
     public private(set) var objects: [CollisionObject] = []
@@ -310,7 +310,7 @@ public final class Space {
         var excluded: [ExcludedPair] = []
         let minContactDepth = margin * testMotionMinContactDepthFactor
         let motionLength = p.motion.length
-        let motionNormal = p.motion / motionLength           // 0/0 = NaN when the motion is zero, as in Godot
+        let motionNormal = p.motion / motionLength           // 0/0 = NaN when the motion is zero
 
         var bodyTransform = p.from
         var recovered = false
@@ -436,7 +436,7 @@ public final class Space {
                     var low: Float = 0, hi: Float = 1, fractionCoeff: Float = 0.5
                     for k in 0..<8 {
                         let fraction = low + (hi - low) * fractionCoeff
-                        let sep = SepAxis(motionNormal)      // reset each step (declared inside the loop in Godot)
+                        let sep = SepAxis(motionNormal)      // reset each step
                         let collided = solve(
                             bodyShape, bodyShapeXform, p.motion * fraction, inst.shape, colXform, .zero, callback: nil,
                             sepAxis: sep, marginA: 0)
@@ -552,7 +552,7 @@ public final class Space {
         return collided
     }
 
-    /// `GodotCollisionSolver2D::solve` for convex shapes.
+    /// Collision solver for convex shapes.
     func solve(
         _ a: Shape2D, _ ta: Transform2D, _ ma: Vec2, _ b: Shape2D, _ tb: Transform2D, _ mb: Vec2,
         callback: ContactCallback?, sepAxis: SepAxis? = nil, marginA: Float = 0, marginB: Float = 0

@@ -294,7 +294,7 @@ public struct RichText: Equatable {
     public init() {}
 }
 
-/// 2D bone (`Bone2D`): a transform node with `length` (pixels along the local X axis) — a joint for hand-made skeletons (the
+/// 2D bone: a transform node with `length` (pixels along the local X axis) — a joint for hand-made skeletons (the
 /// bone's rotation moves its children). Does not deform polygons by itself.
 @Component("bone2d")
 public struct Bone2D: Equatable {
@@ -302,7 +302,7 @@ public struct Bone2D: Equatable {
     public init() {}
 }
 
-/// Skeleton root (`Skeleton2D`): groups child `bone2d`s; `restPose` stores the rest rotations (one per bone, in pre-order,
+/// Skeleton root: groups child `bone2d`s; `restPose` stores the rest rotations (one per bone, in pre-order,
 /// space-separated) to return to the original pose with `SkeletonSystem.resetPose`.
 @Component("skeleton2d")
 public struct Skeleton2D: Equatable {
@@ -355,7 +355,7 @@ public struct Foldable: Equatable {
     public init() {}
 }
 
-/// Animation state machine (`AnimationTree` + `AnimationNodeStateMachine`): `states` maps state → animation of the target `animationPlayer`
+/// Animation state machine: `states` maps state → animation of the target `animationPlayer`
 /// (`name=animation`, one per line); `transitions` lists the allowed passages (`from>to`, and `from>to:auto` advances by itself
 /// when the animation ends). `travel` requests a state: if a path exists through transitions, `current` changes (and the animation switches).
 @Component("animationTree")

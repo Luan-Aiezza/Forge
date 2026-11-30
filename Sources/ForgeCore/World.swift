@@ -62,7 +62,7 @@ public struct World: @unchecked Sendable {
         return i < generations.count && alive[i] && generations[i] == entity.generation
     }
 
-    /// Destroys the entity, **its whole subtree** and all components (like `queue_free`, which
+    /// Destroys the entity, **its whole subtree** and all components (which
     /// frees children from last to first). Old handles become invalid.
     /// Returns `false` if the entity no longer existed.
     ///

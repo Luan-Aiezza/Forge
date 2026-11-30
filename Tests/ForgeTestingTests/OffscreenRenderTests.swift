@@ -60,7 +60,7 @@ struct OffscreenRenderTests {
     }
 
     @Test func alphaChannelUsesOneAndOneMinusSourceAlpha() throws {
-        // Over a transparent background Godot's blend writes color*alpha and alpha (no division):
+        // Over a transparent background the blend writes color*alpha and alpha (no division):
         // red at alpha 0.5 gives (128, 0, 0, 128).
         let clear = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         let quad = Quad(x: 0, y: 0, width: 4, height: 4, color: SIMD4(1, 0, 0, 0.5))

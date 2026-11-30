@@ -12,7 +12,7 @@ public struct ProjectSettings: Equatable, Sendable {
     public var physicsTicksPerSecond = 60
     public var maxPhysicsStepsPerFrame = 8
     public var timeScale: Double = 1
-    /// Gravity in px/s² (Godot default: 980 downward).
+    /// Gravity in px/s² (default: 980 downward).
     public var gravity = SIMD2<Float>(0, 980)
     public var stretch = StretchPolicy()
     /// Render layer names (index = layer number).

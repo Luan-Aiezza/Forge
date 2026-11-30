@@ -29,7 +29,7 @@ struct HierarchyView: View {
         let label = name   // the type shows in the icon and the tooltip
         // Drag and drop: drops INSIDE the row (`EditorDocument.drop` holds the rule and prevents cycles).
         let row = Label(label, systemImage: kind?.icon ?? "circle.dashed")
-            .help(kind.map { "\($0.name) — \($0.godotName ?? $0.category)" } ?? "")
+            .help(kind.map { "\($0.name) — \($0.category)" } ?? "")
             .draggable(id)
             .dropDestination(for: String.self) { ids, _ in
                 guard model.document.canDrop(ids, on: id, .inside) else { return false }
@@ -163,7 +163,7 @@ extension EditorModel {
     func reloadRuntimeIfIdle() { if !playing { reloadRuntime() } }
 }
 
-/// The "Add Node" dialog (like Godot's "Create New Node"): search, categories, description and create.
+/// The "Add Node" dialog: search, categories, description and create.
 struct AddNodeView: View {
     @Bindable var model: EditorModel
     @State private var query = ""
@@ -173,7 +173,7 @@ struct AddNodeView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            TextField("Search nodes (name, Godot, tag)…", text: $query).textFieldStyle(.roundedBorder)
+            TextField("Search nodes (name, tag)…", text: $query).textFieldStyle(.roundedBorder)
             HSplitView {
                 List(selection: $selected) {
                     if query.isEmpty {
@@ -202,7 +202,7 @@ struct AddNodeView: View {
     private var chosen: NodeTemplate? { selected.flatMap { catalog.template(id: $0) } }
 
     private func row(_ t: NodeTemplate) -> some View {
-        Label { Text(t.name).lineLimit(1); if let g = t.godotName { Text(g).foregroundStyle(.secondary).font(.caption).lineLimit(1) } } icon: { Image(systemName: t.icon) }
+        Label { Text(t.name).lineLimit(1) } icon: { Image(systemName: t.icon) }
             .tag(t.id)
             .onTapGesture(count: 2) { model.addNode(t) }
     }
@@ -211,7 +211,6 @@ struct AddNodeView: View {
         if let t = chosen {
             VStack(alignment: .leading, spacing: 8) {
                 Label(t.name, systemImage: t.icon).font(.headline)
-                if let g = t.godotName { Text("Godot equivalent: \(g)").font(.caption).foregroundStyle(.secondary) }
                 Text(t.summary)
                 let extra = t.children.isEmpty ? [] : ["+ \(t.children.count) child(ren)"]
                 Text("Components: " + (t.components.map(\.0) + extra).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)

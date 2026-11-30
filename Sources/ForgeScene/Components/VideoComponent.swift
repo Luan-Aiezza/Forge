@@ -2,7 +2,7 @@
 
 import ForgeCore
 
-/// Plays a video file (`VideoStreamPlayer`) as a sprite of `size` pixels (0 = the video's own size) centered on the entity. Any format
+/// Plays a video file as a sprite of `size` pixels (0 = the video's own size) centered on the entity. Any format
 /// AVFoundation reads (mp4, mov, m4v). `playing` starts and pauses it; `time`, `duration` and `finished` report its state.
 @Component("videoPlayer")
 public struct VideoPlayer: Equatable {

@@ -3,8 +3,7 @@
 import ForgeMath
 import Foundation
 
-// Port of the GodotPhysics2D joints (`modules/godot_physics_2d/godot_joints_2d.cpp`, based on Chipmunk constraints, © 2007 Scott
-// Lembcke, MIT license — see LICENSE): `PinJoint2D`, `GrooveJoint2D` and `DampedSpringJoint2D`.
+// Joint constraints based on the Chipmunk physics library (© 2007 Scott Lembcke, MIT license) — see LICENSE.
 
 /// Any constraint resolved by the per-island solver: contacts (`BodyPair`) and joints.
 protocol SolverConstraint: AnyObject {
@@ -16,7 +15,7 @@ protocol SolverConstraint: AnyObject {
 }
 
 private func crossV(_ a: Vec2, _ b: Vec2) -> Float { a.x * b.y - a.y * b.x }
-private func perp(_ v: Vec2, _ s: Float) -> Vec2 { Vec2(s * v.y, -s * v.x) }   // Godot's `custom_cross`
+private func perp(_ v: Vec2, _ s: Float) -> Vec2 { Vec2(s * v.y, -s * v.x) }
 
 /// Base: max force and bias, correction bias (0 = the space's).
 public class Joint2D {
@@ -47,7 +46,7 @@ private func relativeVelocity(_ a: CollisionObject, _ b: CollisionObject?, _ rA:
     return -sum
 }
 
-/// `GodotPinJoint2D`: pins a point of two bodies (or of a body and the world), with softness, angular limit and motor.
+/// Pin joint: pins a point of two bodies (or of a body and the world), with softness, angular limit and motor.
 public final class PinJoint: Joint2D, SolverConstraint {
     let a: CollisionObject, b: CollisionObject?
     var anchorA: Vec2, anchorB: Vec2
@@ -139,7 +138,7 @@ public final class PinJoint: Joint2D, SolverConstraint {
                 jAcc = min(max(jOld + j, -jMax), jMax)
             }
             j = jAcc - jOld
-            a.angularVelocity += a.invInertia * (-j * a.invInertia)   // `apply_torque_impulse(−j · inv_inertia)` (Godot applies inv_inertia twice)
+            a.angularVelocity += a.invInertia * (-j * a.invInertia)   // `apply_torque_impulse(−j · inv_inertia)` (inv_inertia is applied twice)
             b.angularVelocity += b.invInertia * (j * b.invInertia)
         }
         let rhs = biasVec - relVel - Vec2(softness, softness) * p
@@ -150,7 +149,7 @@ public final class PinJoint: Joint2D, SolverConstraint {
     }
 }
 
-/// `GodotDampedSpringJoint2D`: damped spring between two points.
+/// Damped spring joint: damped spring between two points.
 public final class DampedSpringJoint: Joint2D, SolverConstraint {
     let a: CollisionObject, b: CollisionObject
     let anchorA: Vec2, anchorB: Vec2
@@ -201,7 +200,7 @@ public final class DampedSpringJoint: Joint2D, SolverConstraint {
     }
 }
 
-/// `GodotGrooveJoint2D`: body B slides along the groove (two points) of body A.
+/// Groove joint: body B slides along the groove (two points) of body A.
 public final class GrooveJoint: Joint2D, SolverConstraint {
     let a: CollisionObject, b: CollisionObject
     let groove1: Vec2, groove2: Vec2, anchorB: Vec2

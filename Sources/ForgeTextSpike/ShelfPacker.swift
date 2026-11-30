@@ -1,6 +1,6 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Port of Godot's `ShelfPackTexture::pack_rect`: fixed-height shelves,
+/// Shelf packing: fixed-height shelves,
 /// the first with matching height wins; otherwise the one with least waste; otherwise opens a new shelf.
 public struct ShelfPacker {
     private struct Shelf { var x = 0, y = 0, w = 0, h = 0 }

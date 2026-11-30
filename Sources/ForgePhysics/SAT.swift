@@ -5,13 +5,13 @@ import Foundation
 /// Contact callback: `(pointA, pointB)`, with B penetrating A (`A − B` points from B to A).
 public typealias ContactCallback = (Vec2, Vec2) -> Void
 
-/// Separating axis reused between calls (Godot's `Vector2 *sep_axis`).
+/// Separating axis reused between calls.
 public final class SepAxis {
     public var value: Vec2
     public init(_ v: Vec2 = .zero) { value = v }
 }
 
-/// Port of `_CollectorCallback2D` and the contact functions (`godot_collision_solver_2d_sat.cpp:33-162`).
+/// Contact collector callback and the contact functions.
 final class Collector {
     var callback: ContactCallback?
     var swap = false
@@ -44,7 +44,7 @@ private func generateContactsEdgeEdge(_ pa: [Vec2], _ pb: [Vec2], _ c: Collector
     var dvec: [(a: Bool, idx: Int, d: Float)] = [
         (true, 0, t.dot(pa[0])), (true, 1, t.dot(pa[1])), (false, 0, t.dot(pb[0])), (false, 1, t.dot(pb[1])),
     ]
-    // Stable ascending sort by `d` (Godot uses SortArray over 4 elements).
+    // Stable ascending sort by `d` (over 4 elements).
     dvec = dvec.enumerated().sorted { ($0.element.d, $0.offset) < ($1.element.d, $1.offset) }.map(\.element)
     for i in 1...2 {
         if dvec[i].a {
@@ -73,7 +73,7 @@ private func generateContactsFromSupports(_ sa: Supports, _ sb: Supports, _ c: C
     case (1, 1): generateContactsPointPoint(pointsA, pointsB, c)
     case (1, 2): generateContactsPointEdge(pointsA, pointsB, c)
     case (2, 2): generateContactsEdgeEdge(pointsA, pointsB, c)
-    default: break    // (2, 1) does not exist in Godot's table (table[1][0] = nullptr)
+    default: break    // (2, 1) does not exist in the dispatch table (table[1][0] = nullptr)
     }
 }
 
@@ -192,7 +192,7 @@ struct SATArgs {
     }
 }
 
-// MARK: - pairs (in Godot's exact order and axes)
+// MARK: - pairs (in a fixed order and axes)
 
 private func segmentSegment(_ a: SegmentShape, _ b: SegmentShape, _ g: SATArgs) {
     var s = g.separator(a, b)
@@ -338,7 +338,7 @@ private func rectangleCapsule(_ a: RectangleShape, _ b: CapsuleShape, _ g: SATAr
     if !s.testAxis(g.tb.c0.normalized) { return }
     let boxInv = g.ta.affineInverse
     var dir = b.height * 0.5 - b.radius
-    // The loop runs twice and flips `capsule_dir` at the end of each pass: the second tests the capsule's other end.
+    // The loop runs twice and flips the capsule direction at the end of each pass: the second tests the capsule's other end.
     for _ in 0..<2 {
         var endpoint = g.tb.origin + g.tb.c1 * dir
         if !s.testAxis(a.circleAxis(g.ta, boxInv, endpoint)) { return }

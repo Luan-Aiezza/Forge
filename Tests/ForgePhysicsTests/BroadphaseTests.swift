@@ -60,7 +60,7 @@ import Testing
             hero.moveAndSlide(delta: 1.0 / 60)
         }
         let perCall = Double((ContinuousClock.now - t0) / .microseconds(1)) / 200
-        print("BVH: move_and_slide with 4,900 bodies = \(perCall) µs per call (debug)")
+        print("BVH: slide movement with 4,900 bodies = \(perCall) µs per call (debug)")
         #expect(perCall < 3000, "the linear search took ≈ 1.6 ms in release before the BVH; in debug the tree must stay well below 3 ms")
         #expect(space.objects.count == 4901)
     }

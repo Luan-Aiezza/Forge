@@ -13,7 +13,7 @@ public struct Rect2: Equatable, Sendable {
     public var hasArea: Bool { size.x > 0 && size.y > 0 }
 
     public func contains(_ p: Vector2) -> Bool {
-        p.x >= position.x && p.y >= position.y && p.x < position.x + size.x && p.y < position.y + size.y   // end is exclusive, like Godot
+        p.x >= position.x && p.y >= position.y && p.x < position.x + size.x && p.y < position.y + size.y   // end is exclusive
     }
     public func intersects(_ r: Rect2, includeBorders: Bool = false) -> Bool {
         if includeBorders {

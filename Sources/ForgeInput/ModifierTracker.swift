@@ -1,8 +1,8 @@
 // Copyright © 2026 Luan Aiezza.
 
 /// Derives press/release of each modifier from `flagsChanged`. AppKit only says "the modifiers changed"
-/// with the key's `keyCode` and the resulting mask: it does not say whether it was a press or a release (Godot decides
-/// by the presence of the bit, `godot_content_view.mm:732-790`). The device-dependent bits distinguish left
+/// with the key's `keyCode` and the resulting mask: it does not say whether it was a press or a release (it is decided
+/// by the presence of the bit). The device-dependent bits distinguish left
 /// and right when both are held.
 public struct ModifierTracker: Sendable {
     /// `NX_DEVICE*KEYMASK` masks (IOKit/hidsystem/IOLLEvent.h): separate left and right sides.

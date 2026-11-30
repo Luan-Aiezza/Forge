@@ -3,7 +3,7 @@
 import Foundation
 
 /// `res://` (read-only game resources: the bundle or project root) and `user://` (player data:
-/// Application Support), as in Godot. Any path that escapes the root (`..`, absolute) is rejected.
+/// Application Support). Any path that escapes the root (`..`, absolute) is rejected.
 public struct AssetPaths: Sendable {
     public var resRoot: URL
     public var userRoot: URL
@@ -33,7 +33,7 @@ public struct AssetPaths: Sendable {
 }
 
 /// Weak asset cache: while anyone holds the object it is shared; once the last owner releases it, the
-/// next `load` loads it again (like Godot's `ResourceCache`). Concurrent loads of the same path run the
+/// next `load` loads it again. Concurrent loads of the same path run the
 /// loader once.
 public final class AssetStore<Asset: AnyObject & Sendable>: @unchecked Sendable {
     private final class Weak { weak var value: Asset?; init(_ v: Asset) { value = v } }

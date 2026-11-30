@@ -26,7 +26,7 @@ public struct SpriteBatch: Equatable, Sendable {
 
 public enum SpriteBatcher {
     /// **Runs of consecutive items with the same state**, in draw order. Never reorders:
-    /// like Godot, a batch only merges items that are already adjacent, because blend order is part of the result.
+    /// a batch only merges items that are already adjacent, because blend order is part of the result.
     public static func batches(order: [Int32], states: [SpriteState]) -> [SpriteBatch] {
         var result: [SpriteBatch] = []
         var start = 0
@@ -41,7 +41,7 @@ public enum SpriteBatcher {
     }
 }
 
-/// Simplified camera/viewport: the canvas 2×3 matrix, like Godot's `canvas_transform`.
+/// Simplified camera/viewport: the canvas 2×3 matrix.
 public struct CanvasTransform: Sendable {
     public var x = SIMD2<Float>(1, 0)
     public var y = SIMD2<Float>(0, 1)
@@ -103,7 +103,7 @@ public final class SpriteRenderer {
     constant uint FLAG_TRANSPOSE = 1u << 5;
 
     VOut sprite_vertex(uint corner, Instance q, constant Frame &frame) {
-        // Same corner generation as Godot's canvas shader.
+        // Corner generation for the canvas shader.
         const float2 corners[4] = { float2(0, 0), float2(0, 1), float2(1, 1), float2(1, 0) };
         float2 b = corners[corner];
         float2 uv = q.srcRect.xy + abs(q.srcRect.zw) * ((q.flags & FLAG_TRANSPOSE) != 0 ? b.yx : b.xy);

@@ -2,12 +2,12 @@
 
 import Foundation
 
-/// 128-byte sprite instance, same layout as Godot's canvas `InstanceData`.
+/// 128-byte sprite instance.
 ///
 /// A sprite is **one instance**: the vertex shader rebuilds the 4 corners from `dstRect` and
 /// `srcRect` without a vertex buffer, and the transform comes from `world` (2×3 matrix).
 public struct SpriteInstance: Sendable {
-    /// Item 2×3 matrix: X and Y axes and the origin (columns, like Godot's `model_matrix`).
+    /// Item 2×3 matrix: X and Y axes and the origin (columns).
     public var worldX = SIMD2<Float>(1, 0)
     public var worldY = SIMD2<Float>(0, 1)
     public var worldOrigin = SIMD2<Float>(0, 0)
@@ -20,13 +20,13 @@ public struct SpriteInstance: Sendable {
     /// Destination rectangle in item-local coordinates: x, y, width, height.
     public var dstRect = SIMD4<Float>(0, 0, 0, 0)
     /// Source rectangle in the texture in UV (0...1): u, v, width, height. **Negative width or height
-    /// mirrors the sprite** (geometry is flipped; the UV uses the absolute value), as in Godot.
+    /// mirrors the sprite** (geometry is flipped; the UV uses the absolute value).
     public var srcRect = SIMD4<Float>(0, 0, 1, 1)
     public var padding = SIMD2<Float>(0, 0)
     public var flags: UInt32 = 0
     /// Offset of the per-instance uniforms; 0 = none.
     public var instanceUniformsOffset: UInt32 = 0
-    /// Packed light indices (16 8-bit lights, as in Godot); 0 = no light.
+    /// Packed light indices (16 8-bit lights); 0 = no light.
     public var lights = SIMD4<UInt32>(0, 0, 0, 0)
 
     public init() {}

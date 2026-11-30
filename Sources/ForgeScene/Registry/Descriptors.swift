@@ -2,7 +2,7 @@
 
 import ForgeCore
 
-/// What a field is for (mirrors Godot's `PROPERTY_USAGE_*`).
+/// What a field is for.
 public enum FieldUsage: String, Sendable {
     case persisted      // saved to the file and shown in the inspector
     case runtimeOnly    // runtime state: not saved

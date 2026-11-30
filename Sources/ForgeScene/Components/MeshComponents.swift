@@ -3,7 +3,7 @@
 import ForgeCore
 import ForgeMath
 
-/// A textured triangle mesh (`MeshInstance2D`). `vertices` has one vertex per line as `x y u v` (`u`, `v` in 0...1 over the texture);
+/// A textured triangle mesh. `vertices` has one vertex per line as `x y u v` (`u`, `v` in 0...1 over the texture);
 /// `indices` lists triangles as integers (any whitespace; three per triangle). Without indices, vertices are consecutive triples.
 /// Without a texture the mesh is a solid `tint`.
 @Component("mesh2d")
@@ -17,7 +17,7 @@ public struct Mesh2D: Equatable {
     public init() {}
 }
 
-/// Many copies of one sprite in a single entity (`MultiMeshInstance2D`): `instances` has one line per copy as
+/// Many copies of one sprite in a single entity: `instances` has one line per copy as
 /// `x y [rotation [scaleX scaleY [r g b a]]]` (position relative to the entity, rotation in radians, tint 0...1). Cheap for particles, grass,
 /// bullets: the copies are drawn in the same batch.
 @Component("multiSprite")
@@ -30,7 +30,7 @@ public struct MultiSprite: Equatable {
     public init() {}
 }
 
-/// Parsed form of `Mesh2D` / `MultiSprite` text data.
+/// Parsed form of mesh / multi-sprite text data.
 public enum MeshData {
     public struct Vertex: Equatable, Sendable { public var position: SIMD2<Float>; public var uv: SIMD2<Float> }
     public struct Copy: Equatable, Sendable { public var position: SIMD2<Float>; public var rotation: Float; public var scale: SIMD2<Float>; public var color: SIMD4<Float> }

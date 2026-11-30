@@ -26,7 +26,7 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
             space.step(dt)
             if asleepAt == nil, !b.active { asleepAt = frame }
         }
-        // Rest: the base sinks up to `contact_max_allowed_penetration` (0.3) into the floor, so the center stays between 60 and 60.3.
+        // Rest: the base sinks up to the allowed contact penetration (0.3) into the floor, so the center stays between 60 and 60.3.
         #expect(b.transform.origin.y >= 59.99 && b.transform.origin.y <= 60.31, "y = \(b.transform.origin.y)")
         #expect(abs(b.transform.origin.x) < 0.01 && abs(b.rotation) < 0.001)
         #expect(asleepAt != nil && asleepAt! < 300, "fell asleep at frame \(String(describing: asleepAt))")
@@ -45,7 +45,7 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
                 maxTilt = max(maxTilt, abs(b.rotation))
             }
         }
-        // Total height: each contact may penetrate up to contact_max_allowed_penetration (0.3).
+        // Total height: each contact may penetrate up to the allowed contact penetration (0.3).
         let top = boxes.last!.transform.origin.y
         let expectedTop = 60 - Float(count - 1) * 40
         #expect(top >= expectedTop - 0.01 && top <= expectedTop + 0.35 * Float(count), "top at \(top), expected ≈ \(expectedTop)")
@@ -89,7 +89,7 @@ private func makeFloor(_ space: Space, y: Float = 100, rotation: Float = 0, x: F
     @Test func aBouncyBallReboundsWithTheRestitutionRatio() {
         let space = Space()
         let ground = makeFloor(space)
-        ground.bounce = 0            // Godot ADDS the two bodies' restitutions (capped at 1): 0.5 + 0.5 would be 1
+        ground.bounce = 0            // the engine ADDS the two bodies' restitutions (capped at 1): 0.5 + 0.5 would be 1
         let ball = space.addBody(.rigid, at: Vec2(0, -300), shapes: [ShapeInstance(CircleShape(radius: 10))])
         ball.bounce = 0.5
         ball.friction = 0

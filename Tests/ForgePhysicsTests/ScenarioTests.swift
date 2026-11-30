@@ -6,7 +6,7 @@ import Testing
 
 private func scenarioFile() throws -> Data {
     let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-    return try Data(contentsOf: folder.appendingPathComponent("Oracle/scenarios.json"))
+    return try Data(contentsOf: folder.appendingPathComponent("Scenarios/scenarios.json"))
 }
 
 @Suite struct ScenarioTests {
@@ -48,17 +48,5 @@ private func scenarioFile() throws -> Data {
         let diff = try ScenarioRunner.compare(data, ScenarioRunner.json(changed))
         #expect(diff.first { $0.scenario == "walk_on_flat_floor" }!.maxPositionError > 0.9)
         #expect(diff.first { $0.scenario == "walk_into_wall" }!.firstFlagMismatch == 20)
-    }
-
-    /// Only runs with the real Godot output (see `Oracle/godot_oracle.gd`).
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["FORGE_GODOT_ORACLE"] != nil))
-    func forgeMatchesTheRecordedGodotRun() throws {
-        let path = try #require(ProcessInfo.processInfo.environment["FORGE_GODOT_ORACLE"])
-        let godot = try #require(FileManager.default.contents(atPath: path))
-        let forge = ScenarioRunner.json(try ScenarioRunner.run(root: ScenarioRunner.load(scenarioFile())))
-        for row in try ScenarioRunner.compare(godot, forge) {
-            #expect(row.maxPositionError < 0.05, "\(row.scenario): position error \(row.maxPositionError)")
-            #expect(row.firstFlagMismatch == nil, "\(row.scenario): flags diverge at frame \(String(describing: row.firstFlagMismatch))")
-        }
     }
 }

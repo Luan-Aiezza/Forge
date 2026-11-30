@@ -5,7 +5,7 @@ import Carbon.HIToolbox
 import Foundation
 
 /// System keyboard layout queries (TIS/UCKeyTranslate). Used to translate a **physical** key into the
-/// letter it produces in a layout (Godot's `key_label`) without changing the user's layout.
+/// letter it produces in a layout without changing the user's layout.
 public enum KeyLayout {
     /// HIToolbox (TIS) **aborts the process** if two threads initialize it at the same time (`InitTSMFirstEventTime` ->
     /// `islGetInputSourceListWithAdditions`, found when two parallel tests called it). Every TIS call goes through

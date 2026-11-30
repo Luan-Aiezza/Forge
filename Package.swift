@@ -91,7 +91,7 @@ let package = Package(
         .testTarget(name: "ForgeLiveEditSpikeTests", dependencies: ["ForgeLiveEditSpike", "ForgeScene", "ForgeJSON"]),
         .testTarget(name: "ForgeAudioSpikeTests", dependencies: ["ForgeAudioSpike"]),
         .testTarget(name: "ForgeAudioTests", dependencies: ["ForgeAudio", "ForgeScene", "ForgeCore"]),
-        .testTarget(name: "ForgePhysicsTests", dependencies: ["ForgePhysics", "ForgeScene", "ForgeCore"], exclude: ["Oracle"]),
+        .testTarget(name: "ForgePhysicsTests", dependencies: ["ForgePhysics", "ForgeScene", "ForgeCore"], exclude: ["Scenarios"]),
         .testTarget(
             name: "ForgeTestingTests",
             dependencies: ["ForgeTesting", "ForgeCore"],

@@ -4,9 +4,8 @@ import Foundation
 
 /// Draw order: (layer, z, insertion order), never sorted by texture.
 ///
-/// In Godot the canvas puts each item into one of 8193 per-z lists (`z_list[z - Z_MIN]`) and then
-/// concatenates them in z order: a stable counting sort, O(N + 8193), no comparisons
-/// (`servers/rendering/renderer_canvas_cull.cpp`, `z_range` in `renderer_canvas_cull.h`). Ties
+/// Each item goes into one of 8193 per-z lists, which are then
+/// concatenated in z order: a stable counting sort, O(N + 8193), no comparisons. Ties
 /// by insertion order (the tree's DFS order) come for free from stability.
 /// Each `CanvasLayer` is a separate canvas: z does not cross layers.
 ///
@@ -23,7 +22,7 @@ public struct SpriteSorter {
     public init() {}
 
     /// Returns the permutation (item indices in draw order). `z` outside `-4096...4096` is
-    /// clamped, as Godot validates the range.
+    /// clamped.
     public mutating func sortedOrder(layers: [Int32], z: [Int16]) -> [Int32] {
         precondition(layers.count == z.count, "layers and z must have the same size")
         let n = z.count

@@ -2,7 +2,7 @@
   "version": 1,
   "physics_ticks_per_second": 60,
   "gravity": 980,
-  "comment": "The same scenarios run on Godot (godot_oracle.gd) and on Forge (PhysicsSpike --scenarios). Positions in pixels, Y down. 'inputs': vx persists once set; 'jump' sets velocity.y on that frame. 'moving' bodies advance velocity*dt AFTER the character on every frame.",
+  "comment": "Physics scenarios run by ScenarioRunner and PhysicsSpike. Positions in pixels, Y down. 'inputs': vx persists once set; 'jump' sets velocity.y on that frame. 'moving' bodies advance velocity*dt AFTER the character on every frame.",
   "scenarios": [
     {
       "name": "fall_onto_flat_floor",

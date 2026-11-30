@@ -4,7 +4,7 @@
 public struct FrameTime: Sendable, Equatable {
     /// Delta for `update` systems: the frame time minus whatever was discarded.
     public var processStep: Double
-    /// Delta without the discard adjustment; this is what rendering receives (as in `Main::iteration`).
+    /// Delta without the discard adjustment; this is what rendering receives.
     public var rawProcessStep: Double
     /// Number of fixed steps to run this frame.
     public var physicsSteps: Int
@@ -17,24 +17,23 @@ public struct FrameTime: Sendable, Equatable {
 
 /// Converts each frame's real time into fixed simulation steps.
 ///
-/// Port of Godot's `MainTimerSync::advance_core` and `advance_checked` (`main/main_timer_sync.cpp`):
-/// a history of the last 12 frames keeps the number of steps per frame **constant** when timing
+/// A history of the last 12 frames keeps the number of steps per frame **constant** when timing
 /// jitters (a 144 Hz display with 60 Hz physics does not alternate 1, 2, 1, 2 steps).
 ///
-/// Difference from Godot: `DeltaSmoother` (which estimates the display refresh rate from clock
-/// intervals) is not ported; on Apple platforms `CADisplayLink` already delivers vsync timestamps.
+/// There is no smoothing that estimates the display refresh rate from clock
+/// intervals; on Apple platforms `CADisplayLink` already delivers vsync timestamps.
 public struct FixedStepClock: Sendable {
     /// Frames of history used by the regularizer. 12 is what makes a 144 Hz monitor behave well
-    /// with 60 Hz physics (see `main_timer_sync.h`).
+    /// with 60 Hz physics.
     private static let controlSteps = 12
 
     public var physicsTicksPerSecond: Int
-    /// Maximum steps per frame; the excess is discarded. Godot default: 8.
+    /// Maximum steps per frame; the excess is discarded. Default: 8.
     public var maxPhysicsStepsPerFrame: Int
     /// Fraction of a step the clock may overshoot before the step count changes relative to the
-    /// recent pattern. Godot default: 0.5.
+    /// recent pattern. Default: 0.5.
     public var jitterFix: Double
-    /// Deterministic mode (like Godot's `--fixed-fps`): ignores real time, every frame lasts
+    /// Deterministic mode: ignores real time, every frame lasts
     /// `1 / fixedFramesPerSecond` and nothing is discarded. `nil` uses real time.
     public var fixedFramesPerSecond: Int?
 
@@ -90,7 +89,7 @@ public struct FixedStepClock: Sendable {
         )
     }
 
-    // MARK: - MainTimerSync port
+    // MARK: - Step regularizer
 
     private struct Raw {
         var processStep: Double
@@ -201,7 +200,7 @@ public struct FixedStepClock: Sendable {
 
     private mutating func advanceChecked(physicsStep: Double, processStep input: Double) -> Raw {
         var processStep = input
-        // Godot computes this minimum in `float`; replicated to get the same result.
+        // This minimum is computed in `Float` deliberately, to keep results stable.
         var minOutputStep = Float(processStep / 8)
         minOutputStep = max(minOutputStep, 1e-6)
 

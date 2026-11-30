@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// 3x2 matrix (two axes plus origin), port of Godot's `Transform2D`. `x` is the X axis, `y` is the Y axis.
+/// 3x2 matrix (two axes plus origin). `x` is the X axis, `y` is the Y axis.
 public struct Transform2D: Equatable, Sendable {
     public var x: Vector2
     public var y: Vector2
@@ -89,7 +89,7 @@ public struct Transform2D: Equatable, Sendable {
         return t
     }
 
-    /// `a * b`: applies `b` first, then `a` (like Godot).
+    /// `a * b`: applies `b` first, then `a`.
     public static func * (a: Transform2D, b: Transform2D) -> Transform2D {
         Transform2D(x: a.basisXform(b.x), y: a.basisXform(b.y), origin: a.xform(b.origin))
     }
@@ -108,7 +108,7 @@ public struct Transform2D: Equatable, Sendable {
         return out
     }
 
-    /// Like Godot's `interpolate_with`: rotation and skew along the shortest path, scale and origin linearly.
+    /// Interpolates: rotation and skew along the shortest path, scale and origin linearly.
     public func interpolated(with o: Transform2D, _ t: Float) -> Transform2D {
         Transform2D(rotation: FMath.lerpAngle(rotation, o.rotation, t), scale: scale.lerp(to: o.scale, t),
                     skew: FMath.lerpAngle(skew, o.skew, t), position: origin.lerp(to: o.origin, t))

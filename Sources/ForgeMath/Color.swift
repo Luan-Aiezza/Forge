@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// RGBA color in `Float`, **not premultiplied**. Port of `core/math/color.cpp`.
+/// RGBA color in `Float`, **not premultiplied**.
 public struct Color: Equatable, Sendable {
     public var r, g, b, a: Float
     public init(r: Float, g: Float, b: Float, a: Float = 1) { self.r = r; self.g = g; self.b = b; self.a = a }

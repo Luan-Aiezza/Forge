@@ -1,6 +1,6 @@
 // Copyright © 2026 Luan Aiezza.
 
-/// Simple-polygon triangulation by **ear clipping**, faithful port of `core/math/triangulate.cpp`
+/// Simple-polygon triangulation by **ear clipping**
 /// (including the relaxed mode that accepts zero-area triangles as a last resort).
 public enum Triangulate {
     /// Signed area (positive = counter-clockwise with Y up).
@@ -15,7 +15,7 @@ public enum Triangulate {
         let ax = c.x - b.x, ay = c.y - b.y, bx = a.x - c.x, by = a.y - c.y, cx = b.x - a.x, cy = b.y - a.y
         let apx = p.x - a.x, apy = p.y - a.y, bpx = p.x - b.x, bpy = p.y - b.y, cpx = p.x - c.x, cpy = p.y - c.y
         let aCrossBp = ax * bpy - ay * bpx, cCrossAp = cx * apy - cy * apx, bCrossCp = bx * cpy - by * cpx
-        // (Godot's parameter name is inverted relative to its behavior: `true` requires > 0)
+        // (`true` requires strictly > 0)
         return includeEdges ? (aCrossBp > 0 && bCrossCp > 0 && cCrossAp > 0) : (aCrossBp >= 0 && bCrossCp >= 0 && cCrossAp >= 0)
     }
 

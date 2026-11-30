@@ -18,7 +18,7 @@ public struct Simulation {
     public var updateSchedule = Schedule()
     public var clock: FixedStepClock
 
-    /// Multiplies the `dt` given to systems. Does **not** change the fixed step rate (as in Godot).
+    /// Multiplies the `dt` given to systems. Does **not** change the fixed step rate.
     public var timeScale: Double = 1
     /// Pause: `pausable` systems stop and the physics server is inactive for everyone.
     public var isPaused = false

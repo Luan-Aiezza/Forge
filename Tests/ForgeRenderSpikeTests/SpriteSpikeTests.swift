@@ -7,8 +7,8 @@ import ForgeTesting
 @testable import ForgeRenderSpike
 
 @Suite struct SpriteInstanceLayout {
-    @Test func isExactly128BytesWithTheGodotFieldOffsets() {
-        // Same layout as Godot's canvas InstanceData (128 bytes).
+    @Test func isExactly128BytesWithTheExpectedFieldOffsets() {
+        // Layout is 128 bytes.
         #expect(MemoryLayout<SpriteInstance>.size == 128)
         #expect(MemoryLayout<SpriteInstance>.stride == 128)
         #expect(MemoryLayout<SpriteInstance>.alignment == 16)

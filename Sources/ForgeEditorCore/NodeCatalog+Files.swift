@@ -9,7 +9,7 @@ import ForgeScene
 ///
 /// ```json
 /// {"kind": "resource", "version": 1, "type": "nodeTemplate", "name": "Enemy",
-///  "data": {"id": "enemy", "category": "My Nodes", "icon": "ant", "summary": "…", "godot": "CharacterBody2D", "tags": ["evil"],
+///  "data": {"id": "enemy", "category": "My Nodes", "icon": "ant", "summary": "…", "tags": ["evil"],
 ///           "baseName": "Enemy", "components": {"transform": {}, "collider": {}, "characterBody": {}},
 ///           "children": [{"name": "Sprite", "components": {"transform": {}, "sprite": {}}}],
 ///           "signature": ["characterBody"]}}
@@ -55,7 +55,7 @@ extension NodeCatalog {
         if case .array(let a)? = d["tags"] { tags = a.compactMap { if case .string(let s) = $0 { s } else { nil } } }
         var signature: [String] = []
         if case .array(let a)? = d["signature"] { signature = a.compactMap { if case .string(let s) = $0 { s } else { nil } } }
-        var t = NodeTemplate(id: id, name: name, category: str("category") ?? "Project", godotName: str("godot"), icon: str("icon") ?? "cube.transparent",
+        var t = NodeTemplate(id: id, name: name, category: str("category") ?? "Project", icon: str("icon") ?? "cube.transparent",
                              summary: str("summary") ?? "", tags: tags, baseName: str("baseName") ?? name, components: try comps(d["components"], at: "$.data.components"),
                              children: children, signature: signature)
         t.isBuiltIn = false

@@ -4,7 +4,7 @@ import Foundation
 import ForgeCore
 import ForgeScene
 
-/// Bridge between the ECS and the `Space` (port of GodotPhysics2D): `Collider` (+ `RigidBody`) become bodies; after each
+/// Bridge between the ECS and the `Space`: `Collider` (+ `RigidBody`) become bodies; after each
 /// fixed step the position and rotation of **dynamic** bodies are written back to the `Transform`.
 ///
 /// - Without a `RigidBody`, the `Collider` is a **static** body (floor, wall). `RigidBody.type` selects dynamic, kinematic or static.
@@ -26,7 +26,7 @@ public final class PhysicsWorld {
 
     public init() {}
 
-    /// Gravity in px/s² (Godot default: 980 downward).
+    /// Gravity in px/s² (default: 980 downward).
     public var gravity: SIMD2<Float> {
         get { space.settings.gravity }
         set { space.settings.gravity = newValue }

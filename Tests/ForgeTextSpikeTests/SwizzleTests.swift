@@ -4,7 +4,7 @@ import Foundation
 import Metal
 import Testing
 
-/// Checks on the GPU that an atlas `r8Unorm` page, viewed with swizzle `(1, 1, 1, r)`, behaves like Godot's
+/// Checks on the GPU that an atlas `r8Unorm` page, viewed with swizzle `(1, 1, 1, r)`, behaves like a
 /// "white with alpha" RGBA atlas, using the same sprite shader (no mask variant).
 @Suite struct AlphaMaskSwizzleTests {
     private let source = """

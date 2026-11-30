@@ -3,7 +3,7 @@
 import ForgeCore
 import ForgeMath
 
-// 2D joints (`PinJoint2D`, `DampedSpringJoint2D`, `GrooveJoint2D`). The joint entity's position is the anchor point; `bodyA`/`bodyB`
+// 2D joints (pin, damped spring, groove). The joint entity's position is the anchor point; `bodyA`/`bodyB`
 // point to entities with a `collider` (file ids). Read at creation: editing fields recreates the joint.
 
 /// Pins a point on two bodies (empty `bodyB` pins to the world), with softness, angular limit and motor.

@@ -3,7 +3,7 @@
 import ForgeCore
 import ForgeMath
 
-/// `RemoteTransform2D`: pushes the entity's global transform to `target` (camera following the player, shadow, crosshairs).
+/// Pushes the entity's global transform to `target` (camera following the player, shadow, crosshairs).
 @Component("remoteTransform")
 public struct RemoteTransform: Equatable {
     /// Entity that receives the transform.

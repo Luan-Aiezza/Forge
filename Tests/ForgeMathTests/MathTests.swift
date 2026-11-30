@@ -11,7 +11,7 @@ private struct RNG {
 }
 
 @Suite struct ScalarTests {
-    @Test func angleDifferenceAndWrapMatchGodotValues() {
+    @Test func angleDifferenceAndWrapMatchReferenceValues() {
         let pi = Float.pi
         #expect(FMath.isEqualApprox(FMath.angleDifference(0, 1.5 * pi), -0.5 * pi, tolerance: 1e-5))
         #expect(FMath.isEqualApprox(FMath.angleDifference(0.1, 0.1 + 2 * pi), 0, tolerance: 1e-5))
@@ -35,7 +35,7 @@ private struct RNG {
         #expect(a.length == 5 && a.normalized.isEqualApprox(Vector2(0.6, 0.8)) && Vector2.zero.normalized == .zero)
         #expect(Vector2(1, 0).rotated(.pi / 2).isEqualApprox(Vector2(0, 1)))
         #expect(Vector2(1, 0).cross(Vector2(0, 1)) == 1 && abs(Vector2(1, 0).angle(to: Vector2(0, 1)) - .pi / 2) < 1e-6)
-        #expect(Vector2(1, -1).reflected(Vector2(0, 1)).isEqualApprox(Vector2(-1, -1)))   // 2*n*(n*v) - v, as in Godot
+        #expect(Vector2(1, -1).reflected(Vector2(0, 1)).isEqualApprox(Vector2(-1, -1)))   // 2*n*(n*v) - v
         #expect(Vector2(2, -3).slide(Vector2(0, 1)).isEqualApprox(Vector2(2, 0)))
         #expect(Vector2(10, 0).moveToward(Vector2(0, 0), 4) == Vector2(6, 0) && Vector2(1, 1).moveToward(Vector2(2, 1), 5) == Vector2(2, 1))
         #expect(Vector2(3, 4).limitLength(2).isEqualApprox(Vector2(1.2, 1.6)))
@@ -177,7 +177,7 @@ private extension SIMD2 where Scalar == Float {
         #expect(r.viewportSize == Vector2(800, 600) && r.logicalSize == Vector2(800, 600) && r.windowTransform == .identity)
     }
 
-    /// Values computed by hand following Godot's code.
+    /// Values computed by hand following the reference formulas.
     @Test func keepAspectAddsBlackBars() {
         // base 1280x720 (16:9) in a 1920x1200 window (16:10): bars on top and bottom
         let r = compute(.canvasItems, .keep, base: Vector2(1280, 720), window: Vector2(1920, 1200))

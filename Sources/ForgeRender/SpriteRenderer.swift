@@ -31,8 +31,7 @@ public struct SpriteBatch: Equatable, Sendable {
 
 public enum SpriteBatcher {
     /// Runs of consecutive items with the same state, in draw order. Never reorders:
-    /// Godot only merges items that are already adjacent (`_render_batch_items` in
-    /// `renderer_canvas_render_rd.cpp`), because blend order is part of the result.
+    /// Only items that are already adjacent are merged, because blend order is part of the result.
     public static func batches(order: [Int32], states: [SpriteState]) -> [SpriteBatch] {
         var result: [SpriteBatch] = []
         var start = 0
@@ -47,7 +46,7 @@ public enum SpriteBatcher {
     }
 }
 
-/// Camera/viewport: the canvas 2x3 matrix, like Godot's `canvas_transform`.
+/// Camera/viewport: the canvas 2x3 matrix.
 public struct CanvasTransform: Sendable {
     public var x = SIMD2<Float>(1, 0)
     public var y = SIMD2<Float>(0, 1)
@@ -113,7 +112,6 @@ public final class SpriteRenderer { // swiftlint:disable:this type_body_length
     #endif
 
     VOut sprite_vertex(uint corner, Instance q, constant Frame &frame) {
-        // Same corner generation as Godot's canvas (renderer_rd/shaders/canvas.glsl).
         const float2 corners[4] = { float2(0, 0), float2(0, 1), float2(1, 1), float2(1, 0) };
         float2 b = corners[corner];
         float2 uv = q.srcRect.xy + abs(q.srcRect.zw) * ((q.flags & FLAG_TRANSPOSE) != 0 ? b.yx : b.xy);
@@ -125,7 +123,7 @@ public final class SpriteRenderer { // swiftlint:disable:this type_body_length
         v = q.worldX * v.x + q.worldY * v.y + q.worldOrigin;               // item matrix
         float2 worldPos = v;
         v = frame.canvasX * v.x + frame.canvasY * v.y + frame.canvasOrigin; // camera
-        if (frame.pixelSnap != 0) { v = floor(v + 0.5); uv += 1e-5; }       // same as Godot
+        if (frame.pixelSnap != 0) { v = floor(v + 0.5); uv += 1e-5; }
         VOut o;
         o.position = float4(v.x / frame.viewport.x * 2.0 - 1.0, 1.0 - v.y / frame.viewport.y * 2.0, 0.0, 1.0);
         o.uv = uv;
@@ -189,7 +187,7 @@ public final class SpriteRenderer { // swiftlint:disable:this type_body_length
         }
         return float4(c.rgb * light + spec * c.a, c.a);
     }
-    // 4 vertices + indices (0,1,2, 0,2,3), as Godot does (quad_index_buffer).
+    // 4 vertices + indices (0,1,2, 0,2,3).
     vertex VOut sprite_vs(uint vid [[vertex_id]], uint iid [[instance_id]],
                           constant Instance *instances [[buffer(0)]], constant Frame &frame [[buffer(1)]]) {
         return sprite_vertex(vid, instances[iid], frame);
@@ -269,7 +267,7 @@ public final class SpriteRenderer { // swiftlint:disable:this type_body_length
             a.isBlendingEnabled = true
             a.rgbBlendOperation = .add
             a.alphaBlendOperation = .add
-            // Godot (material_storage.cpp): MIX = src_alpha; PREMULTIPLIED = one; ADD = src_alpha, one; MUL = dst_color.
+            // MIX = src_alpha; PREMULTIPLIED = one; ADD = src_alpha, one; MUL = dst_color.
             switch blend {
             case .mix, .premultiplied:
                 a.sourceRGBBlendFactor = blend == .mix ? .sourceAlpha : .one

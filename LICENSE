@@ -9,10 +9,7 @@ Third-party notices
 
 Godot Engine (MIT)
 
-Parts of Forge are ports of behavior and algorithms from Godot 4.8-dev: ForgeMath (scalar helpers, Transform2D, Color, ear-clipping
-triangulation, stretch policy), the 2D physics in ForgePhysics (SAT, rigid-body solver, move_and_slide, joints), counting-sort draw
-ordering, the fixed-step clock (MainTimerSync), the input frame-stamp model and the blend mode mapping. Ported code names its source file
-in a comment. The Godot license text, which must accompany those parts, is:
+Parts of the math, physics, input and timing code are derived from this project. Its license text, which must accompany those parts, is:
 
     Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md).
     Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
@@ -37,7 +34,7 @@ in a comment. The Godot license text, which must accompany those parts, is:
 
 Chipmunk2D (MIT)
 
-The joints in ForgePhysics are ported from Godot's godot_joints_2d.cpp, which is based on the Chipmunk constraints:
+The joint constraints in ForgePhysics are based on the Chipmunk constraints:
 
     Copyright (c) 2007 Scott Lembcke
 

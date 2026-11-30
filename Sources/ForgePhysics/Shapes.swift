@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// Same order as `PhysicsServer2DEnums::ShapeType`; the SAT table is indexed by `rawValue - 2`.
+/// The SAT table is indexed by `rawValue - 2`.
 public enum ShapeType: Int, Comparable {
     case segment = 2, circle, rectangle, capsule, convexPolygon
     public static func < (a: ShapeType, b: ShapeType) -> Bool { a.rawValue < b.rawValue }
@@ -17,9 +17,9 @@ public struct Supports {
     }
 }
 
-/// Convex GodotPhysics2D shape. Functions follow `modules/godot_physics_2d/godot_shape_2d.{h,cpp}`.
+/// Convex physics shape.
 public class Shape2D {
-    /// `segment_is_valid_support_threshold` and the corresponding sine (`godot_shape_2d.h:44-46`).
+    /// The threshold for a segment to count as a valid support, and the corresponding sine.
     static let supportThreshold: Float = 0.99998
     static let supportThresholdLower = (1 - supportThreshold * supportThreshold).squareRoot()
 
@@ -40,7 +40,7 @@ public class Shape2D {
         return (min(a.min, b.min), max(a.max, b.max))
     }
 
-    /// `get_supports_transformed_cast` (`godot_shape_2d.h:87-123`).
+    /// Transformed support points for a cast.
     func supportsTransformedCast(_ cast: Vec2, _ normal: Vec2, _ xf: Transform2D) -> Supports {
         var s = supports(xf.basisXformInv(normal).normalized)
         for i in 0..<s.count { s[i] = xf.xform(s[i]) }
@@ -65,7 +65,7 @@ public class Shape2D {
 
 public final class SegmentShape: Shape2D {
     public let a: Vec2, b: Vec2
-    /// Not normalized, as in Godot (`set_data`: `n = (b - a).orthogonal()`).
+    /// Not normalized (`n = (b - a).orthogonal()`).
     public let n: Vec2
 
     public init(a: Vec2, b: Vec2) {
@@ -177,7 +177,7 @@ public final class RectangleShape: Shape2D {
     }
 }
 
-/// `height` includes both hemispheres (like Godot's `CapsuleShape2D`).
+/// `height` includes both hemispheres.
 public final class CapsuleShape: Shape2D {
     public let radius: Float, height: Float
     public init(radius: Float, height: Float) {

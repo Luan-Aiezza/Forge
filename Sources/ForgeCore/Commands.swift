@@ -2,8 +2,7 @@
 
 /// Deferred structural changes: record during an iteration, apply at the flush point.
 ///
-/// Destroys use a separate queue: in Godot `queue_free` runs after timers and tweens
-/// (`_flush_delete_queue`), so the entity stays alive until the end of the `late` stage.
+/// Destroys use a separate queue: they run after timers and tweens, so the entity stays alive until the end of the `late` stage.
 public struct Commands: Sendable {
     private var operations: [@Sendable (inout World) -> Void] = []
     private var destroyQueue: [Entity] = []
@@ -12,7 +11,7 @@ public struct Commands: Sendable {
 
     public var isEmpty: Bool { operations.isEmpty && destroyQueue.isEmpty }
 
-    /// Deferred destroy. Always recursive (destroys the subtree), like `queue_free`.
+    /// Deferred destroy. Always recursive (destroys the subtree).
     public mutating func destroy(_ entity: Entity) {
         destroyQueue.append(entity)
     }

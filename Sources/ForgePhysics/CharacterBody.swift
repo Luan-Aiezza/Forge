@@ -5,8 +5,7 @@ import Foundation
 public enum MotionMode { case grounded, floating }
 public enum PlatformOnLeave { case addVelocity, addUpwardVelocity, doNothing }
 
-/// Port of `CharacterBody2D` (`scene/2d/physics/character_body_2d.cpp`) and `PhysicsBody2D::move_and_collide`
-/// (`physics_body_2d.cpp:74-126`), with the same defaults (`character_body_2d.h:114-135`).
+/// Character body: collide-and-slide movement over static and moving bodies.
 public final class CharacterBody {
     public let body: CollisionObject
     let space: Space
@@ -55,7 +54,7 @@ public final class CharacterBody {
     public var isOnFloorOnly: Bool { onFloor && !onWall && !onCeiling }
     public var isOnWallOnly: Bool { onWall && !onFloor && !onCeiling }
 
-    // MARK: move_and_collide
+    // MARK: collide
 
     @discardableResult
     func moveAndCollide(_ parameters: MotionParameters, _ result: inout MotionResult, testOnly: Bool, cancelSliding: Bool) -> Bool {
@@ -93,7 +92,7 @@ public final class CharacterBody {
         return colliding
     }
 
-    // MARK: move_and_slide
+    // MARK: slide movement
 
     @discardableResult
     public func moveAndSlide(delta: Float) -> Bool {
@@ -220,7 +219,7 @@ public final class CharacterBody {
 
                 // Floor-motion checks only.
                 if floorBlockOnWall, onWall, motionSlideUp.dot(result.collisionNormal) <= 0 {
-                    // Avoid advancing into the wall if `floor_block_on_wall`.
+                    // Avoid advancing into the wall if `floorBlockOnWall` is set.
                     if wasOnFloor, !onFloor, !velDirFacingUp {
                         // With large motion, the body may be prevented from reaching walls.
                         if result.travel.length <= margin + cmpEpsilon {
@@ -375,7 +374,7 @@ public final class CharacterBody {
                 floorNormal = result.collisionNormal
                 setPlatformData(result)
 
-                // Move only along the "up" axis: `move_and_collide` may deflect the body when unstuck.
+                // Move only along the "up" axis: the collide step may deflect the body when unstuck.
                 if result.travel.length > margin {
                     result.travel = upDirection * upDirection.dot(result.travel)
                 } else {

@@ -29,7 +29,7 @@ struct HierarchyCache {
 
 extension World {
     /// `false` while a propagation (`enterTree`) is running: mutating the hierarchy then is a
-    /// programmer error (like `add_child` on a busy parent in Godot, `node.cpp:1721`).
+    /// programmer error.
     public var canMutateHierarchy: Bool { hierarchyLockDepth == 0 }
 
     /// Declared parent of the entity, or `nil` if it is a root or outside the tree.
@@ -120,7 +120,7 @@ extension World {
         hierarchyCache = cache
     }
 
-    /// Propagates the lifecycle of a subtree in Godot's order (`node.cpp:323-389`): `enter` in
+    /// Propagates the lifecycle of a subtree in this order: `enter` in
     /// **pre-order** (parent before children), then `ready` in **post-order** (children before
     /// parent), the latter **once** per entity. The hierarchy is locked during the callbacks:
     /// `setParent` and `destroy` on tree entities are programmer errors.

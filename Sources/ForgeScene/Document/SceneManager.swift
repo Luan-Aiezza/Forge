@@ -2,7 +2,7 @@
 
 import ForgeCore
 
-/// Marks an entity that survives scene changes (HUD, music, game state), like a Godot autoload node.
+/// Marks an entity that survives scene changes (HUD, music, game state).
 public struct Persistent: Component, Equatable { public init() {} }
 
 /// Loads, switches and reloads the current scene in a `World`.

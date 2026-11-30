@@ -26,7 +26,7 @@ private struct Level {
         space2.addBody(.static, at: Vec2(x, y), rotation: rotation, shapes: [ShapeInstance(RectangleShape(halfExtents: Vec2(hx, hy)))])
     }
 
-    /// One game frame: gravity + `move_and_slide`.
+    /// One game frame: gravity + slide movement.
     @discardableResult
     func step(vx: Float? = nil, gravityOn: Bool = true) -> Bool {
         if let vx { player.velocity.x = vx }

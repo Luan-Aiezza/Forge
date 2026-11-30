@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// One per-frame sample of a scenario: the format `godot_oracle.gd` also writes.
+/// One per-frame sample of a scenario.
 public struct FrameSample: Equatable {
     public var position: Vec2
     public var velocity: Vec2
@@ -12,8 +12,8 @@ public struct FrameSample: Equatable {
 
 public enum ScenarioError: Error { case invalid(String) }
 
-/// Runs the scenarios in `Tests/ForgePhysicsTests/Oracle/scenarios.json` on Forge. Godot runs the same ones with `godot_oracle.gd`,
-/// and the comparison (`PhysicsSpike compare`) measures the frame-by-frame difference.
+/// Runs the scenarios in `Tests/ForgePhysicsTests/Scenarios/scenarios.json`; `compare` (also `PhysicsSpike compare`) measures the frame-by-frame
+/// difference between two recorded runs.
 public enum ScenarioRunner {
     public static func load(_ data: Data) throws -> [String: Any] {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ScenarioError.invalid("root") }
@@ -110,7 +110,7 @@ public enum ScenarioRunner {
     }
 
     /// Compares two runs recorded by `json(_:)`: max position/velocity error and the first frame where
-    /// `on_floor`/`on_wall`/`on_ceiling` differ.
+    /// the floor, wall or ceiling flags differ.
     public static func compare(_ a: Data, _ b: Data) throws -> [Comparison] {
         func parse(_ d: Data) throws -> [String: [[String: Any]]] {
             guard let r = try JSONSerialization.jsonObject(with: d) as? [String: Any],
