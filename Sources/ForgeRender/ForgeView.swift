@@ -4,7 +4,7 @@
 import Foundation
 import ForgeCore
 import ForgeInput
-import Metal
+@preconcurrency import Metal
 import QuartzCore
 import SwiftUI
 
@@ -16,6 +16,9 @@ import UIKit
 public typealias PlatformView = UIView
 #endif
 
+/// The render thread is the only one that touches the runtime while the loop runs (see `frame(timestamp:)`).
+extension GameRuntime: @unchecked Sendable {}
+
 /// Game drawing surface: a `CAMetalLayer` drawn by a dedicated thread with a display
 /// link (the main thread never runs the game; a stalled main thread does not drop frames). Input arrives through
 /// `GameRuntime.enqueue`.
@@ -23,7 +26,7 @@ public final class ForgeMetalView: PlatformView {
     nonisolated(unsafe) public let runtime: GameRuntime
     nonisolated(unsafe) public var clearColor = MTLClearColor(red: 0.08, green: 0.08, blue: 0.1, alpha: 1)
     nonisolated(unsafe) private let queue: MTLCommandQueue
-    private var thread: Thread?
+    nonisolated(unsafe) private var thread: Thread?
     nonisolated(unsafe) private var lastTimestamp: CFTimeInterval = 0
     nonisolated(unsafe) private var drawLayer: CAMetalLayer?
 
@@ -140,7 +143,7 @@ public final class ForgeMetalView: PlatformView {
         commands.commit()
     }
 
-    deinit { stop() }
+    deinit { thread?.cancel() }
 }
 
 #if os(macOS)

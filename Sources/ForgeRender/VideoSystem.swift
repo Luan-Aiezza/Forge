@@ -21,7 +21,13 @@ public final class VideoSystem {
             output = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
                                                                     kCVPixelBufferMetalCompatibilityKey as String: true])
             let item = AVPlayerItem(url: url)
-            item.add(output)
+            // `AVPlayerItem.add` is `@MainActor` in older SDKs (Xcode 16); the call is made on main either way.
+            nonisolated(unsafe) let boxed = (item: item, output: output)
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { boxed.item.add(boxed.output) }
+            } else {
+                DispatchQueue.main.sync { MainActor.assumeIsolated { boxed.item.add(boxed.output) } }
+            }
             player = AVPlayer(playerItem: item)
         }
     }
